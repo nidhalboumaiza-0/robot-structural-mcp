@@ -119,10 +119,47 @@ def test_aci() -> None:
     assert design.required_rho([(9e6, 0, 0)], 400, 400, 60, 3, 28, 420) is None
 
 
+def test_selection_language() -> None:
+    assert rc.parse_selection("1à10") == [(1, 10, 1)]
+    assert rc.parse_selection("1 à 10") == [(1, 10, 1)]
+    assert rc.parse_selection("1à10Par2 15") == [(1, 10, 2), (15, 15, 1)]
+    assert rc.canonical_selection("1à4 9à12") == "1to4 9to12"
+    assert rc.canonical_selection("1à7Par2") == "1to7By2"
+    match = rc._RANGE_IN_TEXT.search("1à10")
+    assert match is not None and match.group(1) == "à", match
+
+    seen: list[str] = []
+
+    class FakeSel:
+        def __init__(self, text: str = "", count: int = 0) -> None:
+            self._text = text
+            self.Count = count
+
+        def ToText(self) -> str:
+            return self._text
+
+        def FromText(self, text: str) -> None:
+            seen.append(text)
+            self.Count = 1
+
+    class FakeFactory:
+        def CreateFull(self, _obj_type: object) -> FakeSel:
+            return FakeSel("1à10", 10)
+
+        def Create(self, _obj_type: object) -> FakeSel:
+            return FakeSel()
+
+    session = rc.Session(None, type("App", (), {"Project": type("P", (), {"Structure": type("S", (), {"Selections": FakeFactory()})()})()})())
+    session._from_text("NODE", "1to4")
+    session._from_text("NODE", "1to5By2")
+    assert seen == ["1à4", "1 3 5"], seen
+
+
 test_marker()
 asyncio.run(test_busy())
 test_strict_cases()
 test_generated_records()
 test_nec_combinations()
 test_aci()
-print("offline_test: 6/6 correctas")
+test_selection_language()
+print("offline_test: 7/7 correctas")

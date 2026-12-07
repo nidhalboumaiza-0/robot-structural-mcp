@@ -67,6 +67,8 @@ y en `.mcp.json`, `"command": "C:/ruta/robot-mcp/.venv/Scripts/robot-structural-
 | `robot_list_load_cases` | Casos: naturaleza y tipo de análisis |
 | `robot_list_combinations` | Combinaciones manuales con sus factores |
 | `robot_list_loads` | Cargas de un caso simple: tipo, elementos y valores (kN, kN/m, kN/m²), para auditarlo |
+| `robot_list_section_databases` | Bases de datos de perfiles activas (EURO, ARCLR, AISC…) y cuántos perfiles tiene cada una |
+| `robot_list_catalog_sections` | Perfiles laminados de un catálogo: resumen por familia, o lista filtrada (IPE, HEA, '200'…) |
 
 Resultados (`results.py`; requieren el modelo calculado):
 
@@ -123,7 +125,10 @@ Escritura (`writes.py`):
 | `robot_create_storeys` | Crea los pisos y asigna a cada uno sus columnas y las vigas de su nivel superior |
 | `robot_create_axis_grid` | Traza y activa una malla de ejes (p. ej. 1, 2, 3… en X y A, B, C… en Y); en Z, los pisos |
 | `robot_run_calculation` | Lanza el cálculo y espera |
-| `robot_save_project` | Guarda o «guarda como» |
+| `robot_save_project` | Guarda o «guarda como»; `create_folder` crea la carpeta |
+| `robot_add_steel_sections` | Carga perfiles laminados del catálogo (IPE 200, HEA 300…) como secciones del proyecto, con material opcional; puede activar otra base |
+| `robot_new_project` | Crea un proyecto nuevo del tipo indicado y, con `path`, lo guarda con ese nombre (crea la carpeta si se pide) |
+| `robot_open_project` | Abre un `.rtd` existente |
 
 Reglas de toda escritura:
 
@@ -136,8 +141,12 @@ Reglas de toda escritura:
    incoherente: no borra nudos que usan barras, casos que usa una combinación que se queda, ni
    las cargas que Robot genera al repartir paneles.
 
+`robot_new_project` y `robot_open_project` reemplazan el proyecto activo sin guardarlo: si hay uno
+abierto exigen `discard_current=true`. Los perfiles laminados se cargan con
+`LoadFromDBase`; no se pueden crear secciones de acero a medida.
+
 No incluye: casos modales o espectrales (el espectro se define en Robot), espesores ni
-modelos de cálculo de panel nuevos, ni secciones que no sean rectangulares de hormigón. Eso se
+modelos de cálculo de panel nuevos, ni secciones a medida que no sean rectangulares de hormigón. Eso se
 hace en Robot.
 
 Unidades: m, cm, cm², cm⁴, MPa, kN/m³; resultados y cargas en kN, kN/m, kN·m, mm, rad y t.
@@ -149,7 +158,7 @@ Las listas largas están paginadas (`limit`, `offset`).
 |---|---|
 | `ROBOT_INTEROP_DLL` | Ruta de `Interop.RobotOM.dll` si no está en la instalación estándar |
 | `ROBOT_MCP_AUTOSTART=1` | El servidor arranca Robot si no está abierto (por defecto no lo hace) |
-| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 26) |
+| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 28) |
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |
 
@@ -191,6 +200,14 @@ misma cuenta hecha a partir de las herramientas de lectura (26 comprobaciones, ~
 
 `tests\make_fixture.py` crea ese pórtico en el Robot abierto, pero **reemplaza el proyecto
 activo**: no lo ejecutes con un modelo real sin guardar.
+
+```bash
+.venv\Scripts\python.exe tests\steel_project_test.py
+```
+
+Prueba de perfiles y proyectos, con Robot **cerrado**: crea un proyecto con nombre en una carpeta
+nueva, carga un IPE y un HEA del catálogo, los usa en una barra, guarda, crea otro proyecto,
+reabre el primero y comprueba que el perfil sigue ahí. Sin verificar todavía contra Robot.
 
 ```bash
 .venv\Scripts\python.exe tests\offline_test.py

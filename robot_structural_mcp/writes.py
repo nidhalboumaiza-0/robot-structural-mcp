@@ -1152,6 +1152,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
             Field(description="Ruta .rtd para 'guardar como'. Omitir = guardar sobre el archivo actual del proyecto."),
         ] = None,
         overwrite: Annotated[bool, Field(description="true = permitir que 'guardar como' reemplace un archivo existente.")] = False,
+        create_folder: Annotated[bool, Field(description="true = crear la carpeta de 'path' si no existe.")] = False,
         dry_run: DryRun = True,
     ) -> dict[str, Any]:
         """Guarda el proyecto en disco: sobre su archivo actual o, con path, como archivo nuevo.
@@ -1172,17 +1173,18 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 target, action = os.path.abspath(path), "save_as"
                 if not target.lower().endswith(".rtd"):
                     raise ToolError("La ruta debe terminar en .rtd.")
-                if not os.path.isdir(os.path.dirname(target)):
-                    raise ToolError(f"No existe la carpeta {os.path.dirname(target)}.")
+                if not os.path.isdir(os.path.dirname(target)) and not create_folder:
+                    raise ToolError(f"No existe la carpeta {os.path.dirname(target)}. Repite con create_folder=true para crearla.")
                 same = os.path.normcase(target) == os.path.normcase(current)
                 if os.path.exists(target) and not overwrite and not same:
                     raise ToolError(f"Ya existe {target}. Usa otra ruta, o overwrite=true si el usuario quiere reemplazarlo.")
                 if same:
                     action = "save"
-            plan = {"action": action, "file": target, "file_exists": os.path.exists(target)}
+            plan = {"action": action, "file": target, "file_exists": os.path.exists(target), "creates_folder": not os.path.isdir(os.path.dirname(target))}
 
             def apply() -> dict[str, Any]:
                 started = time.time()
+                os.makedirs(os.path.dirname(target), exist_ok=True)
                 if action == "save":
                     s.project.Save()
                 else:

@@ -80,6 +80,24 @@ async def main() -> int:
             print(text)
             if result.is_error and text.strip() == f"Error executing tool {name}":
                 failures += 1  # sin mensaje = excepción no anticipada: bug del servidor
+        info_res = await client.call_tool("robot_get_project_info", {})
+        if not info_res.is_error:
+            info_text = "".join(getattr(block, "text", "") for block in info_res.content)
+            info = json.loads(info_text)
+            if info.get("counts", {}).get("nodes", 0) >= 1:
+                sel_res = await client.call_tool("robot_list_nodes", {"selection": "1to4", "limit": 10})
+                sel_text = "".join(getattr(block, "text", "") for block in sel_res.content)
+                if sel_res.is_error:
+                    print(f"\n== check selección rango 1to4 -> ERROR: {sel_text}")
+                    failures += 1
+                else:
+                    sel_data = json.loads(sel_text)
+                    nums = [item["number"] for item in sel_data.get("items", [])]
+                    if sel_data.get("total", 0) > 4 or any(not 1 <= n <= 4 for n in nums):
+                        print(f"\n== check selección rango 1to4 -> ERROR: devolvió {nums} (total={sel_data.get('total')})")
+                        failures += 1
+                    else:
+                        print(f"\n== check selección rango 1to4 -> ok (nudos={nums})")
     print(f"\nfallos no anticipados: {failures}")
     return 1 if failures else 0
 
