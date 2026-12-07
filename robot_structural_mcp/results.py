@@ -6,6 +6,7 @@ aquí se convierte a kN, kN·m, mm, rad y t.
 
 from __future__ import annotations
 
+import math
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import MCPServer
@@ -116,6 +117,44 @@ def _supported_nodes(s: Session, selection: str | None) -> Any:
         chosen.And(supported)
         return chosen
     return supported
+
+
+def bar_local_z(start: tuple[float, float, float], end: tuple[float, float, float]) -> tuple[float, float, float]:
+    """Vector unitario del eje local z de una barra (asume Gamma = 0 en Robot).
+
+    NOTA: el eje local z de barras verticales depende de la convención de Robot y debe
+    comprobarse contra un modelo real de Robot antes de usarlo en barras verticales.
+    """
+    dx, dy, dz = end[0] - start[0], end[1] - start[1], end[2] - start[2]
+    length = math.hypot(dx, dy, dz)
+    if length == 0:
+        return (0.0, 0.0, 1.0)
+    horiz = math.hypot(dx, dy)
+    if horiz <= 1e-6 * length:
+        return (-1.0, 0.0, 0.0) if dz >= 0 else (1.0, 0.0, 0.0)
+    ex = (dx / length, dy / length, dz / length)
+    ey_x, ey_y = -ex[1] / (horiz / length), ex[0] / (horiz / length)
+    return (-ex[2] * ey_y, ex[2] * ey_x, ex[0] * ey_y - ex[1] * ey_x)
+
+
+def absolute_deflection_z(
+    chord_uz: float,
+    x_uz: float,
+    disp_a: tuple[float, float, float],
+    disp_b: tuple[float, float, float],
+    start: tuple[float, float, float],
+    end: tuple[float, float, float],
+) -> tuple[float, float]:
+    """Máxima flecha absoluta local z: max(|chord_uz + w_interp(x_uz)|, |w_a|, |w_b|) y su x (0..1).
+
+    Es exacta en los extremos (x = 0 y x = 1) y aproximada entre ellos (evalúa la flecha respecto
+    a la cuerda únicamente en x_uz). Asume Gamma = 0 en bar_local_z.
+    """
+    ez = bar_local_z(start, end)
+    wa = disp_a[0] * ez[0] + disp_a[1] * ez[1] + disp_a[2] * ez[2]
+    wb = disp_b[0] * ez[0] + disp_b[1] * ez[1] + disp_b[2] * ez[2]
+    w_mid = chord_uz + (1.0 - x_uz) * wa + x_uz * wb
+    return max(((abs(w_mid), x_uz), (abs(wa), 0.0), (abs(wb), 1.0)), key=lambda item: item[0])
 
 
 def register(mcp: MCPServer) -> None:
@@ -258,17 +297,33 @@ def register(mcp: MCPServer) -> None:
         limit_ratio: Annotated[
             float | None, Field(gt=0, description="Denominador del límite L/n a comprobar (ACI 24.2.2: 240, 360 o 480). Omitir = no se comprueba.")
         ] = None,
+        reference: Annotated[
+            Literal["chord", "absolute"],
+            Field(
+                description="'chord' (por defecto) = respecto a la cuerda entre extremos deformados (vigas biapoyadas/continuas). "
+                "'absolute' = max(|chord_uz + desplazamiento_extremos(x_uz)|, |w_a|, |w_b|) en eje local z (voladizos)."
+            ),
+        ] = "chord",
         limit: Limit = 50,
         offset: Offset = 0,
     ) -> dict[str, Any]:
-        """Flecha máxima de cada barra (mm) medida desde la cuerda que une sus extremos deformados, por caso.
+        """Flecha máxima de cada barra (mm) en ejes locales, por caso.
 
-        Devuelve {results_status, cases, total, count, offset, has_more, next_offset?, items:[{bar,
-        length_m, by_case:[{case, uz_mm, uy_mm, x_uz, l_over_uz, passes?}]}], worst?}. uz es la
-        flecha en el eje local z (vertical en vigas), uy la lateral; x_uz la posición relativa
-        (0-1) del máximo; l_over_uz = L/|uz|. Es la flecha elástica inmediata con la rigidez del
-        modelo: para la diferida (ACI 24.2.4) multiplica la parte permanente por ξ/(1+50ρ'). Usa
-        una combinación de servicio (SLS) o los casos por separado. Para limitarla a vigas, structural_type='BEAM'.
+        Con reference='chord' (por defecto), mide respecto a la cuerda que une los extremos deformados:
+        es la que corresponde en vigas entre apoyos o columnas para comparar con L/240, L/360 o L/480.
+        Con reference='absolute', evalúa max(|chord_uz + w_interp(x_uz)|, |w_a|, |w_b|) proyectando
+        los desplazamientos nodales sobre el eje local z de la barra: es exacta en los extremos
+        (x = 0 y x = 1, p. ej. punta de un voladizo) y aproximada en el tramo interior (porque Robot
+        solo entrega la flecha relativa máxima en x_uz). bar_local_z asume Gamma = 0, y los ejes
+        locales de barras verticales deben comprobarse contra Robot.
+        Devuelve {results_status, reference, cases, total, count, offset, has_more, next_offset?,
+        items:[{bar, length_m, by_case:[{case, uz_mm, uy_mm, x_uz, x_uz_absolute?, l_over_uz,
+        passes?}]}], worst?}. uz es la flecha en el eje local z (vertical en vigas), uy la lateral;
+        x_uz la posición relativa (0-1) del máximo respecto a la cuerda y x_uz_absolute (cuando
+        reference='absolute') la posición del máximo absoluto; l_over_uz = L/|uz|. Es la flecha
+        elástica inmediata con la rigidez del modelo: para la diferida (ACI 24.2.4) multiplica la
+        parte permanente por ξ/(1+50ρ'). Usa una combinación de servicio (SLS) o los casos por
+        separado. Para limitarla a vigas, structural_type='BEAM'.
         """
 
         def work(s: Session) -> dict[str, Any]:
@@ -278,31 +333,57 @@ def register(mcp: MCPServer) -> None:
             col = s.structure.Bars.GetMany(bar_selection(s, selection, section, storey, structural_type))
             total = col.Count
             indexes = window(total, offset, limit)
-            _check_budget(len(indexes), len(case_list) + 2, "barras")
+            per_bar = len(case_list) * (3 if reference == "absolute" else 1) + 2
+            _check_budget(len(indexes), per_bar, "barras")
             nodes, deflections = s.structure.Nodes, res.Bars.Deflections
+            displacements = res.Nodes.Displacements if reference == "absolute" else None
+            node_coords: dict[int, tuple[float, float, float]] = {}
+            node_disp: dict[tuple[int, int], tuple[float, float, float]] = {}
+
+            def coords(node_num: int) -> tuple[float, float, float]:
+                if node_num not in node_coords:
+                    node = om.IRobotNode(nodes.Get(node_num))
+                    node_coords[node_num] = (float(node.X), float(node.Y), float(node.Z))
+                return node_coords[node_num]
+
+            def disp(node_num: int, case_num: int) -> tuple[float, float, float]:
+                key = (node_num, case_num)
+                if key not in node_disp:
+                    d = displacements.Value(node_num, case_num)  # type: ignore[union-attr]
+                    node_disp[key] = (float(d.UX), float(d.UY), float(d.UZ))
+                return node_disp[key]
+
             items, worst = [], None
             for i in indexes:
                 bar = om.IRobotBar(col.Get(i))
-                a, b = (om.IRobotNode(nodes.Get(n)) for n in (bar.StartNode, bar.EndNode))
-                length = ((a.X - b.X) ** 2 + (a.Y - b.Y) ** 2 + (a.Z - b.Z) ** 2) ** 0.5
+                start_pt, end_pt = coords(int(bar.StartNode)), coords(int(bar.EndNode))
+                length = math.dist(start_pt, end_pt)
                 by_case = []
                 for c in case_list:
                     value = deflections.MaxValue(bar.Number, c["number"])
-                    uz = abs(value.UZ)
+                    x_abs: float | None = None
+                    if reference == "absolute":
+                        da = disp(int(bar.StartNode), c["number"])
+                        db = disp(int(bar.EndNode), c["number"])
+                        uz, x_abs = absolute_deflection_z(float(value.UZ), float(value.PosUZ), da, db, start_pt, end_pt)
+                    else:
+                        uz = abs(value.UZ)
                     row: dict[str, Any] = {
                         "case": c["number"],
                         "uz_mm": num(uz * 1e3, 3),
                         "uy_mm": num(abs(value.UY) * 1e3, 3),
                         "x_uz": num(value.PosUZ, 3),
-                        "l_over_uz": num(length / uz, 0) if uz > 1e-9 else None,
                     }
+                    if x_abs is not None:
+                        row["x_uz_absolute"] = num(x_abs, 3)
+                    row["l_over_uz"] = num(length / uz, 0) if uz > 1e-9 else None
                     if limit_ratio:
                         row["passes"] = uz <= length / limit_ratio
                     by_case.append(row)
                     if uz > 0 and (worst is None or length / uz < worst["l_over_uz"]):
                         worst = {"bar": bar.Number, "case": c["number"], "uz_mm": row["uz_mm"], "l_over_uz": row["l_over_uz"]}
                 items.append({"bar": bar.Number, "length_m": num(length, 3), "by_case": by_case})
-            out = {"results_status": status, "cases": case_list, **page(total, offset, limit, items)}
+            out = {"results_status": status, "reference": reference, "cases": case_list, **page(total, offset, limit, items)}
             if worst:
                 out["worst"] = worst  # de esta página
             return out

@@ -10,6 +10,7 @@ from __future__ import annotations
 import asyncio
 import glob
 import logging
+import math
 import os
 import re
 import tempfile
@@ -523,6 +524,11 @@ def enum_name(value: Any) -> str:
 
 def num(value: float, digits: int = 6) -> float:
     return round(float(value), digits)
+
+
+def is_column(start: tuple[float, float, float], end: tuple[float, float, float]) -> bool:
+    """True si la barra es más vertical que horizontal (|Δz| > √(Δx² + Δy²), más de 45°)."""
+    return abs(end[2] - start[2]) > math.hypot(end[0] - start[0], end[1] - start[1])
 
 
 def page(total: int, offset: int, limit: int, items: list[Any]) -> dict[str, Any]:

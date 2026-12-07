@@ -27,6 +27,7 @@ from .robot_com import (
     canonical_selection,
     enum_name,
     generated_records,
+    is_column,
     non_interactive,
     num,
     on_robot,
@@ -518,6 +519,12 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
             float | None, Field(gt=0, le=1, description="Coeficiente de inercia agrietada en el eje fuerte (NEC: 0.5 vigas, 0.8 columnas).")
         ] = None,
         iz_factor: Annotated[float | None, Field(gt=0, le=1, description="Coeficiente de inercia agrietada en el eje débil.")] = None,
+        remove_reduction: Annotated[
+            bool,
+            Field(
+                description="true = quitar los coeficientes de inercia agrietada al redefinir (si se omiten iy_factor e iz_factor sin esto, se conservan los existentes)."
+            ),
+        ] = False,
         overwrite: Annotated[
             bool, Field(description="true = redefinir una sección que ya existe (cambia la rigidez de las barras que la usan).")
         ] = False,
@@ -526,12 +533,17 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
     ) -> dict[str, Any]:
         """Crea (o redefine, con overwrite) una sección rectangular de hormigón con inercia agrietada.
 
-        Devuelve {dry_run, applied, results_status_before, invalidates_results, action (create |
-        redefine), section:{name, kind, b_cm, h_cm, material?, inertia_reduction?}, bars_affected,
-        current?, next_step? | section_after, results_status_after}. section_after es la sección
-        releída de Robot, con iy/iz guardadas y su relación con la inercia bruta. Crear una
-        sección nueva no cambia ninguna barra: asígnala con robot_assign_section o al crear barras.
+        Al redefinir con overwrite=true, cualquier coeficiente omitido (iy_factor, iz_factor o ambos)
+        conserva el valor que ya tenía la sección (y se muestra en el plan); para quitar los factores
+        hay que pasar explícitamente remove_reduction=true. Devuelve {dry_run, applied,
+        results_status_before, invalidates_results, action (create | redefine), section:{name, kind,
+        b_cm, h_cm, material?, inertia_reduction?}, inertia_reduction_kept?, bars_affected, current?,
+        next_step? | section_after, results_status_after}. section_after es la sección releída de
+        Robot, con iy/iz guardadas y su relación con la inercia bruta. Crear una sección nueva no
+        cambia ninguna barra: asígnala con robot_assign_section o al crear barras.
         """
+        if remove_reduction and (iy_factor is not None or iz_factor is not None):
+            raise ToolError("No uses remove_reduction=true junto con iy_factor o iz_factor.")
 
         def work(s: Session) -> dict[str, Any]:
             om = s.om
@@ -547,13 +559,30 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 )
             if material and not (labels.Exist(material_type, material) or labels.IsAvailable(material_type, material)):
                 raise ToolError(f"No existe el material '{material}'. Consulta robot_list_materials con only_used=false.")
-            reduce = iy_factor is not None or iz_factor is not None
+            existing_red = current.get("inertia_reduction") if current else None
+            kept = False
+            if remove_reduction:
+                reduce, ix_val, iy_val, iz_val = False, 1.0, 1.0, 1.0
+            elif iy_factor is not None or iz_factor is not None:
+                reduce = True
+                ix_val = float(existing_red["ix"]) if existing_red else 1.0
+                iy_val = iy_factor if iy_factor is not None else (float(existing_red["iy"]) if existing_red else 1.0)
+                iz_val = iz_factor if iz_factor is not None else (float(existing_red["iz"]) if existing_red else 1.0)
+                kept = bool(existing_red) and (iy_factor is None or iz_factor is None)
+            elif existing_red:
+                reduce = True
+                ix_val, iy_val, iz_val = float(existing_red["ix"]), float(existing_red["iy"]), float(existing_red["iz"])
+                kept = True
+            else:
+                reduce, ix_val, iy_val, iz_val = False, 1.0, 1.0, 1.0
             wanted: dict[str, Any] = {"name": name, "kind": kind, "b_cm": b_cm, "h_cm": h_cm}
             if material:
                 wanted["material"] = material
             if reduce:
-                wanted["inertia_reduction"] = {"ix": 1.0, "iy": iy_factor or 1.0, "iz": iz_factor or 1.0}
+                wanted["inertia_reduction"] = {"ix": ix_val, "iy": iy_val, "iz": iz_val}
             plan: dict[str, Any] = {"action": "redefine" if exists else "create", "section": wanted, "bars_affected": affected}
+            if kept:
+                plan["inertia_reduction_kept"] = True
             if current:
                 plan["current"] = current
 
@@ -566,7 +595,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 concrete = data.Concrete
                 concrete.SetValue(cv.I_BSCDV_BEAM_B, b_cm / 100)
                 concrete.SetValue(cv.I_BSCDV_BEAM_H, h_cm / 100)
-                concrete.SetReduction(reduce, 1.0, iy_factor or 1.0, iz_factor or 1.0)
+                concrete.SetReduction(reduce, ix_val, iy_val, iz_val)
                 if material:
                     data.MaterialName = material
                 data.CalcNonstdGeometry()
@@ -1032,9 +1061,15 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
             plan: dict[str, Any] = {"kind": kind, "count": count, "numbers": canonical_selection(str(chosen.ToText())), "not_found": not_found}
             affects = True
             if kind == "nodes":
-                used = server.GetConnectedBars(str(chosen.ToText()))
-                if used.Count:
-                    bars = sorted({int(used.Get(i)) for i in range(1, used.Count + 1)})
+                doomed_nodes = set(numbers)
+                bars_col = s.structure.Bars.GetAll()
+                connected = []
+                for i in range(1, bars_col.Count + 1):
+                    bar = om.IRobotBar(bars_col.Get(i))
+                    if int(bar.StartNode) in doomed_nodes or int(bar.EndNode) in doomed_nodes:
+                        connected.append(int(bar.Number))
+                if connected:
+                    bars = sorted(set(connected))
                     raise ToolError(f"Esos nudos los usan las barras {bars[:30]}{'…' if len(bars) > 30 else ''}. Bórralas antes.")
             if kind == "cases":
                 table = _case_table(s)
@@ -1355,7 +1390,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
         selection: Annotated[str, Field(description="Barras a modificar: '1to80', '81 82 83'. Obligatorio.")],
         structural_type: Annotated[
             Literal["AUTO", "COLUMN", "BEAM"],
-            Field(description="COLUMN, BEAM, o AUTO = por geometría: vertical, columna; el resto (horizontal o inclinada), viga."),
+            Field(description="COLUMN, BEAM, o AUTO = por geometría: más vertical que horizontal (> 45°), columna; el resto (≤ 45°), viga."),
         ] = "AUTO",
         dry_run: DryRun = True,
         discard_results: DiscardResults = False,
@@ -1363,9 +1398,11 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
         """Asigna el tipo estructural (objeto constructivo) de las barras: columna o viga.
 
         Las barras creadas por la API quedan como barra genérica; con el tipo, Robot las trata como
-        columnas o vigas y los filtros structural_type de este servidor las encuentran. No cambia el
-        análisis, pero Robot marca los resultados como no vigentes si alguna barra cambia. Devuelve {dry_run, applied, …, bars_count, not_found, current:{tipo: n},
-        to_set:{COLUMN: n, BEAM: n}, bars_changing, next_step?}.
+        columnas o vigas y los filtros structural_type de este servidor las encuentran. Con AUTO,
+        las barras más verticales que horizontales (> 45°) se marcan como COLUMN y el resto como
+        BEAM (misma regla que robot_check_rc_members). No cambia el análisis, pero Robot marca los
+        resultados como no vigentes si alguna barra cambia. Devuelve {dry_run, applied, …, bars_count,
+        not_found, current:{tipo: n}, to_set:{COLUMN: n, BEAM: n}, bars_changing, next_step?}.
         """
 
         def work(s: Session) -> dict[str, Any]:
@@ -1381,7 +1418,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 current[now] = current.get(now, 0) + 1
                 if structural_type == "AUTO":
                     a, b = ends[number]
-                    new = "COLUMN" if math.hypot(b[0] - a[0], b[1] - a[1]) < GEO_TOL else "BEAM"
+                    new = "COLUMN" if is_column(a, b) else "BEAM"
                 else:
                     new = structural_type
                 target[number] = new

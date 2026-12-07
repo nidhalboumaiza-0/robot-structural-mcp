@@ -80,7 +80,7 @@ Resultados (`results.py`; requieren el modelo calculado):
 | `robot_get_result_extremes` | Máximo y mínimo de esfuerzos, reacciones o desplazamientos, con ubicación (barra, piso, sección, caso) |
 | `robot_get_modal_results` | Periodos, masas participantes, acumulados y modo en que se alcanza el 90 % |
 | `robot_get_storey_results` | Tabla de pisos: desplazamientos, derivas, cortantes, masa y centros |
-| `robot_get_bar_deflections` | Flecha máxima de cada barra respecto a su cuerda, L/flecha y, si se pide, si cumple L/n |
+| `robot_get_bar_deflections` | Flecha máxima de cada barra (`reference='chord'` respecto a la cuerda, o `'absolute'` usando `max(|chord_uz + desplazamiento_extremos(x_uz)|, |w_a|, |w_b|)` en eje local z — exacta en extremos y aproximada en tramo), L/flecha y, si se pide, si cumple L/n |
 | `robot_get_panel_forces` | Máximo y mínimo de MXX, MYY, MXY, NXX… en paneles con elementos finitos, con su nudo |
 
 Verificaciones NEC-SE-DS 2015 (`checks.py`; solo lectura, también en modo `ROBOT_MCP_READ_ONLY`):
@@ -94,11 +94,14 @@ Verificaciones NEC-SE-DS 2015 (`checks.py`; solo lectura, también en modo `ROBO
 | `robot_check_rc_members` | Cuantías ACI 318-19 de vigas y columnas rectangulares de hormigón (`design.py`): As superior e inferior, ρ de columna por flexocompresión biaxial y Av/s de estribos |
 
 En `robot_check_rc_members` se pasan las combinaciones últimas, y f'c y fy son datos del
-proyecto. Las columnas se resuelven por compatibilidad de deformaciones con las barras
-repartidas en el perímetro y la flexión biaxial por el contorno lineal Mx/φMnx + My/φMny ≤ 1,
-que es conservador. Los momentos se toman en los nudos, no a la cara del apoyo. No incluye
-diseño por capacidad (cortante por momentos probables, columna fuerte-viga débil) ni esbeltez.
-Las secciones que no son rectangulares de hormigón, como las dobles T prefabricadas, se omiten.
+proyecto. Si una combinación contiene casos espectrales (`DYNAMIC_SPECTRAL`), se separa la parte
+estática de la espectral (`|factor|·|valor|`) para revisar las 8 combinaciones de signo
+(`±P, ±My, ±Mz`) en columnas y el peor signo de momento y cortante en vigas. Las columnas se
+resuelven por compatibilidad de deformaciones con las barras repartidas en el perímetro y la flexión
+biaxial por el contorno lineal Mx/φMnx + My/φMny ≤ 1, que es conservador. Los momentos se toman en
+los nudos, no a la cara del apoyo. No incluye diseño por capacidad (cortante por momentos probables,
+columna fuerte-viga débil) ni esbeltez. Las secciones que no son rectangulares de hormigón, como las
+dobles T prefabricadas, se omiten.
 
 R, los factores de escala de cada caso sísmico y el cortante estático (o su coeficiente) son
 datos del proyecto que aporta quien llama: las herramientas aplican la fórmula, no eligen esos
@@ -110,7 +113,7 @@ Escritura (`writes.py`):
 |---|---|
 | `robot_create_nodes` | Crea nudos por coordenadas; no duplica los coincidentes |
 | `robot_create_bars` | Crea barras entre nudos existentes, con sección opcional |
-| `robot_define_concrete_section` | Crea o redefine una sección rectangular de hormigón con inercia agrietada |
+| `robot_define_concrete_section` | Crea o redefine una sección rectangular de hormigón con inercia agrietada (`overwrite=true` conserva los factores omitidos salvo con `remove_reduction=true`) |
 | `robot_assign_section` | Asigna una sección a barras |
 | `robot_define_support` | Crea o redefine un tipo de apoyo rígido |
 | `robot_assign_support` | Asigna un apoyo a nudos |
@@ -121,7 +124,7 @@ Escritura (`writes.py`):
 | `robot_create_panel` | Crea un panel plano por su contorno, con espesor y modelo de cálculo existentes |
 | `robot_delete_elements` | Borra barras, nudos, paneles o casos y combinaciones |
 | `robot_delete_loads` | Borra cargas de un caso por su índice en `robot_list_loads` |
-| `robot_set_structural_type` | Convierte barras en columnas o vigas (objeto constructivo); `AUTO` decide por geometría: vertical = columna |
+| `robot_set_structural_type` | Convierte barras en columnas o vigas (objeto constructivo); `AUTO` decide por geometría (> 45° = columna) |
 | `robot_create_storeys` | Crea los pisos y asigna a cada uno sus columnas y las vigas de su nivel superior |
 | `robot_create_axis_grid` | Traza y activa una malla de ejes (p. ej. 1, 2, 3… en X y A, B, C… en Y); en Z, los pisos |
 | `robot_run_calculation` | Lanza el cálculo y espera |
@@ -277,7 +280,9 @@ valían; si se quiere repetir, hay que generar preguntas nuevas sobre el estado 
 - **Pisos.** `CreateByStorey` es fiable para barras; para nudos devuelve números sin sentido.
 - **Varias instancias de Robot.** COM se engancha a una sola; trabaja con una abierta.
 - **Resultados: unidades y signos.** La API devuelve N, N·m, m, rad y kg. `FX > 0` en barras es
-  compresión. En casos espectrales el signo no es físico.
+  compresión. En casos espectrales el signo no es físico; por eso `robot_check_rc_members`
+  descompone cada combinación que incluye un caso `DYNAMIC_SPECTRAL` en parte estática +
+  `|factor|·|espectral|` y evalúa todas las combinaciones de signo.
 - **Resultados: velocidad.** Cada lectura (`Forces.Value`, `Reactions.Value`…) cuesta unos 10 ms
   por COM, así que cada llamada está limitada a 600 lecturas (`MAX_READS`). Para envolventes se usa
   `Results.Extremes`, que busca dentro de Robot (~50 ms por componente) y coincide con la lectura
@@ -302,8 +307,9 @@ valían; si se quiere repetir, hay que generar preguntas nuevas sobre el estado 
 - **La API de Robot no valida.** Medido: `Nodes.Create` con un número existente **cambia las
   coordenadas** de ese nudo; `Bars.Create` admite barras duplicadas e ignora en silencio las que
   usan nudos inexistentes; `CaseFactors.New` acepta casos que no existen. `Bars.FindWithNodes` y
-  `Nodes.GetConnectedBars` devuelven vacío, así que los duplicados se detectan recorriendo las
-  barras. Toda validación está en `writes.py`, antes de escribir.
+  `Nodes.GetConnectedBars` devuelven vacío, así que tanto los duplicados (`robot_create_bars`) como
+  las barras conectadas antes de borrar nudos (`robot_delete_elements`) se detectan recorriendo
+  todas las barras. Toda validación está en `writes.py`, antes de escribir.
 - **Qué invalida resultados.** Nudos, barras, secciones o apoyos en uso, casos y cargas dejan el
   estado en `OUT_OF_DATE`; también el tipo estructural, los pisos y hasta una malla de ejes,
   aunque no cambien el análisis. Las combinaciones y las etiquetas sin usar no. Tras calcular, Robot
@@ -335,8 +341,9 @@ valían; si se quiere repetir, hay que generar preguntas nuevas sobre el estado 
 - **Extremos de paneles.** `IRobotFeExtremeValue.Panel` devuelve 0; el nudo y el elemento sí
   vienen. Por eso `robot_get_panel_forces` no dice el panel.
 - **Barras sin tipo estructural.** Las barras creadas por la API no son `BEAM` ni `COLUMN`;
-  `robot_check_rc_members` las clasifica por geometría y los filtros `structural_type` no las
-  encuentran. Los modelos que vienen de Revit sí traen el tipo.
+  tanto `robot_check_rc_members` como `robot_set_structural_type` (`AUTO`) las clasifican por la
+  misma regla (`is_column`: > 45° es columna, ≤ 45° es viga), y los filtros `structural_type` no
+  las encuentran hasta asignarles el tipo. Los modelos que vienen de Revit sí traen el tipo.
 - **Mensajes de cálculo.** Si el cálculo deja avisos, Robot abre la ventana «Mensajes de
   cálculo». No bloquea, pero queda abierta.
 - **Sin verificar:** área de paneles (`CalcArea` devolvió 0 en la prueba, por eso no se expone);
