@@ -173,9 +173,12 @@ class Checker(ast.NodeVisitor):
     def _resolve_expr(self, node: ast.AST) -> tuple[str, str] | None:
         """Devuelve ('om_root', '') | ('om_type', 'IRobotX') | ('instance', 'IRobotX') | None."""
         if isinstance(node, ast.Name):
+            var = self._get_var(node.id)
+            if var is not None:
+                return None if var[0] == "python" else var
             if node.id == "om":
                 return ("om_root", "")
-            return self._get_var(node.id)
+            return None
         if isinstance(node, ast.Attribute):
             base = self._resolve_expr(node.value)
             if base is None:
@@ -189,6 +192,8 @@ class Checker(ast.NodeVisitor):
                 return None
             if b_kind == "om_type":
                 ret = self._check_member(b_name, node.attr, node.lineno)
+                if self.api.types.get(b_name, {}).get("kind") == "enum":
+                    return None
                 return ("instance", ret) if ret and self.api.has_type(ret) else None
             if b_kind == "session":
                 if node.attr == "om":
@@ -210,7 +215,7 @@ class Checker(ast.NodeVisitor):
                         return ("instance", node.func.attr)
                     return None
             res = self._resolve_expr(node.func)
-            if res is not None:
+            if res is not None and res[0] == "instance":
                 return res
         return None
 
@@ -262,30 +267,118 @@ class Checker(ast.NodeVisitor):
 
     def _visit_func(self, node: ast.FunctionDef | ast.AsyncFunctionDef) -> None:
         self.scopes.append({})
-        for arg in node.args.args:
+        all_args = [*node.args.posonlyargs, *node.args.args, *node.args.kwonlyargs]
+        if node.args.vararg is not None:
+            all_args.append(node.args.vararg)
+        if node.args.kwarg is not None:
+            all_args.append(node.args.kwarg)
+        for arg in all_args:
             if arg.arg in ("s", "session") or (
                 arg.annotation is not None and isinstance(arg.annotation, ast.Name) and arg.annotation.id == "Session"
             ):
                 self._set_var(arg.arg, "session", "")
+            else:
+                self._set_var(arg.arg, "python", "")
         self.generic_visit(node)
         self.scopes.pop()
 
-    def _bind_target(self, target: ast.AST, resolved: tuple[str, str] | None) -> None:
-        if resolved is None:
+    def _clear_targets(self, target: ast.AST | None) -> None:
+        if target is None:
             return
         if isinstance(target, ast.Name):
-            self._set_var(target.id, resolved[0], resolved[1])
+            self._set_var(target.id, "python", "")
+        elif isinstance(target, (ast.Tuple, ast.List)):
+            for elt in target.elts:
+                self._clear_targets(elt)
+
+    def _bind_target(self, target: ast.AST, resolved: tuple[str, str] | None) -> None:
+        if isinstance(target, ast.Name):
+            if resolved is None:
+                self._set_var(target.id, "python", "")
+            else:
+                self._set_var(target.id, resolved[0], resolved[1])
+        else:
+            self._clear_targets(target)
 
     def visit_Assign(self, node: ast.Assign) -> None:
-        self.generic_visit(node)
+        self.visit(node.value)
         if len(node.targets) == 1:
             t = node.targets[0]
             if isinstance(t, ast.Name):
                 self._bind_target(t, self._resolve_expr(node.value))
-            elif isinstance(t, (ast.Tuple, ast.List)) and isinstance(node.value, (ast.Tuple, ast.List)):
-                if len(t.elts) == len(node.value.elts):
-                    for sub_t, sub_v in zip(t.elts, node.value.elts):
-                        self._bind_target(sub_t, self._resolve_expr(sub_v))
+            elif isinstance(t, (ast.Tuple, ast.List)) and isinstance(node.value, (ast.Tuple, ast.List)) and len(t.elts) == len(node.value.elts):
+                for sub_t, sub_v in zip(t.elts, node.value.elts):
+                    self._bind_target(sub_t, self._resolve_expr(sub_v))
+            else:
+                self._clear_targets(t)
+                self.visit(t)
+        else:
+            for t in node.targets:
+                self._clear_targets(t)
+                self.visit(t)
+
+    def visit_AnnAssign(self, node: ast.AnnAssign) -> None:
+        if node.value is not None:
+            self.visit(node.value)
+            self._bind_target(node.target, self._resolve_expr(node.value))
+        else:
+            self._clear_targets(node.target)
+
+    def visit_For(self, node: ast.For) -> None:
+        self._visit_for(node)
+
+    def visit_AsyncFor(self, node: ast.AsyncFor) -> None:
+        self._visit_for(node)
+
+    def _visit_for(self, node: ast.For | ast.AsyncFor) -> None:
+        self.visit(node.iter)
+        self._clear_targets(node.target)
+        for stmt in node.body:
+            self.visit(stmt)
+        for stmt in node.orelse:
+            self.visit(stmt)
+
+    def visit_With(self, node: ast.With) -> None:
+        self._visit_with(node)
+
+    def visit_AsyncWith(self, node: ast.AsyncWith) -> None:
+        self._visit_with(node)
+
+    def _visit_with(self, node: ast.With | ast.AsyncWith) -> None:
+        for item in node.items:
+            self.visit(item.context_expr)
+            self._clear_targets(item.optional_vars)
+        for stmt in node.body:
+            self.visit(stmt)
+
+    def visit_ExceptHandler(self, node: ast.ExceptHandler) -> None:
+        if node.name:
+            self._set_var(node.name, "python", "")
+        self.generic_visit(node)
+
+    def _visit_comp(self, generators: list[ast.comprehension], *exprs: ast.AST | None) -> None:
+        self.scopes.append({})
+        for gen in generators:
+            self.visit(gen.iter)
+            self._clear_targets(gen.target)
+            for cond in gen.ifs:
+                self.visit(cond)
+        for expr in exprs:
+            if expr is not None:
+                self.visit(expr)
+        self.scopes.pop()
+
+    def visit_ListComp(self, node: ast.ListComp) -> None:
+        self._visit_comp(node.generators, node.elt)
+
+    def visit_SetComp(self, node: ast.SetComp) -> None:
+        self._visit_comp(node.generators, node.elt)
+
+    def visit_GeneratorExp(self, node: ast.GeneratorExp) -> None:
+        self._visit_comp(node.generators, node.elt)
+
+    def visit_DictComp(self, node: ast.DictComp) -> None:
+        self._visit_comp(node.generators, node.key, node.value)
 
     def visit_Attribute(self, node: ast.Attribute) -> None:
         self._resolve_expr(node)

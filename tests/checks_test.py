@@ -94,7 +94,7 @@ async def main() -> int:  # noqa: C901
     )
     async with Client(params) as client:
         tools = [t.name for t in (await client.list_tools()).tools]
-        check(len(tools) == 26 and sum(t.startswith("robot_check_") for t in tools) == 5, f"modo solo lectura: {len(tools)} herramientas (26), 5 de verificación")
+        check(len(tools) == 28 and sum(t.startswith("robot_check_") for t in tools) == 5, f"modo solo lectura: {len(tools)} herramientas (28), 5 de verificación")
 
         ok, table = await call(client, "robot_get_storey_results", {"cases": "3 4 5"})
         storeys = table["storeys"]

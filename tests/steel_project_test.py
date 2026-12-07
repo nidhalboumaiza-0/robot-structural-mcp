@@ -60,6 +60,7 @@ async def main() -> int:  # noqa: C901
     shutil.rmtree(folder, ignore_errors=True)
     first = folder / "Nave" / "nave_acero.rtd"
     second = folder / "Nave" / "otro.rtd"
+    third = folder / "Nave" / "tercero.rtd"
 
     params = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT))
     async with Client(params) as client:
@@ -71,7 +72,7 @@ async def main() -> int:  # noqa: C901
         args = {"structure_type": "FRAME_3D", "path": str(first), "create_folder": True, "dry_run": False, "discard_current": True}
         ok, out = await call(client, "robot_new_project", args)
         check(ok and first.is_file() and out["project_after"]["type"] == "FRAME_3D", f"proyecto creado y guardado: {str(out)[:200]}")
-        ok, out = await call(client, "robot_new_project", {**args, "discard_current": False})
+        ok, out = await call(client, "robot_new_project", {**args, "path": str(third), "discard_current": False})
         check(not ok and "discard_current" in str(out), "reemplazar un proyecto abierto sin discard_current: rechazado")
 
         print("== catálogos de perfiles")

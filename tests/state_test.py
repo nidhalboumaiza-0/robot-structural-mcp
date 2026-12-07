@@ -184,7 +184,9 @@ async def main() -> int:
             if ok and isinstance(health, dict) and "robot_version" in health:
                 ready = True
                 break
-        check(ready, "robot_health reconecta con el Robot nuevo")
+        if not ready and "80080005" in last.upper():
+            print("   AVISO: Robot devolvió 0x80080005 al reabrir; probablemente muestra un diálogo de recuperación tras un cierre anterior (respóndelo en Robot).")
+        check(ready, "robot_health reconecta con el Robot nuevo (si falla tras un cierre inesperado, revisa si Robot muestra recuperación de archivos)")
         check(saw_starting, "mientras Robot arranca, robot_health responde ready=false en vez de conectar")
         await asyncio.sleep(3)
         check(
