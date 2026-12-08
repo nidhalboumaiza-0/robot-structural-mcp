@@ -242,7 +242,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista paneles (losas y muros) con su espesor asignado, material y tipo estructural.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, structural_type,\nthickness?, thickness_cm?, material?, calc_model?:{name, finite_elements, load_transfer,\ndiaphragm}}]}. thickness es el nombre de la etiqueta de espesor; thickness_cm solo aparece\nen espesores homogéneos constantes. Para la geometría de un espesor ortótropo (losa nervada,\ndoble T) usa robot_list_thicknesses. calc_model es el modelo de cálculo del panel:\nfinite_elements=false + load_transfer SIMPLIFIED_* = panel solo de reparto de cargas (sin\nrigidez); diaphragm NONE | RIGID | FLEXIBLE dice si el panel actúa como diafragma. Sin\ncalc_model, el panel usa el modelo por defecto de Robot (elementos finitos).\n",
+      "description": "Lista paneles (losas y muros) con su espesor asignado, material, modelo, malla y huecos.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, structural_type,\nthickness?, thickness_cm?, material?, model, calc_model?:{name, finite_elements, load_transfer,\ndiaphragm}, openings:[{number, vertices}], mesh_size_m?}]}. thickness es el nombre de la etiqueta\nde espesor; thickness_cm solo aparece en espesores homogéneos constantes.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -2876,6 +2876,903 @@
       }
     },
     {
+      "name": "robot_divide_bars",
+      "title": "Dividir barras",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Divide barras en partes iguales o posiciones relativas, conservando secciones, relajaciones extremas y cargas (Python).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "Barras explícitas a dividir, p. ej. '1 2' o '1to4'.",
+            "minLength": 1,
+            "title": "Selection",
+            "type": "string"
+          },
+          "parts": {
+            "anyOf": [
+              {
+                "maximum": 50,
+                "minimum": 2,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número de partes iguales.",
+            "title": "Parts"
+          },
+          "positions": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Posiciones relativas interiores (0 < x < 1).",
+            "title": "Positions"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "selection"
+        ],
+        "title": "robot_divide_barsArguments"
+      }
+    },
+    {
+      "name": "robot_intersect_bars",
+      "title": "Intersecar barras 3D",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Detecta cruces 3D entre barras seleccionadas (< 1 mm) y las divide creando nudos comunes (Python).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "Al menos 2 barras explícitas a intersecar entre sí.",
+            "minLength": 1,
+            "title": "Selection",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "selection"
+        ],
+        "title": "robot_intersect_barsArguments"
+      }
+    },
+    {
+      "name": "robot_copy_elements",
+      "title": "Copiar elementos traslacionalmente",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Copia nudos, barras o paneles traslacionalmente reutilizando nudos coincidentes (< 1 mm) en Python.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nodes_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nudos a copiar explícitamente, p. ej. '1to4'.",
+            "title": "Nodes Selection"
+          },
+          "bars_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Barras a copiar explícitamente (incluye sus nudos extremos).",
+            "title": "Bars Selection"
+          },
+          "panels_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Paneles a copiar explícitamente.",
+            "title": "Panels Selection"
+          },
+          "dx": {
+            "default": 0.0,
+            "description": "Traslación ΔX por copia en m.",
+            "title": "Dx",
+            "type": "number"
+          },
+          "dy": {
+            "default": 0.0,
+            "description": "Traslación ΔY por copia en m.",
+            "title": "Dy",
+            "type": "number"
+          },
+          "dz": {
+            "default": 0.0,
+            "description": "Traslación ΔZ por copia en m.",
+            "title": "Dz",
+            "type": "number"
+          },
+          "n_copies": {
+            "default": 1,
+            "description": "Número de copias consecutivas.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "N Copies",
+            "type": "integer"
+          },
+          "copy_supports": {
+            "default": false,
+            "description": "true = copia también los apoyos nodales.",
+            "title": "Copy Supports",
+            "type": "boolean"
+          },
+          "copy_loads": {
+            "default": false,
+            "description": "true = duplica cargas nodales y de barra sobre la selección.",
+            "title": "Copy Loads",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_copy_elementsArguments"
+      }
+    },
+    {
+      "name": "robot_transform_elements",
+      "title": "Transformar (trasladar, rotar o reflejar) elementos",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Traslada, rota o refleja nudos, barras y paneles en el sitio o como copia (implementado en Python).",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "Point3D": {
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "description": "Coordenada X en m.",
+                "title": "X",
+                "type": "number"
+              },
+              "y": {
+                "description": "Coordenada Y en m.",
+                "title": "Y",
+                "type": "number"
+              },
+              "z": {
+                "description": "Coordenada Z en m.",
+                "title": "Z",
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "title": "Point3D",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "mode": {
+            "description": "Transformación geométrica: translate | rotate | mirror.",
+            "enum": [
+              "translate",
+              "rotate",
+              "mirror"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "copy": {
+            "default": false,
+            "description": "false = mueve en el sitio; true = crea copia transformada.",
+            "title": "Copy",
+            "type": "boolean"
+          },
+          "nodes_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nudos explícitos a transformar.",
+            "title": "Nodes Selection"
+          },
+          "bars_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Barras explícitas a transformar.",
+            "title": "Bars Selection"
+          },
+          "panels_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Paneles explícitos a copiar (solo con copy=true).",
+            "title": "Panels Selection"
+          },
+          "dx": {
+            "default": 0.0,
+            "description": "Traslación ΔX en m (solo mode='translate').",
+            "title": "Dx",
+            "type": "number"
+          },
+          "dy": {
+            "default": 0.0,
+            "description": "Traslación ΔY en m (solo mode='translate').",
+            "title": "Dy",
+            "type": "number"
+          },
+          "dz": {
+            "default": 0.0,
+            "description": "Traslación ΔZ en m (solo mode='translate').",
+            "title": "Dz",
+            "type": "number"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Point3D"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Punto del eje de giro (solo mode='rotate')."
+          },
+          "axis": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Point3D"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Vector director del eje de giro (solo mode='rotate')."
+          },
+          "angle_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Ángulo de rotación en grados (regla mano derecha).",
+            "title": "Angle Deg"
+          },
+          "plane_point": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Point3D"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Punto del plano de simetría (solo mode='mirror')."
+          },
+          "plane_normal": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Point3D"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Normal del plano de simetría (solo mode='mirror')."
+          },
+          "copy_supports": {
+            "default": false,
+            "description": "true = copia apoyos cuando copy=true.",
+            "title": "Copy Supports",
+            "type": "boolean"
+          },
+          "copy_loads": {
+            "default": false,
+            "description": "true = copia cargas cuando copy=true.",
+            "title": "Copy Loads",
+            "type": "boolean"
+          },
+          "allow_supported": {
+            "default": false,
+            "description": "true = permite mover nudos apoyados (copy=false).",
+            "title": "Allow Supported",
+            "type": "boolean"
+          },
+          "allow_loaded": {
+            "default": false,
+            "description": "true = permite mover nudos con cargas (copy=false).",
+            "title": "Allow Loaded",
+            "type": "boolean"
+          },
+          "allow_panel_nodes": {
+            "default": false,
+            "description": "true = permite mover vértices de paneles (copy=false).",
+            "title": "Allow Panel Nodes",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mode"
+        ],
+        "title": "robot_transform_elementsArguments"
+      }
+    },
+    {
+      "name": "robot_add_panel_opening",
+      "title": "Añadir hueco en panel",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Abre un hueco poligonal o rectangular dentro de un panel existente validando contención y sin solapes.",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "Point3D": {
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "description": "Coordenada X en m.",
+                "title": "X",
+                "type": "number"
+              },
+              "y": {
+                "description": "Coordenada Y en m.",
+                "title": "Y",
+                "type": "number"
+              },
+              "z": {
+                "description": "Coordenada Z en m.",
+                "title": "Z",
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "title": "Point3D",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "panel_number": {
+            "description": "Número del panel existente donde abrir el hueco.",
+            "minimum": 1,
+            "title": "Panel Number",
+            "type": "integer"
+          },
+          "points": {
+            "description": "Vértices del hueco en orden (m), sin repetir el primero.",
+            "items": {
+              "$ref": "#/$defs/Point3D"
+            },
+            "maxItems": 50,
+            "minItems": 3,
+            "title": "Points",
+            "type": "array"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "panel_number",
+          "points"
+        ],
+        "title": "robot_add_panel_openingArguments"
+      }
+    },
+    {
+      "name": "robot_create_walls_from_storeys",
+      "title": "Crear muros por pisos",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Crea muros verticales entre niveles de piso siguiendo una polilínea en planta.",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "Point2D": {
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "description": "Coordenada X en m.",
+                "title": "X",
+                "type": "number"
+              },
+              "y": {
+                "description": "Coordenada Y en m.",
+                "title": "Y",
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y"
+            ],
+            "title": "Point2D",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "polyline": {
+            "description": "Puntos (x, y) en planta (m) del eje de muros.",
+            "items": {
+              "$ref": "#/$defs/Point2D"
+            },
+            "maxItems": 50,
+            "minItems": 2,
+            "title": "Polyline",
+            "type": "array"
+          },
+          "storey_start": {
+            "description": "Nombre del piso inicial (robot_list_storeys).",
+            "title": "Storey Start",
+            "type": "string"
+          },
+          "thickness": {
+            "description": "Nombre de espesor existente (robot_list_thicknesses).",
+            "title": "Thickness",
+            "type": "string"
+          },
+          "storey_end": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre del piso final (inclusive). Omitir = solo storey_start.",
+            "title": "Storey End"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Material opcional (si difiere del espesor base, crea una variante).",
+            "title": "Material"
+          },
+          "closed": {
+            "default": false,
+            "description": "true = cierra la polilínea conectando último punto con primero.",
+            "title": "Closed",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "polyline",
+          "storey_start",
+          "thickness"
+        ],
+        "title": "robot_create_walls_from_storeysArguments"
+      }
+    },
+    {
+      "name": "robot_define_thickness",
+      "title": "Definir espesor de panel",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Define o redefine un espesor de panel uniforme u ortótropo nervado con material opcional.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Nombre de la etiqueta de espesor, p. ej. 'LOSA_20'.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "type": {
+            "default": "homogeneous",
+            "description": "Tipo: homogeneous (losa maciza) o ribbed (nervada unidireccional).",
+            "enum": [
+              "homogeneous",
+              "ribbed"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "thickness_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor en m (para type='homogeneous').",
+            "title": "Thickness M"
+          },
+          "slab_thickness_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor de capa superior en m (type='ribbed').",
+            "title": "Slab Thickness M"
+          },
+          "rib_depth_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Canto total o del nervio en m (type='ribbed').",
+            "title": "Rib Depth M"
+          },
+          "rib_width_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Ancho de nervio en m (type='ribbed').",
+            "title": "Rib Width M"
+          },
+          "rib_spacing_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Separación entre ejes de nervios en m (type='ribbed').",
+            "title": "Rib Spacing M"
+          },
+          "direction": {
+            "default": "x",
+            "description": "Dirección principal de nervios: x o y (type='ribbed').",
+            "enum": [
+              "x",
+              "y"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Material existente (robot_list_materials).",
+            "title": "Material"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite sobrescribir un espesor existente.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "robot_define_thicknessArguments"
+      }
+    },
+    {
+      "name": "robot_set_panel_model",
+      "title": "Configurar modelo y malla de panel",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Asigna modelo de cálculo (shell, plate, membrane, reparto) y opciones de malla a paneles.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "Paneles a configurar explícitamente, p. ej. '100' o '10to14'.",
+            "minLength": 1,
+            "title": "Selection",
+            "type": "string"
+          },
+          "model_kind": {
+            "anyOf": [
+              {
+                "enum": [
+                  "shell",
+                  "plate",
+                  "membrane",
+                  "load_transfer_one_way",
+                  "load_transfer_two_way"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Tipo de modelo: shell | plate | membrane | load_transfer_one_way | load_transfer_two_way.",
+            "title": "Model Kind"
+          },
+          "diaphragm": {
+            "default": "none",
+            "description": "Diafragma: none | rigid | flexible.",
+            "enum": [
+              "none",
+              "rigid",
+              "flexible"
+            ],
+            "title": "Diaphragm",
+            "type": "string"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de etiqueta de modelo de cálculo.",
+            "title": "Model Name"
+          },
+          "element_size_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Tamaño de elemento finito de malla en m.",
+            "title": "Element Size M"
+          },
+          "mesh_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "delaunay",
+                  "coons",
+                  "automatic"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Método de mallado: delaunay | coons | automatic.",
+            "title": "Mesh Type"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "selection"
+        ],
+        "title": "robot_set_panel_modelArguments"
+      }
+    },
+    {
       "name": "robot_create_rigid_link",
       "title": "Crear unión rígida entre nudos",
       "annotations": {
@@ -4651,7 +5548,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista paneles (losas y muros) con su espesor asignado, material y tipo estructural.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, structural_type,\nthickness?, thickness_cm?, material?, calc_model?:{name, finite_elements, load_transfer,\ndiaphragm}}]}. thickness es el nombre de la etiqueta de espesor; thickness_cm solo aparece\nen espesores homogéneos constantes. Para la geometría de un espesor ortótropo (losa nervada,\ndoble T) usa robot_list_thicknesses. calc_model es el modelo de cálculo del panel:\nfinite_elements=false + load_transfer SIMPLIFIED_* = panel solo de reparto de cargas (sin\nrigidez); diaphragm NONE | RIGID | FLEXIBLE dice si el panel actúa como diafragma. Sin\ncalc_model, el panel usa el modelo por defecto de Robot (elementos finitos).\n",
+      "description": "Lista paneles (losas y muros) con su espesor asignado, material, modelo, malla y huecos.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, structural_type,\nthickness?, thickness_cm?, material?, model, calc_model?:{name, finite_elements, load_transfer,\ndiaphragm}, openings:[{number, vertices}], mesh_size_m?}]}. thickness es el nombre de la etiqueta\nde espesor; thickness_cm solo aparece en espesores homogéneos constantes.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
