@@ -230,20 +230,49 @@ async def robot_save_project(
     return await on_robot(lambda s: _work_save_project(s, path, overwrite, create_folder, dry_run))
 
 
+def _calc_messages(ce: Any) -> list[dict[str, Any]]:
+    msgs: list[dict[str, Any]] = []
+    for attr in ("GetMessages", "Messages"):
+        obj = getattr(ce, attr, None)
+        if obj is None:
+            continue
+        try:
+            col = obj() if callable(obj) else obj
+            cnt = int(getattr(col, "Count", 0))
+            for idx in range(1, cnt + 1):
+                m = col.Get(idx)
+                msgs.append({"text": str(getattr(m, "Text", m)), "severity": str(getattr(m, "Severity", ""))})
+            return msgs
+        except Exception:
+            pass
+    return msgs
+
+
 def _work_run_calculation(s: Session) -> dict[str, Any]:
+    from ..analysis.model_check import _work_check_model
+
     started = time.time()
+    ce = s.project.CalcEngine
     with non_interactive(s.app):
         backup_path = create_backup(s, "robot_run_calculation")
-        outcome = enum_name(s.project.CalcEngine.CalculateEx(s.om.IRobotCalculationMode.I_CM_LOCAL))
+        outcome = enum_name(ce.CalculateEx(s.om.IRobotCalculationMode.I_CM_LOCAL))
+    msgs = _calc_messages(ce)
     out: dict[str, Any] = {
         "calculation": outcome,
         "duration_s": num(time.time() - started, 1),
         "results_status": enum_name(s.structure.Results.Status),
+        "calculation_messages": msgs,
     }
+    if not msgs:
+        out["calculation_messages_note"] = "IRobotCalcEngine solo emite mensajes durante el cálculo mediante eventos COM; usa robot_check_model o la ventana de Robot."
     if backup_path is not None:
         out["backup"] = backup_path
     if outcome != "COMPLETED":
-        out["hint"] = "El cálculo no terminó bien. Revisa la ventana «Mensajes de cálculo» en Robot y corrige el modelo."
+        check_res = _work_check_model(s)
+        out["model_check"] = check_res
+        err_texts = "; ".join(e["message"] for e in check_res["errors"][:5])
+        extra = f" Posibles causas detectadas: {err_texts}" if err_texts else ""
+        out["hint"] = f"El cálculo no terminó bien ({outcome}). Revisa «Mensajes de cálculo» en Robot.{extra}"
     return out
 
 

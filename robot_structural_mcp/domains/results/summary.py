@@ -211,22 +211,30 @@ def _work_modal_results(s: Session, case: int | None, max_modes: int) -> dict[st
         raise ToolError(f"El caso {number} ('{robot_case.Name}') no tiene modos calculados.")
     eigen, mass = res.Advanced.Eigenvalues, res.Advanced.MassSum
     modes = []
-    reach_90: dict[str, int | None] = {"ux": None, "uy": None}
+    reach_90: dict[str, int | None] = {"ux": None, "uy": None, "uz": None}
     for mode in range(1, count + 1):
         relative = mass.Relative(number, mode)
-        for axis, value in (("ux", relative.UX), ("uy", relative.UY)):
+        for axis, value in (("ux", relative.UX), ("uy", relative.UY), ("uz", relative.UZ)):
             if reach_90[axis] is None and value >= 90.0:
                 reach_90[axis] = mode
         if mode > max_modes:
             continue
         value, current = eigen.Value(number, mode), mass.Current(number, mode)
-        modes.append(
-            {
-                "mode": mode, "period_s": num(value.Period, 4), "frequency_hz": num(value.Frequence, 4),
-                "mass_ux_pct": num(current.UX, 3), "mass_uy_pct": num(current.UY, 3), "mass_uz_pct": num(current.UZ, 3),
-                "cum_ux_pct": num(relative.UX, 3), "cum_uy_pct": num(relative.UY, 3), "cum_uz_pct": num(relative.UZ, 3),
-            }
-        )
+        freq = float(value.Frequence)
+        entry: dict[str, Any] = {
+            "mode": mode, "period_s": num(value.Period, 4), "frequency_hz": num(freq, 4),
+            "angular_frequency_rad_s": num(2.0 * 3.141592653589793 * freq, 4),
+            "mass_ux_pct": num(current.UX, 3), "mass_uy_pct": num(current.UY, 3), "mass_uz_pct": num(current.UZ, 3),
+            "cum_ux_pct": num(relative.UX, 3), "cum_uy_pct": num(relative.UY, 3), "cum_uz_pct": num(relative.UZ, 3),
+        }
+        for ax in ("RX", "RY", "RZ"):
+            c_val = getattr(current, ax, None)
+            r_val = getattr(relative, ax, None)
+            if c_val is not None:
+                entry[f"mass_{ax.lower()}_pct"] = num(float(c_val), 3)
+            if r_val is not None:
+                entry[f"cum_{ax.lower()}_pct"] = num(float(r_val), 3)
+        modes.append(entry)
     last, total = mass.Relative(number, count), mass.Total(number, count)
     return {
         "results_status": status, "case": number, "name": str(robot_case.Name), "modes_count": count,

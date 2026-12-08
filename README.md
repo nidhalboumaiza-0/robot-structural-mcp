@@ -84,7 +84,9 @@ Resultados (`domains/results/`; requieren el modelo calculado):
 | `robot_get_node_displacements` | Desplazamientos y giros de nudos por caso |
 | `robot_get_bar_forces` | Esfuerzos N, V, M, T por barra, caso y estación |
 | `robot_get_result_extremes` | Máximo y mínimo de esfuerzos, reacciones o desplazamientos, con ubicación (barra, piso, sección, caso) |
-| `robot_get_modal_results` | Periodos, masas participantes, acumulados y modo en que se alcanza el 90 % |
+| `robot_get_modal_results` | Periodos, frecuencias, masas participantes por dirección, acumulados y modo del 90 % |
+| `robot_get_buckling_results` | Factores críticos de pandeo por modo (λ_cr) y longitudes de pandeo por barra |
+| `robot_check_model` | Verifica coherencia del modelo (nudos sueltos, secciones/materiales, duplicados, apoyos, masas, cargas) |
 | `robot_get_storey_results` | Tabla de pisos: desplazamientos, derivas, cortantes, masa y centros |
 | `robot_get_bar_deflections` | Flecha máxima de cada barra (`reference='chord'` respecto a la cuerda, o `'absolute'` evaluando `Deflections.Value` en 11 estaciones + desplazamiento de extremos en eje local z con `bar.Gamma`, con `x_uz_absolute`), L/flecha y, si se pide, si cumple L/n |
 | `robot_get_panel_forces` | Máximo y mínimo de MXX, MYY, MXY, NXX… en paneles con elementos finitos, con su nudo |
@@ -144,7 +146,10 @@ Escritura (`domains/*/write.py`):
 | `robot_set_structural_type` | Convierte barras en columnas o vigas (objeto constructivo); `AUTO` decide por geometría (> 45° = columna) |
 | `robot_create_storeys` | Crea los pisos y asigna a cada uno sus columnas y las vigas de su nivel superior |
 | `robot_create_axis_grid` | Traza y activa una malla de ejes (p. ej. 1, 2, 3… en X y A, B, C… en Y); en Z, los pisos |
-| `robot_run_calculation` | Lanza el cálculo y espera |
+| `robot_run_calculation` | Lanza el cálculo, recoge mensajes y diagnostica con `robot_check_model` si falla |
+| `robot_create_modal_case` | Crea o edita un caso de análisis modal (modos, participación %, Lanczos/subespacio, matriz de masas) |
+| `robot_set_case_analysis` | Cambia un caso simple o combinación a análisis lineal, P-Delta o no lineal |
+| `robot_create_buckling_case` | Crea un caso de pandeo global (Euler) copiando las cargas de un caso simple |
 | `robot_save_project` | Guarda o «guarda como»; `create_folder` crea la carpeta |
 | `robot_add_steel_sections` | Carga perfiles laminados del catálogo (lista o `range='HEA 100..HEA 400'`) como secciones del proyecto, con material opcional |
 | `robot_define_steel_section` | Crea o redefine una sección metálica paramétrica (`i`, `box`, `tube`, `angle`, `channel`) en mm y compara con cálculo analítico |
@@ -173,7 +178,7 @@ Escritura (`domains/*/write.py`):
 | `robot_generate_structure` | Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote |
 | `robot_import_geometry` | Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia |
 
-Total: 89 herramientas (34 de solo lectura y 55 de escritura).
+Total: 94 herramientas (36 de solo lectura y 58 de escritura).
 
 Reglas de toda escritura:
 
@@ -208,7 +213,7 @@ Las listas largas están paginadas (`limit`, `offset`).
 |---|---|
 | `ROBOT_INTEROP_DLL` | Ruta de `Interop.RobotOM.dll` si no está en la instalación estándar |
 | `ROBOT_MCP_AUTOSTART=1` | El servidor arranca Robot si no está abierto (por defecto no lo hace) |
-| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 34) |
+| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 36) |
 | `ROBOT_MCP_BACKUP=0` | Desactiva las copias de seguridad automáticas `.rtd` antes de escribir/calcular |
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |

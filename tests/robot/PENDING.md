@@ -69,11 +69,15 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotLoadRecordType.I_LRT_<KIND>` dynamic lookup in `domains/loads/edit_loads.py`
     - `IRobotCaseServer.Get(-1)` (modal/global mass case access) and `IRobotCaseServer.SnowWindEngine` / `IRobotSnowWindEngine` / `IRobotSnowWindParams`
     - `IRobotNodeForceRecordValues` used on `I_LRT_NODE_FORCE_MASS` and `IRobotBarUniformRecordValues` on `I_LRT_BAR_UNIFORM_MASS`
+  - Confirm Phase 6A `# API: unverified` members against the real RobotOM assembly:
+    - `IRobotModalAnalysisMassMatrixType.{I_MAMMT_CONSISTENT, I_MAMMT_LUMPED_WITH_ROTATIONS, I_MAMMT_LUMPED}` and `IRobotModalAnalysisParams.MassMatrix` / `IRobotModalAnalysisMode.I_MAM_MODAL`
+    - `IRobotCaseAnalizeType.{I_CAT_COMB, I_CAT_COMB_NONLINEAR}` for nonlinear combination cases
+    - `IRobotBarBucklingServer.{CriticalCoef, EigenValue, Value}` and `IRobotBarBucklingData.{BuckLengthY, BuckLengthZ, SlendY, SlendZ}`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\write_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `34` read-only tools)
+- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `36` read-only tools)
 - [ ] `.venv\Scripts\python.exe tests\robot\design_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\deflection_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\panel_test.py`
@@ -87,3 +91,4 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 - [ ] `.venv\Scripts\python.exe tests\robot\supports_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\loads_a_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\loads_b_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\analysis_test.py`
