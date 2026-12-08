@@ -54,9 +54,13 @@ async def main() -> int:
 
             await call(client, "robot_run_calculation", {})
             ok_mr, mr = await call(client, "robot_get_modal_results", {})
-            t1_hand = cantilever_first_frequency(210.0, 3692.0, 42.3, 4.0)["period_s"]
-            t1_robot = mr["modes"][0]["period_s"] if ok_mr and mr.get("modes") else 0.0
-            check(abs(t1_robot - t1_hand) <= 0.03 * t1_hand, f"T1 Robot={t1_robot:.4f}s vs mano={t1_hand:.4f}s (±3%)")
+            t1_hand = cantilever_first_frequency(210.0, 1336.0, 42.3, 4.0)["period_s"]  # eje débil Iz -> modo 1
+            t2_hand = cantilever_first_frequency(210.0, 3692.0, 42.3, 4.0)["period_s"]  # eje fuerte Iy -> modo 2
+            modes_list = mr.get("modes", []) if ok_mr else []
+            t1_robot = modes_list[0]["period_s"] if len(modes_list) >= 1 else 0.0
+            t2_robot = modes_list[1]["period_s"] if len(modes_list) >= 2 else 0.0
+            check(abs(t1_robot - t1_hand) <= 0.03 * t1_hand, f"T1 (eje débil Iz) Robot={t1_robot:.4f}s vs mano={t1_hand:.4f}s (±3%)")
+            check(abs(t2_robot - t2_hand) <= 0.03 * t2_hand, f"T2 (eje fuerte Iy) Robot={t2_robot:.4f}s vs mano={t2_hand:.4f}s (±3%)")
 
             ok_br, br = await call(client, "robot_get_buckling_results", {"case": buck["buckling_case"]["number"]})
             pcr_hand = euler_critical_load(210.0, 1336.0, 5.0, k_factor=1.0)["p_cr_kn"]

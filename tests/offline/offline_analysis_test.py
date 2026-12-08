@@ -476,15 +476,16 @@ def _expect_err(fn: Any, token: str, msg: str) -> None:
 
 def main() -> int:
     # 1. Pure dynamic & Euler hand checks
-    cant = cantilever_first_frequency(e_gpa=210.0, i_cm4=3692.0, mass_kg_m=42.3, length_m=4.0)
-    # f1 = (1.875104^2 / 2pi) * sqrt(210e9 * 3692e-8 / (42.3 * 4^4)) = 14.9598 Hz, T1 = 0.06685 s
-    assert abs(cant["frequency_hz"] - 14.9598) < 0.05 and abs(cant["period_s"] - 0.0668) < 0.001, f"voladizo: {cant}"
+    weak = cantilever_first_frequency(e_gpa=210.0, i_cm4=1336.0, mass_kg_m=42.3, length_m=4.0)
+    strong = cantilever_first_frequency(e_gpa=210.0, i_cm4=3692.0, mass_kg_m=42.3, length_m=4.0)
+    assert abs(weak["period_s"] - 0.1110) < 0.001, f"voladizo eje débil: {weak}"
+    assert abs(strong["period_s"] - 0.0668) < 0.001, f"voladizo eje fuerte: {strong}"
 
     expected_euler = {2.0: 276.902, 1.0: 1107.607, 0.7: 2260.422, 0.5: 4430.427}
     for k_fac, p_exp in expected_euler.items():
         res_e = euler_critical_load(e_gpa=210.0, i_cm4=1336.0, length_m=5.0, k_factor=k_fac)
         assert abs(res_e["p_cr_kn"] - p_exp) < 0.2, f"Euler K={k_fac}: esperado {p_exp}, {res_e}"
-    print("offline_analysis_test [puro]: 5/5 correctas")
+    print("offline_analysis_test [puro]: 6/6 correctas")
 
     tmp = tempfile.mkdtemp(prefix="robot_a6_")
     try:
