@@ -24,6 +24,8 @@ FULL = "--full" in sys.argv
 CALLS: list[tuple[str, dict]] = [
     ("robot_health", {}),
     ("robot_get_project_info", {}),
+    ("robot_get_project_properties", {}),
+    ("robot_get_preferences", {}),
     ("robot_list_storeys", {}),
     ("robot_list_nodes", {"limit": 5}),
     ("robot_list_nodes", {"selection": "1to4", "limit": 2, "offset": 2}),

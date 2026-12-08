@@ -1,0 +1,396 @@
+"""Preferencias del proyecto: unidades de pantalla, normas de diseño y bases de datos activas."""
+
+from __future__ import annotations
+
+from typing import Annotated, Any
+
+from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
+from pydantic import BaseModel, Field
+
+from ...core.connection import on_robot
+from ...core.guard import _execute
+from ...core.schema import OVERWRITE, READ_ONLY, DryRun
+from ...core.session import Session
+from ..sections.catalog import _names_cache, active_databases
+
+_CODE_HINTS: dict[str, list[str]] = {
+    "steel": ["EN 1993-1:2005/AC:2009", "NF EN 1993-1-1:2005", "ANSI/AISC 360-16", "BS 5950"],
+    "steel_connections": ["EN 1993-1-8:2005", "ANSI/AISC 360-16"],
+    "timber": ["EN 1995-1-1:2004", "NDS 2018"],
+    "rc_real": ["ACI 318-19", "EN 1992-1-1:2004"],
+    "rc_theoretical": ["ACI 318-19", "EN 1992-1-1:2004", "BAEL 91"],
+    "foundations": ["ACI 318-19", "EN 1997-1:2004"],
+    "snow_wind": ["ASCE 7-16", "EN 1991-1-3/1-4"],
+    "seismic": ["ASCE 7-16", "EN 1998-1:2004", "IBC 2018"],
+    "moving_loads": ["EN 1991-2", "AASHTO LRFD"],
+    "combinations": ["ACI 318-19", "EN 1990:2002", "ASCE 7-16"],
+}
+
+
+class UnitSetting(BaseModel):
+    """Configuración de una magnitud de visualización en Robot."""
+
+    unit: Annotated[str, Field(min_length=1, description="Símbolo de unidad principal, p. ej. 'm', 'mm', 'kN', 'MPa'.")]
+    unit2: Annotated[
+        str | None,
+        Field(description="Segunda unidad para magnitudes compuestas (solo momentos/tensiones complejas, p. ej. 'm' en kN*m)."),
+    ] = None
+    precision: Annotated[int | None, Field(ge=0, le=12, description="Decimales de presentación (0-12).")] = None
+    exponential: Annotated[
+        bool | None, Field(description="true = notación científica exponencial; false = decimal normal.")
+    ] = None
+
+
+def _code_type_map(om: Any) -> dict[str, Any]:
+    """Mapa clave -> miembro de IRobotCodeType disponible en el ensamblado RobotOM."""
+    ct = om.IRobotCodeType
+    specs = (
+        ("steel", lambda: ct.I_CT_STEEL_STRUCTURES),  # API: unverified
+        ("steel_connections", lambda: ct.I_CT_STEEL_CONNECTIONS),  # API: unverified
+        ("timber", lambda: ct.I_CT_TIMBER_STRUCTURES),  # API: unverified
+        ("rc_real", lambda: ct.I_CT_RC_REAL_REINF),  # API: unverified
+        ("rc_theoretical", lambda: ct.I_CT_RC_THEORETICAL_REINF),  # API: unverified
+        ("foundations", lambda: ct.I_CT_FOUNDATIONS_DESIGN),  # API: unverified
+        ("snow_wind", lambda: ct.I_CT_SNOW_WIND_LOADS),  # API: unverified
+        ("seismic", lambda: ct.I_CT_SEISMIC_LOADS),  # API: unverified
+        ("moving_loads", lambda: ct.I_CT_MOVING_LOADS),  # API: unverified
+        ("combinations", lambda: ct.I_CT_CODE_COMBINATIONS),  # API: unverified
+    )
+    out: dict[str, Any] = {}
+    for key, getter in specs:
+        try:
+            out[key] = getter()
+        except AttributeError:
+            pass
+    return out
+
+
+def _unit_type_map(om: Any) -> dict[str, Any]:
+    """Mapa magnitud -> miembro de IRobotUnitType disponible en el ensamblado RobotOM."""
+    ut = om.IRobotUnitType
+    specs = (
+        ("structure_dimension", lambda: ut.I_UT_STRUCTURE_DIMENSION),  # API: unverified
+        ("section_dimension", lambda: ut.I_UT_SECTION_DIMENSION),  # API: unverified
+        ("displacement", lambda: ut.I_UT_DISPLACEMENT),  # API: unverified
+        ("force", lambda: ut.I_UT_FORCE),  # API: unverified
+        ("moment", lambda: ut.I_UT_MOMENT),  # API: unverified
+        ("stress", lambda: ut.I_UT_STRESS),  # API: unverified
+        ("mass", lambda: ut.I_UT_MASS),  # API: unverified
+        ("temperature", lambda: ut.I_UT_TEMPERATURE),  # API: unverified
+    )
+    out: dict[str, Any] = {}
+    for key, getter in specs:
+        try:
+            out[key] = getter()
+        except AttributeError:
+            pass
+    return out
+
+
+def _read_unit(units_mngr: Any, unit_enum: Any) -> dict[str, Any]:
+    data = units_mngr.Get(unit_enum)  # API: unverified
+    info: dict[str, Any] = {
+        "unit": str(data.Name),  # API: unverified
+        "precision": int(data.Precision),  # API: unverified
+        "exponential": bool(data.E),  # API: unverified
+    }
+    name2 = getattr(data, "Name2", None)  # API: unverified
+    if name2:
+        info["unit2"] = str(name2)
+    return info
+
+
+def _read_materials_database(prefs: Any) -> str | None:
+    try:
+        mat_db = prefs.Materials  # API: unverified
+    except AttributeError:
+        return None
+    if mat_db is None:
+        return None
+    name = getattr(mat_db, "Name", None)  # API: unverified
+    return str(name) if name else (str(mat_db) if mat_db else None)
+
+
+def _read_db_list(db_list: Any) -> list[str] | None:
+    if db_list is None:
+        return None
+    return [str(db_list.GetDatabase(i).Name) for i in range(1, int(db_list.Count) + 1)]
+
+
+def _read_sections_found(prefs: Any) -> list[str] | None:
+    try:
+        found = prefs.SectionsFound  # API: unverified
+    except AttributeError:
+        return None
+    return _read_db_list(found)
+
+
+def _work_get_preferences(s: Session) -> dict[str, Any]:
+    prefs = s.project.Preferences
+    codes: dict[str, str | None] = {}
+    for key, code_enum in _code_type_map(s.om).items():
+        try:
+            val = prefs.GetActiveCode(code_enum)  # API: unverified
+            codes[key] = str(val) if val else None
+        except Exception:
+            codes[key] = None
+    units: dict[str, dict[str, Any]] = {}
+    try:
+        units_mngr = prefs.Units  # API: unverified
+    except AttributeError:
+        units_mngr = None
+    if units_mngr is not None:
+        for key, unit_enum in _unit_type_map(s.om).items():
+            try:
+                units[key] = _read_unit(units_mngr, unit_enum)
+            except Exception:
+                pass
+    out: dict[str, Any] = {
+        "display_units": units,
+        "api_units_note": (
+            "Las herramientas del servidor y RobotOM usan internamente unidades SI "
+            "(m, N, N·m, Pa, N/m³, rad) independientemente de estas unidades de visualización."
+        ),
+        "codes": codes,
+        "materials_database": _read_materials_database(prefs),
+        "sections_databases_active": [name for name, _ in active_databases(s)],
+    }
+    found = _read_sections_found(prefs)
+    if found is not None:
+        out["sections_databases_available"] = found
+    return out
+
+
+async def robot_get_preferences() -> dict[str, Any]:
+    """Lee las preferencias del proyecto: unidades de visualización, normas activas y bases de datos.
+
+    Devuelve {display_units, api_units_note, codes:{steel, steel_connections, timber, rc_real,
+    rc_theoretical, foundations, snow_wind, seismic, moving_loads, combinations},
+    materials_database, sections_databases_active, sections_databases_available?}.
+    Las preferencias de visualización no cambian las unidades SI internas del servidor.
+    """
+    return await on_robot(_work_get_preferences)
+
+
+def _validate_requests(
+    s: Session,
+    current: dict[str, Any],
+    codes: dict[str, str] | None,
+    units: dict[str, UnitSetting] | None,
+    materials_database: str | None,
+    sections_database: str | None,
+) -> tuple[dict[str, Any], dict[str, Any], dict[str, Any]]:
+    if codes is None and units is None and materials_database is None and sections_database is None:
+        raise ToolError("Indica al menos una preferencia a cambiar: codes, units, materials_database o sections_database.")
+    code_map = _code_type_map(s.om)
+    if codes:
+        unknown_keys = sorted(set(codes) - set(code_map))
+        if unknown_keys:
+            raise ToolError(f"Categorías de norma desconocidas: {unknown_keys}. Válidas: {sorted(code_map)}.")
+        for key, val in codes.items():
+            if not val or not val.strip():
+                raise ToolError(f"El nombre de norma para '{key}' no puede estar vacío.")
+    unit_map = _unit_type_map(s.om)
+    if units:
+        unknown_u = sorted(set(units) - set(unit_map))
+        if unknown_u:
+            raise ToolError(f"Magnitudes de unidad desconocidas: {unknown_u}. Válidas: {sorted(unit_map)}.")
+    if materials_database is not None and not materials_database.strip():
+        raise ToolError("El nombre de materials_database no puede estar vacío.")
+    if sections_database is not None:
+        sec_clean = sections_database.strip()
+        if not sec_clean:
+            raise ToolError("El nombre de sections_database no puede estar vacío.")
+        avail = current.get("sections_databases_available")
+        active = current["sections_databases_active"]
+        known = avail if avail is not None else active
+        if known and sec_clean.upper() not in {n.upper() for n in known}:
+            raise ToolError(f"La base de secciones '{sections_database}' no está disponible. Válidas: {known}.")
+    return code_map, unit_map, {"current": current}
+
+
+def _apply_unit(units_mngr: Any, unit_enum: Any, key: str, cfg: UnitSetting) -> None:
+    data = units_mngr.Get(unit_enum)  # API: unverified
+    data.Name = cfg.unit  # API: unverified
+    if cfg.unit2 is not None and hasattr(data, "Name2"):
+        data.Name2 = cfg.unit2  # API: unverified
+    if cfg.precision is not None:
+        data.Precision = cfg.precision  # API: unverified
+    if cfg.exponential is not None:
+        data.E = cfg.exponential  # API: unverified
+    units_mngr.Set(unit_enum, data)  # API: unverified
+
+
+def _snapshot_unit_data(units_mngr: Any, keys: list[str], unit_map: dict[str, Any]) -> dict[str, tuple[str, str | None, int, bool]]:
+    saved: dict[str, tuple[str, str | None, int, bool]] = {}
+    for key in keys:
+        u = _read_unit(units_mngr, unit_map[key])
+        saved[key] = (u["unit"], u.get("unit2"), u["precision"], u["exponential"])
+    return saved
+
+
+def _apply_codes(
+    prefs: Any,
+    wanted_codes: dict[str, str],
+    code_map: dict[str, Any],
+    saved_codes: dict[str, str],
+) -> None:
+    for key, code_name in wanted_codes.items():
+        code_enum = code_map[key]
+        saved_codes[key] = str(prefs.GetActiveCode(code_enum) or "")  # API: unverified
+        ok = prefs.SetActiveCode(code_enum, code_name)  # API: unverified
+        after_code = str(prefs.GetActiveCode(code_enum) or "")  # API: unverified
+        if ok is False or after_code != code_name:
+            hints = _CODE_HINTS.get(key, [])
+            raise ToolError(
+                f"Norma '{code_name}' no válida o no disponible para '{key}'. "
+                f"Activa actual: '{after_code}'. Ejemplos válidos en Robot: {hints}."
+            )
+
+
+def _apply_databases(
+    s: Session,
+    prefs: Any,
+    materials_database: str | None,
+    sections_database: str | None,
+    saved_sec_active: list[str],
+) -> None:
+    if materials_database is not None:
+        prefs.SetCurrentDatabase(s.om.IRobotDatabaseType.I_DT_MATERIALS, materials_database)  # API: unverified
+        after_mat = _read_materials_database(prefs)
+        if after_mat is not None and after_mat.upper() != materials_database.upper():
+            raise ToolError(f"Robot no activó la base de materiales '{materials_database}' (quedó '{after_mat}').")
+    if sections_database is not None:
+        if sections_database.upper() not in {n.upper() for n in saved_sec_active}:
+            prefs.SectionsActive.Add(sections_database)
+            _names_cache.pop(sections_database, None)
+        prefs.SetCurrentDatabase(s.om.IRobotDatabaseType.I_DT_SECTIONS, sections_database)
+        if sections_database.upper() not in {n.upper() for n, _ in active_databases(s)}:
+            raise ToolError(
+                f"Robot no activó la base de secciones '{sections_database}'. Activas: {[n for n, _ in active_databases(s)]}."
+            )
+
+
+def _apply_units_cfg(
+    prefs: Any, units: dict[str, UnitSetting], unit_map: dict[str, Any], saved_units: dict[str, tuple[str, str | None, int, bool]]
+) -> None:
+    units_mngr = prefs.Units  # API: unverified
+    saved_units.update(_snapshot_unit_data(units_mngr, list(units), unit_map))
+    for key, cfg in units.items():
+        _apply_unit(units_mngr, unit_map[key], key, cfg)
+    units_mngr.Refresh()  # API: unverified
+    for key, cfg in units.items():
+        after_u = _read_unit(units_mngr, unit_map[key])
+        if after_u["unit"] != cfg.unit:
+            raise ToolError(f"Robot no aceptó la unidad '{cfg.unit}' para '{key}' (quedó '{after_u['unit']}').")
+
+
+def _work_set_preferences(
+    s: Session,
+    codes: dict[str, str] | None,
+    units: dict[str, UnitSetting] | None,
+    materials_database: str | None,
+    sections_database: str | None,
+    dry_run: bool,
+) -> dict[str, Any]:
+    prefs = s.project.Preferences
+    current = _work_get_preferences(s)
+    code_map, unit_map, _ = _validate_requests(s, current, codes, units, materials_database, sections_database)
+    wanted: dict[str, Any] = {}
+    if codes:
+        wanted["codes"] = {k: v.strip() for k, v in codes.items()}
+    if units:
+        wanted["units"] = {k: v.model_dump(exclude_none=True) for k, v in units.items()}
+    if materials_database is not None:
+        wanted["materials_database"] = materials_database.strip()
+    if sections_database is not None:
+        wanted["sections_database"] = sections_database.strip()
+    plan: dict[str, Any] = {
+        "action": "set_preferences",
+        "requested": wanted,
+        "current_snapshot": {
+            "codes": {k: current["codes"].get(k) for k in (codes or {})},
+            "display_units": {k: current["display_units"].get(k) for k in (units or {})},
+            "materials_database": current["materials_database"],
+            "sections_databases_active": current["sections_databases_active"],
+        },
+    }
+    if codes:
+        plan["code_validation_note"] = "RobotOM valida cada norma con SetActiveCode al aplicar."
+    saved_codes: dict[str, str] = {}
+    saved_mat_db, saved_sec_active = current["materials_database"], list(current["sections_databases_active"])
+    saved_units: dict[str, tuple[str, str | None, int, bool]] = {}
+
+    def apply() -> dict[str, Any]:
+        if wanted.get("codes"):
+            _apply_codes(prefs, wanted["codes"], code_map, saved_codes)
+        _apply_databases(s, prefs, wanted.get("materials_database"), wanted.get("sections_database"), saved_sec_active)
+        if units:
+            _apply_units_cfg(prefs, units, unit_map, saved_units)
+        return {"preferences_after": _work_get_preferences(s)}
+
+    def rollback() -> list[str]:
+        reverted: list[str] = []
+        for key, prev in saved_codes.items():
+            if prev and prefs.SetActiveCode(code_map[key], prev):  # API: unverified
+                reverted.append(f"code:{key}")
+        if materials_database is not None and saved_mat_db:
+            prefs.SetCurrentDatabase(s.om.IRobotDatabaseType.I_DT_MATERIALS, saved_mat_db)  # API: unverified
+            reverted.append("materials_database")
+        if sections_database is not None and saved_sec_active:
+            prefs.SetCurrentDatabase(s.om.IRobotDatabaseType.I_DT_SECTIONS, saved_sec_active[0])
+            reverted.append("sections_database")
+        if saved_units:
+            units_mngr = prefs.Units  # API: unverified
+            for key, (u1, u2, prec, exp) in saved_units.items():
+                _apply_unit(units_mngr, unit_map[key], key, UnitSetting(unit=u1, unit2=u2, precision=prec, exponential=exp))
+                reverted.append(f"unit:{key}")
+            units_mngr.Refresh()  # API: unverified
+        return reverted
+
+    return _execute(
+        s, tool="robot_set_preferences", dry_run=dry_run, discard_results=False, plan=plan, apply=apply, affects_results=False, rollback=rollback
+    )
+
+
+async def robot_set_preferences(
+    codes: Annotated[
+        dict[str, str] | None,
+        Field(
+            description="Mapa categoría->nombre exacto de norma, p. ej. {'steel': 'ANSI/AISC 360-16', 'rc_theoretical': 'ACI 318-19'}. "
+            "Categorías: steel, steel_connections, timber, rc_real, rc_theoretical, foundations, snow_wind, seismic, moving_loads, combinations."
+        ),
+    ] = None,
+    units: Annotated[
+        dict[str, UnitSetting] | None,
+        Field(
+            description="Mapa magnitud->{unit, unit2?, precision?, exponential?}. Magnitudes: structure_dimension, "
+            "section_dimension, displacement, force, moment, stress, mass, temperature."
+        ),
+    ] = None,
+    materials_database: Annotated[
+        str | None, Field(description="Nombre de la base de materiales a activar, p. ej. 'EUROCODE', 'ACI', 'BS'.")
+    ] = None,
+    sections_database: Annotated[
+        str | None, Field(description="Nombre de la base de perfiles a activar como prioritaria, p. ej. 'EURO', 'AISC', 'ARCLR'.")
+    ] = None,
+    dry_run: DryRun = True,
+) -> dict[str, Any]:
+    """Configura normas de diseño, bases de datos y unidades de visualización en Preferencias del proyecto.
+
+    No invalida los resultados FEM vigentes del modelo (solo cambia preferencias de proyecto, códigos de diseño y visualización).
+    Valida categorías, bases de secciones y la aceptación real de Robot al aplicar, releyendo la configuración final.
+    Devuelve {dry_run, applied, …, requested, current_snapshot, next_step? | preferences_after}.
+    """
+    return await on_robot(lambda s: _work_set_preferences(s, codes, units, materials_database, sections_database, dry_run))
+
+
+def register_read(mcp: MCPServer) -> None:
+    """Registra la herramienta de lectura de preferencias del proyecto."""
+    mcp.tool(name="robot_get_preferences", title="Leer preferencias del proyecto", annotations=READ_ONLY)(robot_get_preferences)
+
+
+def register_write(mcp: MCPServer) -> None:
+    """Registra la herramienta de escritura de preferencias del proyecto."""
+    mcp.tool(name="robot_set_preferences", title="Configurar preferencias del proyecto", annotations=OVERWRITE)(robot_set_preferences)

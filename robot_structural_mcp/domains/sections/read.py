@@ -14,6 +14,7 @@ from ...core.labels import section_item as _section_item
 from ...core.schema import READ_ONLY, Limit, Offset
 from ...core.session import Session
 from .catalog import _key, _pick_databases, active_databases, database_names, family
+from .materials import material_item, material_usage
 
 _ORTHO_DIMS = ("H", "HA", "HB", "HC", "A", "A1", "A2", "B", "B1")
 
@@ -64,33 +65,14 @@ async def robot_list_sections(
 
 
 def _work_list_materials(s: Session, only_used: bool) -> dict[str, Any]:
-    om = s.om
-    lt = om.IRobotLabelType
-    labels = s.structure.Labels
-    used_by: dict[str, set[str]] = {}
-    for label in _labels(s, lt.I_LT_BAR_SECTION, only_used=True):
-        used_by.setdefault(str(om.IRobotBarSectionData(label.Data).MaterialName), set()).add("sections")
-    for label in _labels(s, lt.I_LT_PANEL_THICKNESS, only_used=True):
-        used_by.setdefault(str(om.IRobotThicknessData(label.Data).MaterialName), set()).add("panel_thicknesses")
+    lt = s.om.IRobotLabelType
+    used_by = material_usage(s)
     items = []
     for label in _labels(s, lt.I_LT_MATERIAL, only_used=False):
         name = str(label.Name)
-        if labels.IsUsed(lt.I_LT_MATERIAL, name):
-            used_by.setdefault(name, set()).add("bars")
         if only_used and name not in used_by:
             continue
-        data = om.IRobotMaterialData(label.Data)
-        items.append(
-            {
-                "name": name,
-                "used_by": sorted(used_by.get(name, ())),
-                "type": enum_name(data.Type),
-                "e_mpa": num(data.E / 1e6, 1),
-                "poisson": num(data.NU, 3),
-                "unit_weight_kn_m3": num(data.RO / 1e3, 3),
-                "strength_mpa": num(data.RE / 1e6, 2),
-            }
-        )
+        items.append(material_item(s, label, used_by))
     return {"total": len(items), "items": items}
 
 
@@ -102,9 +84,9 @@ async def robot_list_materials(
     """Lista materiales del proyecto con sus propiedades mecánicas.
 
     Devuelve {total, items:[{name, used_by, type (STEEL | CONCRETE | ...), e_mpa, poisson,
-    unit_weight_kn_m3, strength_mpa}]}. used_by indica dónde se usa: 'bars', 'sections',
-    'panel_thicknesses'. strength_mpa es la resistencia característica que Robot guarda
-    en el material (f'c en hormigón, fy en acero).
+    unit_weight_kn_m3, strength_mpa, thermal_coeff?, tensile_strength_mpa?}]}. used_by indica dónde
+    se usa: 'bars', 'sections', 'panel_thicknesses'. strength_mpa es la resistencia característica
+    que Robot guarda en el material (f'c en hormigón, fy en acero).
     """
     return await on_robot(lambda s: _work_list_materials(s, only_used))
 
