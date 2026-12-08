@@ -153,8 +153,10 @@ Escritura (`domains/*/write.py`):
 | `robot_define_thickness` | Define o redefine un espesor uniforme u ortótropo nervado |
 | `robot_set_panel_model` | Configura modelo de cálculo (shell, plate, membrane, reparto) y opciones de malla |
 | `robot_create_walls_from_storeys` | Crea muros verticales entre niveles de piso siguiendo una polilínea en planta |
+| `robot_generate_structure` | Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote |
+| `robot_import_geometry` | Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia |
 
-Total: 70 herramientas (32 de solo lectura y 38 de escritura).
+Total: 72 herramientas (32 de solo lectura y 40 de escritura).
 
 Reglas de toda escritura:
 

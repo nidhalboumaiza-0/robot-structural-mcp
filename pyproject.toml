@@ -20,6 +20,9 @@ classifiers = [
 ]
 dependencies = ["mcp>=2.3,<3", "pythonnet>=3.0.3"]
 
+[project.optional-dependencies]
+import = ["ezdxf>=1.0", "openpyxl>=3.1"]
+
 [project.urls]
 Repository = "https://github.com/brdz4/robot-mcp"
 Issues = "https://github.com/brdz4/robot-mcp/issues"

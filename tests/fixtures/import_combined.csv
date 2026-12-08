@@ -1,0 +1,6 @@
+kind,id,x,y,z,start,end,section
+node,10,0,0,0,,
+node,20,5,0,0,,
+node,30,5,0,3,,
+bar,1,,,10,20,IPE 300
+bar,2,,,20,30,HEA 200

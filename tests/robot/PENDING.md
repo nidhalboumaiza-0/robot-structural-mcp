@@ -29,13 +29,13 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotNodeCompatibilityServer`: `Count`, `Get`, `Set`, `Delete`
     - `IRobotNodeCompatibilityDef`: `Main`, `Compatible`, `LabelName`
     - `IRobotNodeCompatibilityData`: `UX`, `UY`, `UZ`, `RX`, `RY`, `RZ`
-  - Confirm Phase 2B `# API: unverified` members against the real RobotOM assembly:
+  - Confirm Phase 2B + 2C `# API: unverified` members against the real RobotOM assembly:
     - `IRobotObjObject.Main.Attribs.Meshed`, `IRobotObjMesh.Params`, `IRobotMeshParams.SurfaceParams`
     - `IRobotMeshGenerationType.{I_MGT_ELEMENT_SIZE, I_MGT_AUTOMATIC}`, `IRobotMeshGeneration.{Type, ElementSize}`
     - `IRobotMeshMethodType.{I_MMT_DELAUNAY, I_MMT_COONS}`, `IRobotMeshMethod.Method`
     - `IRobotThicknessType.I_TT_ORTHOTROPIC`, `IRobotThicknessOrthoType.I_TOT_ONE_SIDED_UNIDIR_RIBS`, `IRobotThicknessOrthoDirType.{I_TODT_DIR_X, I_TODT_DIR_Y}`, `IRobotThicknessOrthoData.{H, HA, A, B}`
     - `IRobotPanelCalcModelFinElemType.{I_PCMFET_SHELL, I_PCMFET_PLATE, I_PCMFET_MEMBRANE}`, `IRobotPanelCalcModelLoadTransfer.{I_PCMLT_FEM, I_PCMLT_SIMPLIFIED_ONE_WAY}`, `IRobotPanelCalcModelDiaphragm.{I_PCMD_RIGID, I_PCMD_FLEXIBLE}`
-    - `IRobotObjectStructuralType.I_OST_WALL`
+    - `IRobotObjectStructuralType.{I_OST_WALL, I_OST_SLAB, I_OST_COLUMN, I_OST_BEAM}`
     - `IRobotBarTrapezoidaleRecordValues.I_BTRV_RELATIVE`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
@@ -50,3 +50,4 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 - [ ] `.venv\Scripts\python.exe tests\robot\project_setup_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\geometry_edit_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\geometry_ops_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\generate_import_test.py`
