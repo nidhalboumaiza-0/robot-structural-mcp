@@ -60,6 +60,7 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotBarThermalRecordValues`: `I_BTRV_TX`, `I_BTRV_TY`, `I_BTRV_TZ`
     - `IRobotInContourRecordValues`: `I_ICRV_PX1..PZ3`, `I_ICRV_NPOINTS`, `I_ICRV_LOCAL`, `I_ICRV_PROJECTION`
     - `IRobotIn3PointsRecordValues`: `I_3PRV_PX1..PZ3`, `I_3PRV_LOCAL_SYSTEM`
+    - `IRobotPressureRecordValues`: `I_PRV_RO`, `I_PRV_H`, `I_PRV_DIRECTION`
     - `IRobotLinearOnEdgesRecordValues`: `I_LOERV_PX..MZ`, `I_LOERV_LOCAL_SYSTEM`
     - `IRobotLinear3DRecordValues`: `I_L3DRV_PX..MZ`, `I_L3DRV_LOCAL_SYSTEM`
     - `IRobotNodeForceInPointRecordValues`: `I_NFIPRV_FX..MZ`, plus `SetPoint` on `IRobotLoadRecordPointAuxiliary`

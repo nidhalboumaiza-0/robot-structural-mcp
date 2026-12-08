@@ -31,6 +31,7 @@ _LOAD_VALUES = {
     "UNIFORM": ("IRobotUniformRecordValues", "P kN/m²"),
     "IN_CONTOUR": ("IRobotInContourRecordValues", "P kN/m²"),
     "IN_3_POINTS": ("IRobotIn3PointsRecordValues", "P kN/m²"),
+    "PRESSURE": ("IRobotPressureRecordValues", "P kN/m², γ kN/m³, H m"),
     "SURFACE_ON_OBJECT": ("IRobotSurfaceOnObjectRecordValues", "P kN/m²"),
     "LINEAR_ON_EDGES": ("IRobotLinearOnEdgesRecordValues", "P kN/m, M kN·m/m"),
     "LINEAR_3D": ("IRobotLinear3DRecordValues", "P kN/m, M kN·m/m"),
@@ -155,7 +156,7 @@ def _describe_record(om: Any, record: Any, index: int, generated: set[int]) -> d
                 short = name.split("_", 2)[-1]  # I_NFRV_FX -> FX
                 value = float(record.GetValue(int(getattr(members, name))))
                 if value:
-                    if _FORCE_VALUE.match(short):
+                    if _FORCE_VALUE.match(short) or (kind == "PRESSURE" and short == "RO"):
                         scaled = value / 1e3
                     elif kind == "NODE_DISPLACEMENT" and _DISPLACEMENT_VALUE.match(short):
                         scaled = value * 1e3

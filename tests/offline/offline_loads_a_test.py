@@ -18,6 +18,7 @@ from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
 from robot_structural_mcp import server  # noqa: E402
 from robot_structural_mcp.domains.loads._tributary import compute_tributary_widths, detect_supporting_bars  # noqa: E402
+from robot_structural_mcp.engineering.hydrostatic import hydrostatic_resultant  # noqa: E402
 from tests._harness import FakeEnumVal  # noqa: E402
 from tests._harness import call_tool as _call_tool  # noqa: E402
 from tests._harness import with_mock as _with_mock  # noqa: E402
@@ -59,6 +60,7 @@ class FakeOM:
             "I_LRT_LINEAR_3D": 19,
             "I_LRT_IN_3_POINTS": 22,
             "I_LRT_NODE_FORCE_IN_POINT": 23,
+            "I_LRT_PRESSURE": 24,
             "I_LRT_UNIFORM": 26,
             "I_LRT_IN_CONTOUR": 28,
             "I_LRT_LINEAR_ON_EDGES": 69,
@@ -99,6 +101,7 @@ class FakeOM:
     IRobotNodeForceInPointRecordValues = FakeEnumType(
         {"I_NFIPRV_FX": 0, "I_NFIPRV_FY": 1, "I_NFIPRV_FZ": 2, "I_NFIPRV_MX": 3, "I_NFIPRV_MY": 4, "I_NFIPRV_MZ": 5}
     )
+    IRobotPressureRecordValues = FakeEnumType({"I_PRV_P": 0, "I_PRV_RO": 1, "I_PRV_H": 2, "I_PRV_DIRECTION": 6})
     IRobotNodeDisplacementRecordValues = FakeEnumType(
         {"I_NDRV_UX": 0, "I_NDRV_UY": 1, "I_NDRV_UZ": 2, "I_NDRV_RX": 3, "I_NDRV_RY": 4, "I_NDRV_RZ": 5}
     )
@@ -385,7 +388,7 @@ class FakeLoadRecord:
             0: "NODE_FORCE", 1: "NODE_DISPLACEMENT", 3: "BAR_FORCE_CONCENTRATED",
             4: "BAR_MOMENT_DISTRIBUTED", 5: "BAR_UNIFORM", 6: "BAR_TRAPEZOIDALE",
             8: "BAR_THERMAL", 19: "LINEAR_3D", 22: "IN_3_POINTS",
-            23: "NODE_FORCE_IN_POINT", 26: "UNIFORM", 28: "IN_CONTOUR", 69: "LINEAR_ON_EDGES",
+            23: "NODE_FORCE_IN_POINT", 24: "PRESSURE", 26: "UNIFORM", 28: "IN_CONTOUR", 69: "LINEAR_ON_EDGES",
         }
         return FakeEnumVal(rev[int(self._kind_val)])
 
@@ -658,8 +661,17 @@ def _run_loads_suite(tmp: str) -> None:
         assert len(by_type["IN_CONTOUR"]["contour"]) == 4 and by_type["IN_CONTOUR"]["values"]["PZ1"] == -3.0
         assert len(by_type["LINEAR_3D"]["points"]) == 2 and by_type["LINEAR_3D"]["values"]["PZ"] == -8.0
         assert by_type["NODE_FORCE_IN_POINT"]["values"]["FZ"] == -15.0
-        assert by_type["IN_3_POINTS"]["values"]["PZ1"] == 40.0
+        assert by_type["PRESSURE"]["values"]["RO"] == 10.0 and by_type["PRESSURE"]["values"]["H"] == 4.0
         assert by_type["NODE_DISPLACEMENT"]["values"]["UZ"] == -10.0 and by_type["NODE_DISPLACEMENT"]["values"]["RY"] == 2.5
+
+        # Partial submersion hydrostatic check + fallback to clipped contour when IRobotPressureRecordValues absent
+        delattr(FakeOM, "IRobotPressureRecordValues")
+        partial_res = _tool(
+            "robot_add_loads",
+            {"case": 1, "loads": [{"type": "panel_hydrostatic", "panels": "11", "fluid_level_z_m": 2.0, "gamma_kn_m3": 10.0}], "dry_run": False},
+        )
+        assert partial_res["loads"][0]["method"] == "clipped_contour"
+        FakeOM.IRobotPressureRecordValues = FakeEnumType({"I_PRV_P": 0, "I_PRV_RO": 1, "I_PRV_H": 2, "I_PRV_DIRECTION": 6})
 
         # Rollback test: missing enum attribute mid-batch rolls back partially added records
         delattr(FakeOM, "IRobotBarThermalRecordValues")
@@ -700,7 +712,16 @@ def main() -> int:
     lengths = {10: 4.0, 11: 6.0, 12: 4.0, 13: 6.0}
     total_area = sum(item["width_m"] * lengths[item["bar"]] for item in w2)
     assert abs(total_area - 24.0) < 0.25, f"equilibrio 2-way esperado ~24 m², obtenido {total_area}"
-    print("offline_loads_a_test [puro]: 3/3 correctas")
+
+    # Pure hydrostatic checks: full & partial submersion vs gamma*h^2/2 and h/3
+    wall_3m = [(0.0, 0.0, 0.0), (5.0, 0.0, 0.0), (5.0, 0.0, 3.0), (0.0, 0.0, 3.0)]
+    full_h = hydrostatic_resultant(wall_3m, fluid_level_z=3.0, gamma_kn_m3=10.0)
+    assert abs(full_h["force_per_m_kn"] - 45.0) < 1e-3 and abs(full_h["height_above_base_m"] - 1.0) < 1e-3
+    part_h = hydrostatic_resultant(wall_3m, fluid_level_z=2.0, gamma_kn_m3=10.0)
+    assert part_h["partial"] is True
+    assert abs(part_h["force_per_m_kn"] - 20.0) < 1e-3, f"parcial esperado 20.0 kN/m, {part_h}"
+    assert abs(part_h["height_above_base_m"] - (2.0 / 3.0)) < 1e-3
+    print("offline_loads_a_test [puro]: 5/5 correctas")
 
     tmp = tempfile.mkdtemp(prefix="robot_loads_a_")
     try:

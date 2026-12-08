@@ -88,6 +88,27 @@ async def main() -> int:
             )
             ok_lst, lst = await call(client, "robot_list_loads", {"case": 1})
             check(ok_lst and lst["total"] >= 4, f"robot_list_loads enumera cargas nuevas: total={lst.get('total')}")
+
+            # 3. Muro 1 m ancho x 3 m alto con agua hasta 2 m (gamma=10): empuje = gamma*h^2/2 = 20 kN/m
+            await call(client, "robot_create_load_case", {"name": "Agua2m", "nature": "PERMANENT", "number": 2, "dry_run": False})
+            await call(client, "robot_define_thickness", {"name": "W20", "thickness_cm": 20.0, "material": "C25", "dry_run": False})
+            ok_w, wall = await call(
+                client,
+                "robot_create_panel",
+                {"points": [{"x": 10, "y": 0, "z": 0}, {"x": 11, "y": 0, "z": 0}, {"x": 11, "y": 0, "z": 3}, {"x": 10, "y": 0, "z": 3}], "thickness": "W20", "dry_run": False},
+            )
+            wall_id = wall["panel_number"] if ok_w else 0
+            await call(client, "robot_assign_line_support", {"panel_edges": [{"panel": wall_id, "edge": 1}], "support": "Fixed", "dry_run": False})
+            ok_h, h_res = await call(
+                client,
+                "robot_add_loads",
+                {"case": 2, "loads": [{"type": "panel_hydrostatic", "panels": str(wall_id), "fluid_level_z_m": 2.0, "gamma_kn_m3": 10.0}], "dry_run": False, "discard_results": True},
+            )
+            check(ok_h and h_res.get("applied"), f"carga hidrostática parcial muro 3m/2m: {h_res}")
+            await call(client, "robot_run_calculation", {})
+            ok_hr, hr = await call(client, "robot_get_reactions", {"cases": "2"})
+            fy_tot = abs(hr["totals"][0]["sum_fy_kn"]) if ok_hr and hr.get("totals") else 0.0
+            check(abs(fy_tot - 20.0) <= 0.4, f"empuje hidrostático parcial = {fy_tot:.2f} kN/m (esperado 20.0 ± 2%)")
     finally:
         quit_robot(app)
     return runner.summary()
