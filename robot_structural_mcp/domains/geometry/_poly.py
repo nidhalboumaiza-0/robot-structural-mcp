@@ -107,6 +107,35 @@ def poly_inside_poly(inner: list[tuple[float, float]], outer: list[tuple[float, 
     return not any(segments_intersect(a1, a2, b1, b2) for a1, a2 in e_in for b1, b2 in e_out)
 
 
+def point_on_segment(pt: tuple[float, float], a: tuple[float, float], b: tuple[float, float], tol: float = GEO_TOL) -> bool:
+    """True si pt está sobre el segmento 2D ab dentro de la tolerancia tol."""
+    seg_len = math.hypot(b[0] - a[0], b[1] - a[1])
+    if seg_len <= 1e-12:
+        return math.hypot(pt[0] - a[0], pt[1] - a[1]) <= tol
+    proj = ((pt[0] - a[0]) * (b[0] - a[0]) + (pt[1] - a[1]) * (b[1] - a[1])) / seg_len
+    if proj < -tol or proj > seg_len + tol:
+        return False
+    return abs(_orient(a, b, pt)) / seg_len <= tol
+
+
+def poly_contains_point(pt: tuple[float, float], poly: list[tuple[float, float]], tol: float = GEO_TOL) -> bool:
+    """True si pt es interior o está sobre el contorno de poly dentro de tol."""
+    if any(point_on_segment(pt, a, b, tol) for a, b in zip(poly, poly[1:] + poly[:1])):
+        return True
+    return point_in_poly(pt, poly)
+
+
+def poly_contained_in_poly(inner: list[tuple[float, float]], outer: list[tuple[float, float]], tol: float = GEO_TOL) -> bool:
+    """True si el polígono inner está contenido en outer (se admiten bordes coincidentes)."""
+    if not all(poly_contains_point(p, outer, tol) for p in inner):
+        return False
+    # Comprueba puntos medios de cada arista de inner para descartar cuerdas que salgan por zonas cóncavas.
+    for a, b in zip(inner, inner[1:] + inner[:1]):
+        if not poly_contains_point(((a[0] + b[0]) / 2.0, (a[1] + b[1]) / 2.0), outer, tol):
+            return False
+    return True
+
+
 def polys_overlap(a: list[tuple[float, float]], b: list[tuple[float, float]]) -> bool:
     """True si dos polígonos 2D se cruzan o alguno contiene vértices del otro."""
     e_a = list(zip(a, a[1:] + a[:1]))

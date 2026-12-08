@@ -20,17 +20,24 @@ _CASE_KIND = {"SIMPLE": "simple", "COMBINATION": "combination", "CODE_COMBINATIO
 # Tipo de carga de Robot -> (enumeración de sus valores, unidades de las componentes P/F/M/C)
 _LOAD_VALUES = {
     "NODE_FORCE": ("IRobotNodeForceRecordValues", "F kN, C (momento) kN·m"),
+    "NODE_DISPLACEMENT": ("IRobotNodeDisplacementRecordValues", "U mm, R mrad"),
     "BAR_FORCE_CONCENTRATED": ("IRobotBarForceConcentrateRecordValues", "F kN, C (momento) kN·m; X posición"),
+    "BAR_MOMENT_DISTRIBUTED": ("IRobotBarMomentDistributedRecordValues", "M kN·m/m"),
     "BAR_UNIFORM": ("IRobotBarUniformRecordValues", "P kN/m"),
     "BAR_TRAPEZOIDALE": ("IRobotBarTrapezoidaleRecordValues", "P kN/m; X1, X2 posiciones"),
+    "BAR_THERMAL": ("IRobotBarThermalRecordValues", "ΔT °C"),
     "DEAD": ("IRobotDeadRecordValues", "X, Y, Z = coeficiente y sentido del peso propio"),
     "BAR_DEAD": ("IRobotBarDeadRecordValues", "X, Y, Z = coeficiente y sentido del peso propio"),
     "UNIFORM": ("IRobotUniformRecordValues", "P kN/m²"),
     "IN_CONTOUR": ("IRobotInContourRecordValues", "P kN/m²"),
+    "IN_3_POINTS": ("IRobotIn3PointsRecordValues", "P kN/m²"),
     "SURFACE_ON_OBJECT": ("IRobotSurfaceOnObjectRecordValues", "P kN/m²"),
     "LINEAR_ON_EDGES": ("IRobotLinearOnEdgesRecordValues", "P kN/m, M kN·m/m"),
+    "LINEAR_3D": ("IRobotLinear3DRecordValues", "P kN/m, M kN·m/m"),
+    "NODE_FORCE_IN_POINT": ("IRobotNodeForceInPointRecordValues", "F kN, M kN·m"),
 }
 _FORCE_VALUE = re.compile(r"^[PFMC][XYZ]\d?$")  # componentes en N, N/m o N/m² -> se pasan a k
+_DISPLACEMENT_VALUE = re.compile(r"^[UR][XYZ]$")  # m -> mm y rad -> mrad
 
 
 def _work_list_load_cases(s: Session, kind: str, limit: Limit, offset: Offset) -> dict[str, Any]:
@@ -142,12 +149,19 @@ def _describe_record(om: Any, record: Any, index: int, generated: set[int]) -> d
     if kind in _LOAD_VALUES:
         enum, item["units"] = _LOAD_VALUES[kind]
         values = {}
-        members = getattr(om, enum)
-        for name in (n for n in dir(members) if n.startswith("I_")):
-            short = name.split("_", 2)[-1]  # I_NFRV_FX -> FX
-            value = float(record.GetValue(int(getattr(members, name))))
-            if value:
-                values[short] = num(value / 1e3 if _FORCE_VALUE.match(short) else value, 4)
+        members = getattr(om, enum, None)
+        if members is not None:
+            for name in (n for n in dir(members) if n.startswith("I_")):
+                short = name.split("_", 2)[-1]  # I_NFRV_FX -> FX
+                value = float(record.GetValue(int(getattr(members, name))))
+                if value:
+                    if _FORCE_VALUE.match(short):
+                        scaled = value / 1e3
+                    elif kind == "NODE_DISPLACEMENT" and _DISPLACEMENT_VALUE.match(short):
+                        scaled = value * 1e3
+                    else:
+                        scaled = value
+                    values[short] = num(scaled, 4)
         item["values"] = values
     if kind == "BAR_TRAPEZOIDALE":  # su forma va por puntos; GetValue da 0 en PX1..PZ2
         trapezoid = om.IRobotLoadRecordBarTrapezoidal(record)
@@ -156,6 +170,44 @@ def _describe_record(om: Any, record: Any, index: int, generated: set[int]) -> d
             px, py, pz, x = trapezoid.GetPoint(point, 0.0, 0.0, 0.0, 0.0)[-4:]
             points.append({"x": num(x, 4), "px": num(px / 1e3, 4), "py": num(py / 1e3, 4), "pz": num(pz / 1e3, 4)})
         item["points"] = points
+    elif kind in ("IN_3_POINTS", "PRESSURE"):
+        try:
+            r3 = om.IRobotLoadRecordIn3Points(record)
+            item["points"] = [
+                {"x": num(x), "y": num(y), "z": num(z)}
+                for idx in range(1, 4)
+                for x, y, z in (r3.GetPoint(idx, 0.0, 0.0, 0.0)[-3:],)
+            ]
+        except Exception:
+            pass
+    elif kind == "IN_CONTOUR":
+        try:
+            rc = om.IRobotLoadRecordInContour(record)
+            npts = int(item.get("values", {}).get("NPOINTS", 0))
+            if npts >= 3:
+                item["contour"] = [
+                    [num(x), num(y), num(z)]
+                    for idx in range(1, npts + 1)
+                    for x, y, z in (rc.GetContourPoint(idx, 0.0, 0.0, 0.0)[-3:],)
+                ]
+        except Exception:
+            pass
+    elif kind == "LINEAR_3D":
+        try:
+            rl = om.IRobotLoadRecordLinear3D(record)
+            item["points"] = [
+                {"x": num(x), "y": num(y), "z": num(z)}
+                for idx in (1, 2)
+                for x, y, z in (rl.GetPoint(idx, 0.0, 0.0, 0.0)[-3:],)
+            ]
+        except Exception:
+            pass
+    elif kind in ("NODE_FORCE_IN_POINT", "POINT_AUXILIARY"):
+        try:
+            x, y, z = record.GetPoint(1, 0.0, 0.0, 0.0)[-3:]
+            item["point"] = {"x": num(x), "y": num(y), "z": num(z)}
+        except Exception:
+            pass
     return item
 
 

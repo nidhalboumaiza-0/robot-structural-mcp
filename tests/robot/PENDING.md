@@ -50,11 +50,25 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotNodeSupportOneDirectionFixingType`: `I_NSODFT_NONE`, `I_NSODFT_PLUS`, `I_NSODFT_MINUS`
     - `IRobotObjPartMain.Edges`, `IRobotObjEdge.{HasLabel, GetLabelName, SetLabel, RemoveLabel}`
     - `IRobotThicknessData`: `ElasticFoundation`, `Uplift`; `IRobotThicknessUpliftType.{I_TUT_PLUS, I_TUT_MINUS}`
+  - Confirm Phase 5A `# API: unverified` members against the real RobotOM assembly:
+    - `IRobotLabelServer.Delete`
+    - `IRobotCladdingData`: `Type`, `Method`
+    - `IRobotCladdingType`: `I_CT_X`, `I_CT_Y`, `I_CT_XY`
+    - `IRobotCladdingMethod`: `I_CM_TRAPEZOIDAL`, `I_CM_GRILLAGE`, `I_CM_SLAB_ANALYSIS`
+    - `IRobotBarTrapezoidaleRecordValues`: `I_BTRV_RELATIVE`, `I_BTRV_LOCAL`, `I_BTRV_PROJECTION`
+    - `IRobotBarMomentDistributedRecordValues`: `I_BMDRV_MX`, `I_BMDRV_MY`, `I_BMDRV_MZ`, `I_BMDRV_LOCAL`
+    - `IRobotBarThermalRecordValues`: `I_BTRV_TX`, `I_BTRV_TY`, `I_BTRV_TZ`
+    - `IRobotInContourRecordValues`: `I_ICRV_PX1..PZ3`, `I_ICRV_NPOINTS`, `I_ICRV_LOCAL`, `I_ICRV_PROJECTION`
+    - `IRobotIn3PointsRecordValues`: `I_3PRV_PX1..PZ3`, `I_3PRV_LOCAL_SYSTEM`
+    - `IRobotLinearOnEdgesRecordValues`: `I_LOERV_PX..MZ`, `I_LOERV_LOCAL_SYSTEM`
+    - `IRobotLinear3DRecordValues`: `I_L3DRV_PX..MZ`, `I_L3DRV_LOCAL_SYSTEM`
+    - `IRobotNodeForceInPointRecordValues`: `I_NFIPRV_FX..MZ`, plus `SetPoint` on `IRobotLoadRecordPointAuxiliary`
+    - `IRobotNodeDisplacementRecordValues`: `I_NDRV_UX..RZ`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\write_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `32` read-only tools)
+- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `33` read-only tools)
 - [ ] `.venv\Scripts\python.exe tests\robot\design_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\deflection_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\panel_test.py`
@@ -66,3 +80,4 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 - [ ] `.venv\Scripts\python.exe tests\robot\generate_import_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\sections_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\supports_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\loads_a_test.py`

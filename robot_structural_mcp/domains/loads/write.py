@@ -15,7 +15,28 @@ from ...core.labels import generated_records
 from ...core.schema import OVERWRITE, WRITE, DiscardResults, DryRun
 from ...core.session import Session, canonical_selection
 from ...engineering.nec import nec_combinations
-from .models import NATURES, CombinationIn, LoadIn, Nature, NodeForceLoad, PanelUniformLoad, SelfWeightLoad, case_table
+from . import bar_loads, panel_loads, special_loads
+from .models import (
+    NATURES,
+    BarMomentLoad,
+    BarPointLoad,
+    BarThermalLoad,
+    BarTrapezoidLoad,
+    BarUniformLoad,
+    CladdingUniformLoad,
+    CombinationIn,
+    LoadIn,
+    Nature,
+    NodeDisplacementLoad,
+    NodeForceLoad,
+    PanelContourLoad,
+    PanelHydrostaticLoad,
+    PanelLinearLoad,
+    PanelPointLoad,
+    PanelUniformLoad,
+    SelfWeightLoad,
+    case_table,
+)
 
 
 def _combinations(s: Session, combinations: list[CombinationIn], dry_run: bool, *, tool: str = "robot_create_combinations") -> dict[str, Any]:
@@ -140,14 +161,15 @@ def _record_writer(records: Any, kind: Any, values: dict[Any, float], targets: A
     return write
 
 
-def _prepare_load(s: Session, records: Any, load: LoadIn) -> tuple[dict[str, Any], Callable[[], None]]:
+def _prepare_load(s: Session, records: Any, load: LoadIn) -> tuple[dict[str, Any], Callable[[], int]]:
     om = s.om
     ot, kinds = om.IRobotObjectType, om.IRobotLoadRecordType
     if isinstance(load, SelfWeightLoad):
         dead = om.IRobotDeadRecordValues
+        w = _record_writer(records, kinds.I_LRT_DEAD, {dead.I_DRV_ENTIRE_STRUCTURE: 1.0, dead.I_DRV_Z: -load.factor}, None)
         return (
             {"type": "self_weight", "factor": load.factor, "direction": "-Z", "objects": "toda la estructura"},
-            _record_writer(records, kinds.I_LRT_DEAD, {dead.I_DRV_ENTIRE_STRUCTURE: 1.0, dead.I_DRV_Z: -load.factor}, None),
+            lambda w=w: (w(), 1)[1],
         )
     if isinstance(load, NodeForceLoad):
         force = om.IRobotNodeForceRecordValues
@@ -159,28 +181,34 @@ def _prepare_load(s: Session, records: Any, load: LoadIn) -> tuple[dict[str, Any
             raise ToolError("Una carga 'node_force' tiene todas sus componentes en cero.")
         targets, count, not_found = _resolve(s, ot.I_OT_NODE, load.nodes, "nudos")
         desc = {**load.model_dump(exclude={"nodes"}), "objects": canonical_selection(str(targets.ToText())), "objects_count": count, "not_found": not_found}
-        return desc, _record_writer(records, kinds.I_LRT_NODE_FORCE, {k: v * 1e3 for k, v in values.items() if v}, targets)
-    if isinstance(load, PanelUniformLoad):
-        surface = om.IRobotUniformRecordValues
-        values = {surface.I_URV_PX: load.px_kn_m2, surface.I_URV_PY: load.py_kn_m2, surface.I_URV_PZ: load.pz_kn_m2}
+        w = _record_writer(records, kinds.I_LRT_NODE_FORCE, {k: v * 1e3 for k, v in values.items() if v}, targets)
+        return desc, lambda w=w: (w(), 1)[1]
+    if isinstance(load, (PanelUniformLoad, CladdingUniformLoad)):
+        return panel_loads.prepare_surface_uniform(s, records, load)
+    if isinstance(load, BarUniformLoad):
+        uniform = om.IRobotBarUniformRecordValues
+        values = {uniform.I_BURV_PX: load.px_kn_m, uniform.I_BURV_PY: load.py_kn_m, uniform.I_BURV_PZ: load.pz_kn_m}
         if not any(values.values()):
-            raise ToolError("Una carga 'panel_uniform' tiene todas sus componentes en cero.")
-        targets, count, not_found = _resolve(s, ot.I_OT_PANEL, load.panels, "paneles")
+            raise ToolError("Una carga 'bar_uniform' tiene todas sus componentes en cero.")
+        targets, count, not_found = _resolve(s, ot.I_OT_BAR, load.bars, "barras")
         scaled = {k: v * 1e3 for k, v in values.items() if v}
         if load.local:
-            scaled[surface.I_URV_LOCAL_SYSTEM] = 1.0
-        desc = {**load.model_dump(exclude={"panels"}), "objects": canonical_selection(str(targets.ToText())), "objects_count": count, "not_found": not_found}
-        return desc, _record_writer(records, kinds.I_LRT_UNIFORM, scaled, targets)
-    uniform = om.IRobotBarUniformRecordValues
-    values = {uniform.I_BURV_PX: load.px_kn_m, uniform.I_BURV_PY: load.py_kn_m, uniform.I_BURV_PZ: load.pz_kn_m}
-    if not any(values.values()):
-        raise ToolError("Una carga 'bar_uniform' tiene todas sus componentes en cero.")
-    targets, count, not_found = _resolve(s, ot.I_OT_BAR, load.bars, "barras")
-    scaled = {k: v * 1e3 for k, v in values.items() if v}
-    if load.local:
-        scaled[uniform.I_BURV_LOCAL] = 1.0
-    desc = {**load.model_dump(exclude={"bars"}), "objects": canonical_selection(str(targets.ToText())), "objects_count": count, "not_found": not_found}
-    return desc, _record_writer(records, kinds.I_LRT_BAR_UNIFORM, scaled, targets)
+            scaled[uniform.I_BURV_LOCAL] = 1.0
+        desc = {**load.model_dump(exclude={"bars"}), "objects": canonical_selection(str(targets.ToText())), "objects_count": count, "not_found": not_found}
+        w = _record_writer(records, kinds.I_LRT_BAR_UNIFORM, scaled, targets)
+        return desc, lambda w=w: (w(), 1)[1]
+    dispatch: dict[type[Any], Callable[[], tuple[dict[str, Any], Callable[[], int]]]] = {
+        BarPointLoad: lambda: bar_loads.prepare_bar_point(s, records, load, _record_writer),  # type: ignore[arg-type]
+        BarTrapezoidLoad: lambda: bar_loads.prepare_bar_trapezoid(s, records, load),  # type: ignore[arg-type]
+        BarMomentLoad: lambda: bar_loads.prepare_bar_moment(s, records, load),  # type: ignore[arg-type]
+        BarThermalLoad: lambda: bar_loads.prepare_bar_thermal(s, records, load),  # type: ignore[arg-type]
+        PanelContourLoad: lambda: panel_loads.prepare_panel_contour(s, records, load),  # type: ignore[arg-type]
+        PanelLinearLoad: lambda: panel_loads.prepare_panel_linear(s, records, load),  # type: ignore[arg-type]
+        PanelPointLoad: lambda: panel_loads.prepare_panel_point(s, records, load),  # type: ignore[arg-type]
+        PanelHydrostaticLoad: lambda: special_loads.prepare_panel_hydrostatic(s, records, load),  # type: ignore[arg-type]
+        NodeDisplacementLoad: lambda: special_loads.prepare_node_displacement(s, records, load),  # type: ignore[arg-type]
+    }
+    return dispatch[type(load)]()
 
 
 def _work_add_loads(s: Session, case: int, loads: list[LoadIn], dry_run: bool, discard_results: bool) -> dict[str, Any]:
@@ -196,6 +224,7 @@ def _work_add_loads(s: Session, case: int, loads: list[LoadIn], dry_run: bool, d
     def user_records() -> int:  # sin las que Robot genera al repartir paneles: cambian al modificar
         return int(records.Count) - len(generated_records(om, records))
 
+    raw_before = int(records.Count)
     before = user_records()
     prepared = [_prepare_load(s, records, load) for load in loads]
     described = [item[0] for item in prepared]
@@ -203,14 +232,22 @@ def _work_add_loads(s: Session, case: int, loads: list[LoadIn], dry_run: bool, d
     plan = {"case": {"number": case, "name": table[case][0]}, "records_before": before, "loads": described}
 
     def apply() -> dict[str, Any]:
-        for write in writers:
-            write()
+        expected = sum(write() for write in writers)
         after = user_records()
-        if after != before + len(writers):
-            raise ToolError(f"El caso tiene {after} cargas y se esperaban {before + len(writers)}; revísalo en Robot.")
+        if after != before + expected:
+            raise ToolError(f"El caso tiene {after} cargas y se esperaban {before + expected}; revísalo en Robot.")
         return {"records_after": after}
 
-    return _execute(s, tool="robot_add_loads", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
+    def rollback() -> list[int]:
+        removed = []
+        for idx in range(int(records.Count), raw_before, -1):
+            records.Delete(idx)
+            removed.append(idx)
+        return removed
+
+    return _execute(
+        s, tool="robot_add_loads", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, rollback=rollback
+    )
 
 
 async def robot_add_loads(

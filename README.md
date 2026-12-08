@@ -62,6 +62,7 @@ y en `.mcp.json`, `"command": "C:/ruta/robot-mcp/.venv/Scripts/robot-structural-
 | `robot_list_rigid_links` | Uniones rígidas master-slave y sus grados de libertad acoplados |
 | `robot_list_node_compatibilities` | Compatibilidades entre nudos (si la versión de Robot las expone vía COM) |
 | `robot_list_panels` | Paneles: espesor, material, modelo (`model`/`calc_model`), malla (`mesh_size_m`) y huecos (`openings`) |
+| `robot_list_claddings` | Revestimientos/bardages (claddings): contorno, nodos, área, dirección de reparto y barras de apoyo |
 | `robot_list_storeys` | Pisos: niveles y alturas |
 | `robot_list_sections` | Secciones: b, h, área, inercias, coeficientes de inercia agrietada |
 | `robot_list_materials` | Materiales: E, ν, peso unitario, resistencia y dónde se usan |
@@ -126,7 +127,8 @@ Escritura (`domains/*/write.py`):
 | `robot_assign_planar_support` | Asigna una definición de terreno elástico de Winkler a paneles de cimentación |
 | `robot_remove_support` | Retira apoyos de nudos, bordes, losas o barras con protección ante mecanismos y borrado opcional de etiquetas |
 | `robot_create_load_case` | Crea un caso simple estático |
-| `robot_add_loads` | Añade peso propio, fuerzas en nudos, cargas repartidas en barras o cargas superficiales en paneles |
+| `robot_add_loads` | Añade peso propio, fuerzas/desplazamientos en nudos, cargas puntuales/repartidas/trapezoidales/momentos/térmicas en barras y cargas uniformes/contorno/lineales/puntuales/hidrostáticas en paneles y claddings |
+| `robot_create_cladding` | Crea un revestimiento/bardage no mallado (one-way X/Y o two-way) desde puntos o nudos |
 | `robot_create_combinations` | Crea combinaciones manuales con sus factores |
 | `robot_create_nec_combinations` | Genera y crea las combinaciones LRFD de la NEC-SE-CG §3.4.3 (y D+L de servicio) a partir de los casos D, L, Lr, W, Ex y Ey; `seismic_scale_x/y` aplica la escala del espectro cuando va en las combinaciones (p. ej. I·g/R) |
 | `robot_create_panel` | Crea un panel plano por su contorno, con espesor y modelo de cálculo existentes |
@@ -164,7 +166,7 @@ Escritura (`domains/*/write.py`):
 | `robot_generate_structure` | Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote |
 | `robot_import_geometry` | Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia |
 
-Total: 80 herramientas (32 de solo lectura y 48 de escritura).
+Total: 82 herramientas (33 de solo lectura y 49 de escritura).
 
 Reglas de toda escritura:
 
@@ -199,7 +201,7 @@ Las listas largas están paginadas (`limit`, `offset`).
 |---|---|
 | `ROBOT_INTEROP_DLL` | Ruta de `Interop.RobotOM.dll` si no está en la instalación estándar |
 | `ROBOT_MCP_AUTOSTART=1` | El servidor arranca Robot si no está abierto (por defecto no lo hace) |
-| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 32) |
+| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 33) |
 | `ROBOT_MCP_BACKUP=0` | Desactiva las copias de seguridad automáticas `.rtd` antes de escribir/calcular |
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |
