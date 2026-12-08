@@ -17,11 +17,11 @@ sys.path.insert(0, str(ROOT))
 
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
-from robot_structural_mcp import results  # noqa: E402
 from robot_structural_mcp.core import connection as rc  # noqa: E402
 from robot_structural_mcp.core import interactive as ri  # noqa: E402
 from robot_structural_mcp.core import labels as rl  # noqa: E402
 from robot_structural_mcp.core import session as rs  # noqa: E402
+from robot_structural_mcp.domains.results import common as results  # noqa: E402
 from robot_structural_mcp.engineering import aci318, nec  # noqa: E402
 
 
