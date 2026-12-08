@@ -181,12 +181,16 @@ def section_channel(h: float, b: float, tw: float, tf: float, density: float = 7
     return _rects_props(rects, b, h, it_val, formula, "CHANNEL", density)
 
 
+def _rect_it(w: float, d: float) -> float:
+    a, c = max(w, d), min(w, d)
+    r = c / a
+    return a * c**3 * (1.0 / 3.0 - 0.21 * r * (1.0 - r**4 / 12.0))
+
+
 def section_rect(b: float, h: float, density: float = 2500.0) -> dict[str, Any]:
     """Sección rectangular maciza (hormigón o madera)."""
     _check_pos(b, h)
-    a, c = max(b, h), min(b, h)
-    r = c / a
-    it_val = a * c**3 * (1.0 / 3.0 - 0.21 * r * (1.0 - r**4 / 12.0))
+    it_val = _rect_it(b, h)
     formula = "It = a*c^3*(1/3 - 0.21*(c/a)*(1 - (c/a)^4/12)) (Saint-Venant macizo)"
     return _rects_props([(0.0, b, 0.0, h)], b, h, it_val, formula, "RECT", density)
 
@@ -213,7 +217,7 @@ def section_circle(d: float, density: float = 2500.0) -> dict[str, Any]:
 
 
 def section_t(bf: float, hf: float, bw: float, h: float, density: float = 2500.0) -> dict[str, Any]:
-    """Sección en T simétrica respecto al eje vertical (ala superior bf×hf, alma bw)."""
+    """Sección en T simétrica (alma completa bw×h + dos alas salientes ((bf-bw)/2)×hf); torsión Saint-Venant maciza."""
     _check_pos(bf, hf, bw, h)
     if hf >= h:
         raise ValueError("El canto del ala hf debe ser menor que la altura total h.")
@@ -221,13 +225,13 @@ def section_t(bf: float, hf: float, bw: float, h: float, density: float = 2500.0
         raise ValueError("El ancho del alma bw debe ser menor que el ancho del ala bf.")
     y0, y1 = 0.5 * (bf - bw), 0.5 * (bf + bw)
     rects = [(y0, y1, 0.0, h - hf), (0.0, bf, h - hf, h)]
-    it_val = (bf * hf**3 + (h - 0.5 * hf) * bw**3) / 3.0
-    formula = "It = (bf*hf^3 + (h - hf/2)*bw^3) / 3 (aproximación rectangular abierta)"
+    it_val = _rect_it(bw, h) + 2.0 * _rect_it(0.5 * (bf - bw), hf)
+    formula = "It = It_rect(bw, h) + 2*It_rect((bf - bw)/2, hf) (rectángulo mayor + salientes de Saint-Venant)"
     return _rects_props(rects, bf, h, it_val, formula, "T", density)
 
 
 def section_l(bf: float, hf: float, bw: float, h: float, side: str = "right", density: float = 2500.0) -> dict[str, Any]:
-    """Sección de hormigón en L con ala superior lateral (side='left' | 'right')."""
+    """Sección de hormigón en L (alma completa bw×h + ala saliente (bf-bw)×hf); torsión Saint-Venant maciza."""
     _check_pos(bf, hf, bw, h)
     if hf >= h:
         raise ValueError("El canto del ala hf debe ser menor que la altura total h.")
@@ -239,6 +243,6 @@ def section_l(bf: float, hf: float, bw: float, h: float, side: str = "right", de
         rects = [(0.0, bw, 0.0, h - hf), (0.0, bf, h - hf, h)]
     else:
         rects = [(bf - bw, bf, 0.0, h - hf), (0.0, bf, h - hf, h)]
-    it_val = (bf * hf**3 + (h - 0.5 * hf) * bw**3) / 3.0
-    formula = "It = (bf*hf^3 + (h - hf/2)*bw^3) / 3 (aproximación rectangular abierta)"
+    it_val = _rect_it(bw, h) + _rect_it(bf - bw, hf)
+    formula = "It = It_rect(bw, h) + It_rect(bf - bw, hf) (rectángulo mayor + saliente de Saint-Venant)"
     return _rects_props(rects, bf, h, it_val, formula, "L", density, include_principal=True)

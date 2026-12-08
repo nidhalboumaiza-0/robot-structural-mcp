@@ -112,6 +112,14 @@ def test_concrete_shapes_and_circle() -> None:
     assert_close(tsec["centroid"]["z"], zc, 1e-9, "T zc")
     assert_close(tsec["Iy"], iy_t, 1e-9, "T Iy")
     assert_close(tsec["mass_kg_m"], (aw + af) * 2500.0, 1e-9, "T mass")
+    # Torsión T: alma 300x600 + 2 salientes 150x120 (Saint-Venant rectángulos macizos)
+    def sv(w: float, d: float) -> float:
+        a, c = max(w, d), min(w, d)
+        r = c / a
+        return a * c**3 * (1 / 3 - 0.21 * r * (1 - r**4 / 12))
+    it_t_hand = sv(bw, h) + 2 * sv(0.5 * (bf - bw), hf)
+    assert_close(tsec["It"], it_t_hand, 1e-9, "T It Saint-Venant")
+    assert 3.75e-3 < tsec["It"] < 3.85e-3
 
     # L hormigón: bf=500, hf=120, bw=300, h=600 mm
     bfl = 0.500
@@ -120,6 +128,8 @@ def test_concrete_shapes_and_circle() -> None:
     assert_close(lsec["A"], bw * (h - hf) + bfl * hf, 1e-9, "L A")
     assert_close(lsec["Iy"], lsec_left["Iy"], 1e-9, "L Iy simetria left/right")
     assert_close(lsec["Iz"], lsec_left["Iz"], 1e-9, "L Iz simetria left/right")
+    assert_close(lsec["It"], sv(bw, h) + sv(bfl - bw, hf), 1e-9, "L It Saint-Venant")
+    print(f"   T600x120x300x600 It={tsec['It']:.6e} m4, L500x120x300x600 It={lsec['It']:.6e} m4")
 
     # Círculo d = 400 mm: A = pi*d^2/4, I = pi*d^4/64
     d = 0.400
