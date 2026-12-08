@@ -18,15 +18,19 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
-from .results import MAX_READS, _cases, _modal_case, _results
 from .core.connection import on_robot
 from .core.formatting import num
 from .core.schema import READ_ONLY, Cases
 from .core.session import Session
-
-LEVEL_TOLERANCE_M = 0.01
-NODES_PER_LINE = 3  # nudos leídos por línea de pórtico (bajo diafragma rígido todos valen lo mismo)
-DIAPHRAGM_TOLERANCE = 0.10  # desviación interior admitida para considerar el piso diafragma rígido
+from .engineering.nec import (
+    DIAPHRAGM_TOLERANCE,
+    LEVEL_TOLERANCE_M,
+    NODES_PER_LINE,
+    dominant_direction,
+    interior_deviation,
+    p_delta_class,
+)
+from .results import MAX_READS, _cases, _modal_case, _results
 
 
 class ScaledCase(BaseModel):
@@ -91,29 +95,6 @@ def storey_raw(s: Session, res: Any, case_numbers: list[int], mass_case: int | N
     return rows
 
 
-def dominant_direction(rows: list[dict[str, Any]], case: int) -> str:
-    """Dirección principal del caso: la del mayor cortante en el piso inferior."""
-    base = rows[0]["by_case"][case]
-    return "x" if base["v_x"] >= base["v_y"] else "y"
-
-
-def interior_deviation(lines: list[tuple[float, float]]) -> float | None:
-    """Cuánto se apartan las líneas interiores de la recta que une las dos líneas de borde.
-
-    `lines` = [(coordenada, desplazamiento)] ordenadas. Un diafragma rígido hace que el
-    desplazamiento varíe linealmente con la coordenada (traslación + giro), y entonces el
-    resultado es ~0. Se normaliza con el desplazamiento medio de los bordes. None si no hay
-    líneas interiores.
-    """
-    if len(lines) < 3:
-        return None
-    (c1, v1), (c2, v2) = lines[0], lines[-1]
-    scale = (abs(v1) + abs(v2)) / 2
-    if scale == 0 or c2 == c1:
-        return None
-    return max(abs(v - (v1 + (v2 - v1) * (c - c1) / (c2 - c1))) for c, v in lines[1:-1]) / scale
-
-
 def level_nodes(s: Session, rows: list[dict[str, Any]]) -> list[list[tuple[int, float, float]]]:
     """Nudos (número, X, Y) de cada nivel: la base del primer piso y el techo de cada piso."""
     om = s.om
@@ -154,12 +135,6 @@ def frame_lines(res: Any, by_level: list[list[tuple[int, float, float]]], case: 
             lines.append((coordinate, sum(values) / len(values)))
         out.append(lines)
     return out, reads
-
-
-def p_delta_class(q: float) -> str:
-    if q < 0.10:
-        return "DESPRECIABLE"
-    return "AMPLIFICAR" if q <= 0.30 else "INESTABLE"
 
 
 def register(mcp: MCPServer) -> None:  # noqa: C901

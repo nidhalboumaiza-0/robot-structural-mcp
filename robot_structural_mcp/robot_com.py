@@ -19,7 +19,7 @@ from .core.connection import (
 )
 from .core.errors import STARTING_MESSAGE, _translate
 from .core.formatting import enum_name, num, page, window
-from .core.geometry import GEO_TOL, bar_ends, bar_local_z, is_column
+from .core.geometry import GEO_TOL, bar_ends, is_column
 from .core.interactive import _INTERACTIVE_MARKER, _busy_owner, _repair_interactive, non_interactive
 from .core.labels import generated_records, project_labels, section_item
 from .core.session import MAX_EXPLICIT_NUMBERS, _RANGE_IN_TEXT, Session, bar_selection, canonical_selection, parse_selection
@@ -35,7 +35,6 @@ __all__ = [
     "STARTUP_GRACE_S",
     "Session",
     "bar_ends",
-    "bar_local_z",
     "bar_selection",
     "canonical_selection",
     "create_application",

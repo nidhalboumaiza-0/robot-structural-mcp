@@ -17,13 +17,12 @@ sys.path.insert(0, str(ROOT))
 
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
-from robot_structural_mcp import design  # noqa: E402
 from robot_structural_mcp import results  # noqa: E402
-from robot_structural_mcp import writes  # noqa: E402
 from robot_structural_mcp.core import connection as rc  # noqa: E402
 from robot_structural_mcp.core import interactive as ri  # noqa: E402
 from robot_structural_mcp.core import labels as rl  # noqa: E402
 from robot_structural_mcp.core import session as rs  # noqa: E402
+from robot_structural_mcp.engineering import aci318, nec  # noqa: E402
 
 
 def write_marker(pid: int) -> None:
@@ -90,37 +89,37 @@ def test_generated_records() -> None:
 
 
 def test_nec_combinations() -> None:
-    combos = writes.nec_combinations([1], [2], [], [], [7], [10])
-    got = {c.name: {f.case: f.factor for f in c.factors} for c in combos}
+    combos = nec.nec_combinations([1], [2], [], [], [7], [10])
+    got = {c["name"]: {f["case"]: f["factor"] for f in c["factors"]} for c in combos}
     assert got["NEC1 1.4D"] == {1: 1.4} and got["NEC2 1.2D+1.6L"] == {1: 1.2, 2: 1.6}, got
     assert got["NEC4 1.2D-E7+L"] == {1: 1.2, 7: -1.0, 2: 1.0} and got["NEC10 0.9D-E10"] == {1: 0.9, 10: -1.0}, got
-    assert combos[-1].type == "SLS" and len(combos) == 11, [c.name for c in combos]
-    ortho = writes.nec_combinations([1], [2], [], [], [7], [10], orthogonal=True, both_signs=False, service=False)
-    assert [c.name for c in ortho][-2:] == ["NEC5 0.9D+E7+0.3E10", "NEC6 0.9D+E10+0.3E7"], [c.name for c in ortho]
+    assert combos[-1]["type"] == "SLS" and len(combos) == 11, [c["name"] for c in combos]
+    ortho = nec.nec_combinations([1], [2], [], [], [7], [10], orthogonal=True, both_signs=False, service=False)
+    assert [c["name"] for c in ortho][-2:] == ["NEC5 0.9D+E7+0.3E10", "NEC6 0.9D+E10+0.3E7"], [c["name"] for c in ortho]
     # la escala multiplica cada caso sísmico, también el 30 % ortogonal
-    scaled = writes.nec_combinations([1], [2], [], [], [7], [10], seismic_scale_x=0.2, seismic_scale_y=0.25, orthogonal=True, both_signs=False, service=False)
-    got = {c.name: {f.case: f.factor for f in c.factors} for c in scaled}
+    scaled = nec.nec_combinations([1], [2], [], [], [7], [10], seismic_scale_x=0.2, seismic_scale_y=0.25, orthogonal=True, both_signs=False, service=False)
+    got = {c["name"]: {f["case"]: f["factor"] for f in c["factors"]} for c in scaled}
     assert got["NEC3 1.2D+E7+0.3E10+L"] == {1: 1.2, 7: 0.2, 10: 0.075, 2: 1.0}, got
     assert got["NEC6 0.9D+E10+0.3E7"] == {1: 0.9, 10: 0.25, 7: 0.06}, got
     try:
-        writes.nec_combinations([1], [1], [], [], [], [])
+        nec.nec_combinations([1], [1], [], [], [], [])
         raise AssertionError("un caso en dos categorías debía fallar")
-    except ToolError:
+    except ValueError:
         pass
 
 
 def test_aci() -> None:
     # viga 30x50, d = 44 cm, f'c 28, fy 420, Mu 150 kN·m: As = 9.64 cm² (cálculo a mano)
-    assert abs(design.beam_steel(150e6, 300, 440, 28, 420) - 964) < 2
-    shear = design.shear_steel(150e3, 0, 300, 500, 440, 28, 420)  # Vc = 0.17·√28·300·440 = 118.7 kN
+    assert abs(aci318.beam_steel(150e6, 300, 440, 28, 420) - 964) < 2
+    shear = aci318.shear_steel(150e3, 0, 300, 500, 440, 28, 420)  # Vc = 0.17·√28·300·440 = 118.7 kN
     assert abs(shear["vc"] - 118_741) < 50 and abs(shear["av_s"] - 0.4397) < 1e-3, shear
-    curve = design.column_curve(400, 400, 60, 0.01, 3, 28, 420)
+    curve = aci318.column_curve(400, 400, 60, 0.01, 3, 28, 420)
     # flexión pura, 8 barras en 40x40: equilibrio a mano c ≈ 56 mm, Mn ≈ 110 kN·m, φ = 0.9
-    assert 95e6 < design.moment_capacity(curve, 0) < 104e6, design.moment_capacity(curve, 0)
+    assert 95e6 < aci318.moment_capacity(curve, 0) < 104e6, aci318.moment_capacity(curve, 0)
     assert abs(curve[-1][1] - 0.52 * (0.85 * 28 * (160_000 - 1600) + 420 * 1600)) < 1  # 0.65·0.80·Po
-    rho = design.required_rho([(2.6e6, 0, 0)], 400, 400, 60, 3, 28, 420)  # 0.52·Po = 2600 kN -> ρ = 1.880 %
+    rho = aci318.required_rho([(2.6e6, 0, 0)], 400, 400, 60, 3, 28, 420)  # 0.52·Po = 2600 kN -> ρ = 1.880 %
     assert rho and abs(rho - 0.0188) < 2e-4, rho
-    assert design.required_rho([(9e6, 0, 0)], 400, 400, 60, 3, 28, 420) is None
+    assert aci318.required_rho([(9e6, 0, 0)], 400, 400, 60, 3, 28, 420) is None
 
 
 def test_selection_language() -> None:
@@ -171,6 +170,14 @@ def test_execute_explicit_tool() -> None:
                 if not any(kw.arg == "tool" for kw in node.keywords):
                     missing.append(f"{path.relative_to(ROOT)}:{node.lineno}")
     assert not missing, f"Llamadas a _execute sin argumento explícito tool=: {missing}"
+
+    # Reglas de dependencias: engineering/ puro y core/ independiente de engineering/domains
+    for path in sorted((pkg / "engineering").rglob("*.py")):
+        src = path.read_text(encoding="utf-8")
+        assert "robot_structural_mcp" not in src and "mcp" not in src, f"engineering no puede importar mcp ni robot_structural_mcp: {path}"
+    for path in sorted((pkg / "core").rglob("*.py")):
+        src = path.read_text(encoding="utf-8")
+        assert "engineering" not in src and "domains" not in src, f"core no puede importar engineering ni domains: {path}"
 
 
 test_marker()

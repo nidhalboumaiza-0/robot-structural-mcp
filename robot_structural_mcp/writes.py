@@ -31,6 +31,7 @@ from .core.interactive import non_interactive
 from .core.labels import generated_records, section_item
 from .core.schema import OVERWRITE, WRITE, DiscardResults, DryRun
 from .core.session import Session, canonical_selection, parse_selection
+from .engineering.nec import nec_combinations
 
 NATURES = {
     "PERMANENT": "I_CN_PERMANENT",
@@ -119,80 +120,7 @@ class CombinationIn(_Strict):
     number: int | None = Field(default=None, ge=1, description="Número de caso. Omitir = siguiente libre.")
 
 
-def nec_combinations(
-    dead: list[int],
-    live: list[int],
-    roof: list[int],
-    wind: list[int],
-    seismic_x: list[int],
-    seismic_y: list[int],
-    *,
-    seismic_live_factor: float = 1.0,
-    seismic_scale_x: float = 1.0,
-    seismic_scale_y: float = 1.0,
-    both_signs: bool = True,
-    orthogonal: bool = False,
-    service: bool = True,
-    prefix: str = "NEC",
-) -> list[CombinationIn]:
-    """Combinaciones LRFD de la NEC-SE-CG §3.4.3 (y de servicio D+L) desarrolladas por caso.
-
-    Los casos de una misma categoría (D, L, Lr) se suman con el mismo factor; cada caso de viento y
-    cada caso sísmico entra por separado. Con orthogonal, cada sismo X se acompaña del 30 % del
-    sismo Y de la misma posición en la lista, y viceversa. La escala sísmica multiplica el factor
-    de cada caso X o Y (E7 con escala 0.2 entra como 0.2; 0.3E10 con 0.25, como 0.075); el
-    nombre conserva la forma de la norma.
-    """
-    groups = {"D": dead, "L": live, "Lr": roof, "W": wind, "Ex": seismic_x, "Ey": seismic_y}
-    seen: dict[int, str] = {}
-    for key, cases in groups.items():
-        for case in cases:
-            if case in seen:
-                raise ToolError(f"El caso {case} está a la vez en {seen[case]} y en {key}; cada caso va en una sola categoría.")
-            seen[case] = key
-    if not dead:
-        raise ToolError("Hace falta al menos un caso de carga muerta (dead).")
-    if orthogonal and len(seismic_x) != len(seismic_y):
-        raise ToolError("Con orthogonal=true, seismic_x y seismic_y deben tener el mismo número de casos (se emparejan por posición).")
-    out: list[CombinationIn] = []
-    scale = {e: seismic_scale_x for e in seismic_x} | {e: seismic_scale_y for e in seismic_y}
-
-    def combo(terms: list[tuple[float, str, list[int]]], kind: str = "ULS", nature: str = "PERMANENT") -> None:
-        """terms = [(factor, símbolo para el nombre, casos)]; los términos sin casos se omiten."""
-        used = [(f, symbol, cases) for f, symbol, cases in terms if cases and f]
-        label = ""
-        factors: dict[int, float] = {}
-        for i, (f, symbol, cases) in enumerate(used):
-            sign = "-" if f < 0 else ("" if i == 0 else "+")
-            label += f"{sign}{'' if abs(f) == 1 else f'{abs(f):g}'}{symbol}"
-            for case in cases:
-                factors[case] = round(factors.get(case, 0.0) + f * scale.get(case, 1.0), 4)
-        name = f"{prefix}{len(out) + 1} {label}"[:60]
-        out.append(CombinationIn(name=name, type=kind, nature=nature, factors=[FactorIn(case=c, factor=v) for c, v in factors.items() if v]))
-
-    combo([(1.4, "D", dead)])
-    combo([(1.2, "D", dead), (1.6, "L", live), (0.5, "Lr", roof)])
-    if roof:
-        combo([(1.2, "D", dead), (1.6, "Lr", roof), (1.0, "L", live)])
-        for w in wind:
-            combo([(1.2, "D", dead), (1.6, "Lr", roof), (0.5, f"W{w}", [w])], nature="WIND")
-    for w in wind:
-        combo([(1.2, "D", dead), (1.0, f"W{w}", [w]), (1.0, "L", live), (0.5, "Lr", roof)], nature="WIND")
-    signs = (1.0, -1.0) if both_signs else (1.0,)
-    if orthogonal:
-        pairs = list(zip(seismic_x, seismic_y)) + list(zip(seismic_y, seismic_x))
-        actions = [[(a, f"E{main}", [main]), (0.3 * b, f"E{other}", [other])] for main, other in pairs for a in signs for b in signs]
-    else:
-        actions = [[(a, f"E{e}", [e])] for e in seismic_x + seismic_y for a in signs]
-    for action in actions:
-        combo([(1.2, "D", dead), *action, (seismic_live_factor, "L", live)], nature="SEISMIC")
-    for w in wind:
-        combo([(0.9, "D", dead), (1.0, f"W{w}", [w])], nature="WIND")
-    for action in actions:
-        combo([(0.9, "D", dead), *action], nature="SEISMIC")
-    if service and live:
-        combo([(1.0, "D", dead), (1.0, "L", live)], kind="SLS")
-    return out
+# ---------- combinaciones NEC (en .engineering.nec) ----------
 
 
 # ---------- núcleo común importado desde .core.guard y .core.geometry ----------
@@ -884,10 +812,14 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
         o copia el de las combinaciones existentes (robot_list_combinations). No invalida resultados. Falla sin crear nada si ya existe una combinación con el mismo nombre
         (cambia prefix) o si un caso no existe.
         """
-        combos = nec_combinations(
-            dead, live, roof_live, wind, seismic_x, seismic_y,
-            seismic_live_factor=seismic_live_factor, seismic_scale_x=seismic_scale_x, seismic_scale_y=seismic_scale_y, both_signs=both_signs, orthogonal=orthogonal, service=service, prefix=prefix,
-        )  # fmt: skip
+        try:
+            raw_combos = nec_combinations(
+                dead, live, roof_live, wind, seismic_x, seismic_y,
+                seismic_live_factor=seismic_live_factor, seismic_scale_x=seismic_scale_x, seismic_scale_y=seismic_scale_y, both_signs=both_signs, orthogonal=orthogonal, service=service, prefix=prefix,
+            )  # fmt: skip
+        except ValueError as exc:
+            raise ToolError(str(exc)) from exc
+        combos = [CombinationIn.model_validate(item) for item in raw_combos]
         if len(combos) > 80:
             raise ToolError(f"Saldrían {len(combos)} combinaciones (máximo 80). Usa menos casos de viento o sismo, o orthogonal=false.")
         return await on_robot(lambda s: _combinations(s, combos, dry_run, tool="robot_create_nec_combinations"))

@@ -20,11 +20,11 @@ sys.path.insert(0, str(ROOT))
 
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
-from robot_structural_mcp import design  # noqa: E402
 from robot_structural_mcp import results  # noqa: E402
 from robot_structural_mcp import server  # noqa: E402
 from robot_structural_mcp.core import connection as rc  # noqa: E402
 from robot_structural_mcp.core import geometry as cg  # noqa: E402
+from robot_structural_mcp.engineering import aci318  # noqa: E402
 
 
 class FakeEnumVal:
@@ -482,8 +482,8 @@ def test_column_spectral_sign_cases() -> None:
     #     P = 720 - 620 = 100 kN, My = 60 + 70 = 130 kN·m, Mz = 0 + 25 = 25 kN·m
     #     Con ρ = 1 % la utilización sube a 1.361 > 1 (falla), y requiere ρ ≈ 1.49 %.
     old_demands = [(1340e3, 130e6, 25e6), (100e3, -10e6, -25e6)]
-    rho_old = design.required_rho(old_demands, 400, 400, 60, 3, 28, 420)
-    use_old, _ = design.column_utilization(old_demands, 400, 400, 60, 0.01, 3, 28, 420)
+    rho_old = aci318.required_rho(old_demands, 400, 400, 60, 3, 28, 420)
+    use_old, _ = aci318.column_utilization(old_demands, 400, 400, 60, 0.01, 3, 28, 420)
     assert rho_old == 0.01 and use_old <= 1.0, (rho_old, use_old)
 
     nodes = {1: FakeNode(1, 0, 0, 0), 2: FakeNode(2, 0, 0, 3)}
