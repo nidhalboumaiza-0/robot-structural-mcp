@@ -693,6 +693,53 @@
       }
     },
     {
+      "name": "robot_audit_loads",
+      "title": "Auditar cargas por caso",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Audita cargas de casos simples: ΣFx/Fy/Fz, punto resultante, casos vacíos, duplicados, referencias rotas y signos sospechosos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Casos simples a auditar (ej. '1to4'). Omitir = todos los simples.",
+            "title": "Cases"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Totales verticales esperados opcionales {caso: fz_kn} para comparar en %.",
+            "title": "Expected"
+          }
+        },
+        "title": "robot_audit_loadsArguments"
+      }
+    },
+    {
       "name": "robot_get_reactions",
       "title": "Reacciones en apoyos",
       "annotations": {
@@ -7653,6 +7700,780 @@
         },
         "title": "robot_create_claddingArguments"
       }
+    },
+    {
+      "name": "robot_copy_loads",
+      "title": "Copiar cargas entre casos",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Copia registros de carga de un caso simple a otro con escalado, remapeo y filtro antiduplicados.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source_case": {
+            "description": "Caso simple origen.",
+            "minimum": 1,
+            "title": "Source Case",
+            "type": "integer"
+          },
+          "target_case": {
+            "description": "Caso simple destino (existente o a crear con target_name).",
+            "minimum": 1,
+            "title": "Target Case",
+            "type": "integer"
+          },
+          "target_name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre si target_case no existe y se debe crear.",
+            "title": "Target Name"
+          },
+          "target_nature": {
+            "default": "PERMANENT",
+            "enum": [
+              "PERMANENT",
+              "LIVE",
+              "WIND",
+              "SNOW",
+              "SEISMIC",
+              "ACCIDENTAL",
+              "TEMPERATURE"
+            ],
+            "title": "Target Nature",
+            "type": "string"
+          },
+          "indexes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Índices concretos de robot_list_loads. Omitir = todos.",
+            "title": "Indexes"
+          },
+          "load_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filtro por tipo (BAR_UNIFORM, NODE_FORCE…).",
+            "title": "Load Types"
+          },
+          "factor": {
+            "default": 1.0,
+            "description": "Multiplicador de las magnitudes copiadas (p. ej. 1.0, -1.0, 1.5).",
+            "title": "Factor",
+            "type": "number"
+          },
+          "object_remap": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "integer"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Reasignación opcional {id_origen: id_destino}.",
+            "title": "Object Remap"
+          },
+          "allow_duplicates": {
+            "default": false,
+            "description": "false = omite cargas ya presentes idénticas en target_case.",
+            "title": "Allow Duplicates",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_case",
+          "target_case"
+        ],
+        "title": "robot_copy_loadsArguments"
+      }
+    },
+    {
+      "name": "robot_scale_loads",
+      "title": "Escalar cargas de un caso",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Multiplica las magnitudes de cargas existentes en un caso simple por un factor.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "description": "Número del caso simple.",
+            "minimum": 1,
+            "title": "Case",
+            "type": "integer"
+          },
+          "factor": {
+            "description": "Factor multiplicador para las magnitudes (distinto de 0).",
+            "title": "Factor",
+            "type": "number"
+          },
+          "indexes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Índices de robot_list_loads a escalar. Omitir = todos.",
+            "title": "Indexes"
+          },
+          "load_types": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filtro por tipo de registro.",
+            "title": "Load Types"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "case",
+          "factor"
+        ],
+        "title": "robot_scale_loadsArguments"
+      }
+    },
+    {
+      "name": "robot_edit_load",
+      "title": "Editar un registro de carga",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Modifica las componentes o elementos asignados de un registro de carga concreto con lectura de comprobación.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "description": "Número del caso simple.",
+            "minimum": 1,
+            "title": "Case",
+            "type": "integer"
+          },
+          "index": {
+            "description": "Índice 1-based del registro en robot_list_loads.",
+            "minimum": 1,
+            "title": "Index",
+            "type": "integer"
+          },
+          "values": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Componentes a cambiar en las unidades de robot_list_loads (kN, kN/m, kN/m², °C, mm/mrad).",
+            "title": "Values"
+          },
+          "objects": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nueva selección explícita de elementos (ej. '1to4').",
+            "title": "Objects"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "case",
+          "index"
+        ],
+        "title": "robot_edit_loadArguments"
+      }
+    },
+    {
+      "name": "robot_convert_loads_to_masses",
+      "title": "Convertir cargas a masas modales",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Configura la conversión de cargas estáticas a masas modales (I_LRT_MASS_ACTIVATION en caso -1).",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "MassConversionItem": {
+            "additionalProperties": false,
+            "properties": {
+              "case": {
+                "description": "Número del caso simple origen cuyas cargas se convierten a masa.",
+                "minimum": 1,
+                "title": "Case",
+                "type": "integer"
+              },
+              "factor": {
+                "description": "Factor de participación de carga a masa (ej. 1.0 para G, 0.3 para Q).",
+                "exclusiveMinimum": 0,
+                "title": "Factor",
+                "type": "number"
+              },
+              "load_direction": {
+                "default": "-Z",
+                "description": "Sentido de las cargas que se convierten en masa.",
+                "enum": [
+                  "-Z",
+                  "+Z",
+                  "-X",
+                  "+X",
+                  "-Y",
+                  "+Y"
+                ],
+                "title": "Load Direction",
+                "type": "string"
+              }
+            },
+            "required": [
+              "case",
+              "factor"
+            ],
+            "title": "MassConversionItem",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "conversions": {
+            "description": "Lista de {case, factor, load_direction} a convertir en masa.",
+            "items": {
+              "$ref": "#/$defs/MassConversionItem"
+            },
+            "maxItems": 30,
+            "minItems": 1,
+            "title": "Conversions",
+            "type": "array"
+          },
+          "mass_directions": {
+            "default": [
+              "X",
+              "Y",
+              "Z"
+            ],
+            "description": "Direcciones activas de masa dinámica.",
+            "items": {
+              "enum": [
+                "X",
+                "Y",
+                "Z"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Mass Directions",
+            "type": "array"
+          },
+          "create_modal_case": {
+            "default": false,
+            "description": "true = crea un caso de análisis modal si no existe ninguno.",
+            "title": "Create Modal Case",
+            "type": "boolean"
+          },
+          "modal_modes": {
+            "default": 12,
+            "description": "Número de modos si se crea caso modal.",
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Modal Modes",
+            "type": "integer"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "conversions"
+        ],
+        "title": "robot_convert_loads_to_massesArguments"
+      }
+    },
+    {
+      "name": "robot_add_masses",
+      "title": "Añadir masas nodales o lineales",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Añade masas concentradas en nudos (t) y masas lineales en barras (t/m) para análisis modal/sísmico.",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "BarMassItem": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "bar_mass",
+                "title": "Type",
+                "type": "string"
+              },
+              "bars": {
+                "description": "Barras con masa uniforme: '1to8'.",
+                "title": "Bars",
+                "type": "string"
+              },
+              "px_t_m": {
+                "default": 0.0,
+                "description": "Masa lineal X en t/m.",
+                "minimum": 0,
+                "title": "Px T M",
+                "type": "number"
+              },
+              "py_t_m": {
+                "default": 0.0,
+                "description": "Masa lineal Y en t/m.",
+                "minimum": 0,
+                "title": "Py T M",
+                "type": "number"
+              },
+              "pz_t_m": {
+                "default": 0.0,
+                "description": "Masa lineal Z en t/m.",
+                "minimum": 0,
+                "title": "Pz T M",
+                "type": "number"
+              },
+              "local": {
+                "default": false,
+                "title": "Local",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "bars"
+            ],
+            "title": "BarMassItem",
+            "type": "object"
+          },
+          "NodeMassItem": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "node_mass",
+                "title": "Type",
+                "type": "string"
+              },
+              "nodes": {
+                "description": "Nudos con masa concentrada: '1to4'.",
+                "title": "Nodes",
+                "type": "string"
+              },
+              "mx_t": {
+                "default": 0.0,
+                "description": "Masa traslacional X en toneladas (t).",
+                "minimum": 0,
+                "title": "Mx T",
+                "type": "number"
+              },
+              "my_t": {
+                "default": 0.0,
+                "description": "Masa traslacional Y en toneladas (t).",
+                "minimum": 0,
+                "title": "My T",
+                "type": "number"
+              },
+              "mz_t": {
+                "default": 0.0,
+                "description": "Masa traslacional Z en toneladas (t).",
+                "minimum": 0,
+                "title": "Mz T",
+                "type": "number"
+              }
+            },
+            "required": [
+              "type",
+              "nodes"
+            ],
+            "title": "NodeMassItem",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "masses": {
+            "description": "Masas nodales (t) o uniformes en barras (t/m).",
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "bar_mass": "#/$defs/BarMassItem",
+                  "node_mass": "#/$defs/NodeMassItem"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/NodeMassItem"
+                },
+                {
+                  "$ref": "#/$defs/BarMassItem"
+                }
+              ]
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Masses",
+            "type": "array"
+          },
+          "target_case": {
+            "default": -1,
+            "description": "-1 = caso interno de masas modales (por defecto), o número de caso simple.",
+            "title": "Target Case",
+            "type": "integer"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "masses"
+        ],
+        "title": "robot_add_massesArguments"
+      }
+    },
+    {
+      "name": "robot_apply_wind_snow",
+      "title": "Generar cargas de viento y nieve EN 1991",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Calcula y aplica presiones de viento (EN 1991-1-4) y nieve (EN 1991-1-3) creando casos WIND y SNOW.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "v_b0_m_s": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Velocidad básica fundamental del viento v_b0 en m/s (EN 1991-1-4).",
+            "title": "V B0 M S"
+          },
+          "terrain": {
+            "default": "II",
+            "description": "Categoría de terreno EN 1991-1-4 Tabla 4.1.",
+            "enum": [
+              "0",
+              "I",
+              "II",
+              "III",
+              "IV"
+            ],
+            "title": "Terrain",
+            "type": "string"
+          },
+          "building_height_m": {
+            "default": 10.0,
+            "description": "Altura total h del edificio en m (cota de referencia z).",
+            "exclusiveMinimum": 0,
+            "title": "Building Height M",
+            "type": "number"
+          },
+          "building_depth_m": {
+            "default": 10.0,
+            "description": "Fondo d del edificio paralelo al viento en m (para h/d en muros).",
+            "exclusiveMinimum": 0,
+            "title": "Building Depth M",
+            "type": "number"
+          },
+          "roof_pitch_deg": {
+            "default": 15.0,
+            "description": "Pendiente de cubierta a dos aguas α en grados.",
+            "maximum": 75,
+            "minimum": -45,
+            "title": "Roof Pitch Deg",
+            "type": "number"
+          },
+          "wind_theta_deg": {
+            "default": 0,
+            "description": "Dirección de viento sobre cubierta a dos aguas: 0° o 90°.",
+            "enum": [
+              0,
+              90
+            ],
+            "title": "Wind Theta Deg",
+            "type": "integer"
+          },
+          "wind_zones": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mapa {zona_EC1: selección paneles/claddings}, p. ej. {'D':'10', 'E':'11', 'H':'12'}.",
+            "title": "Wind Zones"
+          },
+          "s_k_kn_m2": {
+            "anyOf": [
+              {
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Carga característica de nieve s_k en el suelo (kN/m², EN 1991-1-3).",
+            "title": "S K Kn M2"
+          },
+          "snow_roof_panels": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Paneles o revestimientos de cubierta bajo carga de nieve.",
+            "title": "Snow Roof Panels"
+          },
+          "c_e": {
+            "default": 1.0,
+            "description": "Coeficiente de exposición a la nieve Ce.",
+            "exclusiveMinimum": 0,
+            "title": "C E",
+            "type": "number"
+          },
+          "c_t": {
+            "default": 1.0,
+            "description": "Coeficiente térmico de nieve Ct.",
+            "exclusiveMinimum": 0,
+            "title": "C T",
+            "type": "number"
+          },
+          "c_dir": {
+            "default": 1.0,
+            "description": "Factor direccional del viento c_dir.",
+            "exclusiveMinimum": 0,
+            "title": "C Dir",
+            "type": "number"
+          },
+          "c_season": {
+            "default": 1.0,
+            "description": "Factor estacional del viento c_season.",
+            "exclusiveMinimum": 0,
+            "title": "C Season",
+            "type": "number"
+          },
+          "wind_case_name": {
+            "default": "Viento_EC1",
+            "description": "Nombre del caso de viento a crear.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Wind Case Name",
+            "type": "string"
+          },
+          "snow_case_name": {
+            "default": "Nieve_EC1",
+            "description": "Nombre del caso de nieve a crear.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Snow Case Name",
+            "type": "string"
+          },
+          "method": {
+            "default": "python_en1991",
+            "description": "python_en1991 (3D EC1 por zonas) o robot_generator (solo pórticos 2D).",
+            "enum": [
+              "python_en1991",
+              "robot_generator"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "envelope_2d": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Envolvente de barras solo si method='robot_generator'.",
+            "title": "Envelope 2D"
+          },
+          "bay_spacing_m": {
+            "default": 5.0,
+            "description": "Separación entre pórticos 2D si method='robot_generator'.",
+            "exclusiveMinimum": 0,
+            "title": "Bay Spacing M",
+            "type": "number"
+          },
+          "total_depth_m": {
+            "default": 20.0,
+            "description": "Longitud total de nave 2D si method='robot_generator'.",
+            "exclusiveMinimum": 0,
+            "title": "Total Depth M",
+            "type": "number"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_apply_wind_snowArguments"
+      }
     }
   ],
   "read_only": [
@@ -8346,6 +9167,53 @@
           }
         },
         "title": "robot_list_claddingsArguments"
+      }
+    },
+    {
+      "name": "robot_audit_loads",
+      "title": "Auditar cargas por caso",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Audita cargas de casos simples: ΣFx/Fy/Fz, punto resultante, casos vacíos, duplicados, referencias rotas y signos sospechosos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Casos simples a auditar (ej. '1to4'). Omitir = todos los simples.",
+            "title": "Cases"
+          },
+          "expected": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Totales verticales esperados opcionales {caso: fz_kn} para comparar en %.",
+            "title": "Expected"
+          }
+        },
+        "title": "robot_audit_loadsArguments"
       }
     },
     {
