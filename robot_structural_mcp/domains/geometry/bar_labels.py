@@ -70,12 +70,9 @@ def _validate_release_pair(start: EndReleaseSpec, end: EndReleaseSpec) -> None:
         raise ToolError(
             f"Relajación inestable (mecanismo de traslación): {free_trans} queda libre en ambos extremos de la barra."
         )
-    same_rot = (start.RY.mode == "free" and end.RY.mode == "free") or (start.RZ.mode == "free" and end.RZ.mode == "free")
-    both_torsion = start.RX.mode == "free" and end.RX.mode == "free"
-    if same_rot and both_torsion:
+    if start.RX.mode == "free" and end.RX.mode == "free":
         raise ToolError(
-            "Relajación inestable (mecanismo de rotación): la misma flexión (RY/RZ) y la torsión (RX) quedan "
-            "libres en ambos extremos; la barra giraría sin coacción."
+            "Relajación inestable (mecanismo de torsión): la barra gira sobre su eje al quedar RX libre en ambos extremos."
         )
 
 

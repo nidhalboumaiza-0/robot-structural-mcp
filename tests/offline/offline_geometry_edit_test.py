@@ -545,8 +545,13 @@ def test_bar_properties_and_readback() -> None:
         app, _, bars = make_env("I_RS_NONE")
 
         def run() -> None:
-            # Validación de mecanismo: misma rotación RY libre en ambos extremos + torsión RX libre en ambos
+            # Validación de mecanismo: torsión RX libre en ambos extremos (con o sin RY/RZ) o traslación libre
             for bad_rel in (
+                {
+                    "name": "MEC_TORSION_ONLY",
+                    "start": {"RX": {"mode": "free"}},
+                    "end": {"RX": {"mode": "free"}},
+                },
                 {
                     "name": "MEC_ROT",
                     "start": {"RX": {"mode": "free"}, "RY": {"mode": "free"}},
@@ -562,8 +567,9 @@ def test_bar_properties_and_readback() -> None:
                 try:
                     call_tool("robot_define_bar_release", bad_rel)
                     raise AssertionError(f"Debió rechazar {bad_rel['name']}")
-                except ToolError:
-                    pass
+                except ToolError as exc:
+                    if bad_rel["name"] in ("MEC_TORSION_ONLY", "MEC_ROT"):
+                        assert "mecanismo de torsión" in str(exc)
 
             # Preset pinned-pinned (mantiene RX fijo -> permitido) y asignación en barra 1
             rel = call_tool("robot_define_bar_release", {"name": "ART-ART", "preset": "pinned-pinned", "selection": "1", "dry_run": False})
