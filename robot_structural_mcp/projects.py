@@ -18,6 +18,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from .backups import create_backup
 from .robot_com import Session, enum_name, non_interactive, on_robot
 from .schema import OVERWRITE, DryRun
 
@@ -98,6 +99,7 @@ def register(mcp: MCPServer) -> None:
             if kind is None:
                 raise ToolError(f"Esta versión de Robot no tiene el tipo de proyecto {structure_type}.")
             with non_interactive(s.app):
+                backup_path = create_backup(s, "robot_new_project") if current["active"] else None
                 s.project.New(kind)
                 if not s.project.IsActive:
                     raise ToolError("Robot no creó el proyecto.")
@@ -107,7 +109,10 @@ def register(mcp: MCPServer) -> None:
                     s.project.SaveAs(target)
             if target and not os.path.isfile(target):
                 raise ToolError(f"El proyecto se creó, pero Robot no escribió el archivo {target}. Guárdalo con robot_save_project.")
-            return {**head, "applied": True, **plan, "project_after": _current(s)}
+            out = {**head, "applied": True, **plan, "project_after": _current(s)}
+            if backup_path is not None:
+                out["backup"] = backup_path
+            return out
 
         return await on_robot(work, need_project=False)
 
@@ -147,10 +152,14 @@ def register(mcp: MCPServer) -> None:
                 return {**head, **plan, "next_step": "No se ha modificado nada. Para aplicar, repite con dry_run=false"
                         + (" y discard_current=true." if current["active"] else ".")}
             with non_interactive(s.app):
+                backup_path = create_backup(s, "robot_open_project") if current["active"] else None
                 s.project.Open(target)
             after = _current(s)
             if not after["active"] or os.path.normcase(os.path.abspath(after.get("file") or "")) != os.path.normcase(target):
                 raise ToolError(f"Robot no abrió {target}; revisa la ventana de Robot.")
-            return {**head, "applied": True, **plan, "project_after": after, "results_status": enum_name(s.structure.Results.Status)}
+            out = {**head, "applied": True, **plan, "project_after": after, "results_status": enum_name(s.structure.Results.Status)}
+            if backup_path is not None:
+                out["backup"] = backup_path
+            return out
 
         return await on_robot(work, need_project=False, timeout=600)

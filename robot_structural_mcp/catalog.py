@@ -269,6 +269,6 @@ def register_write(mcp: MCPServer) -> None:
                     )
                 return {"loaded": loaded}
 
-            return _execute(s, dry_run=dry_run, discard_results=False, plan=plan, apply=apply, affects_results=False)
+            return _execute(s, dry_run=dry_run, discard_results=False, plan=plan, apply=apply, affects_results=False, tool="robot_add_steel_sections")
 
         return await on_robot(work)

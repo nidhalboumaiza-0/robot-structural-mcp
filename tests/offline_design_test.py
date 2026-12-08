@@ -8,7 +8,10 @@ from __future__ import annotations
 import asyncio
 import json
 import math
+import os
+import shutil
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -85,6 +88,7 @@ class FakeOM:
             "I_OST_UNDEFINED": "I_OST_UNDEFINED",
         }
     )
+    IRobotProjectSaveFormat = FakeEnumType({"I_PSF_RTD": 0, "I_PSF_RTD_NORESULTS": 1})
 
     @staticmethod
     def IRobotNode(obj: Any) -> Any:
@@ -412,7 +416,17 @@ class FakeApp:
     def __init__(self, structure: FakeStructure) -> None:
         self.Visible = 1
         self.Interactive = 1
-        self.Project = type("Proj", (), {"IsActive": True, "Name": "Mock", "FileName": "", "Structure": structure})()
+        self.Project = type(
+            "Proj",
+            (),
+            {
+                "IsActive": True,
+                "Name": "Mock",
+                "FileName": "",
+                "Structure": structure,
+                "SaveToFormat": staticmethod(lambda _fmt, path: (Path(path).write_bytes(b"MOCK"), True)[1]),
+            },
+        )()
 
 
 def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
@@ -430,6 +444,9 @@ def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
 def with_mock(structure: FakeStructure, fn: Any) -> None:
     app = FakeApp(structure)
     old_load, old_conn = rc._load_om, rc._connect
+    old_env = os.environ.get("LOCALAPPDATA")
+    tmp_local = Path(tempfile.mkdtemp(prefix="robot_mcp_design_bk_"))
+    os.environ["LOCALAPPDATA"] = str(tmp_local)
     rc._load_om = lambda: FakeOM  # type: ignore[assignment]
     rc._connect = lambda: app  # type: ignore[assignment]
     try:
@@ -437,6 +454,11 @@ def with_mock(structure: FakeStructure, fn: Any) -> None:
     finally:
         rc._load_om = old_load
         rc._connect = old_conn
+        if old_env is None:
+            os.environ.pop("LOCALAPPDATA", None)
+        else:
+            os.environ["LOCALAPPDATA"] = old_env
+        shutil.rmtree(tmp_local, ignore_errors=True)
 
 
 def test_column_spectral_sign_cases() -> None:

@@ -13,6 +13,7 @@ Entradas en m, cm, kN, kN/m y kN·m; la API trabaja en m, N y N·m.
 
 from __future__ import annotations
 
+import inspect
 import math
 import os
 import time
@@ -22,6 +23,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
+from .backups import create_backup
 from .robot_com import (
     Session,
     canonical_selection,
@@ -211,6 +213,7 @@ def _execute(
     plan: dict[str, Any],
     apply: Callable[[], dict[str, Any]],
     affects_results: bool = True,
+    tool: str | None = None,
 ) -> dict[str, Any]:
     """Devuelve el plan (ensayo) o aplica el cambio de forma segura y lo confirma."""
     status = enum_name(s.structure.Results.Status)
@@ -224,9 +227,22 @@ def _execute(
             "El modelo tiene resultados vigentes y este cambio los invalida: habrá que recalcular. "
             "No se ha modificado nada. Si el usuario está de acuerdo, repite con discard_results=true."
         )
+    tool_name = tool
+    if not tool_name:
+        for frame in inspect.stack()[1:4]:
+            qual = getattr(frame.frame.f_code, "co_qualname", frame.function)
+            hit = next((part for part in qual.split(".") if part.startswith("robot_")), None)
+            if hit:
+                tool_name = hit
+                break
+        tool_name = tool_name or "write"
     with non_interactive(s.app):
+        backup_path = create_backup(s, tool_name)
         outcome = apply()
-    return {**head, "applied": True, **plan, **outcome, "results_status_after": enum_name(s.structure.Results.Status)}
+    out: dict[str, Any] = {**head, "applied": True, **plan, **outcome, "results_status_after": enum_name(s.structure.Results.Status)}
+    if backup_path is not None:
+        out["backup"] = backup_path
+    return out
 
 
 def _resolve(s: Session, obj_type: Any, text: str, what: str) -> tuple[Any, int, int]:
@@ -318,7 +334,7 @@ def _case_table(s: Session) -> dict[int, tuple[str, str]]:
     return table
 
 
-def _combinations(s: Session, combinations: list[CombinationIn], dry_run: bool) -> dict[str, Any]:
+def _combinations(s: Session, combinations: list[CombinationIn], dry_run: bool, *, tool: str = "robot_create_combinations") -> dict[str, Any]:
     """Valida y crea combinaciones lineales (robot_create_combinations y robot_create_nec_combinations)."""
     om = s.om
     server = s.structure.Cases
@@ -366,7 +382,7 @@ def _combinations(s: Session, combinations: list[CombinationIn], dry_run: bool) 
             raise ToolError(f"Robot confirmó {created} de {len(to_create)} combinaciones; revísalas en Robot.")
         return {"created": created}
 
-    return _execute(s, dry_run=dry_run, discard_results=False, plan={"to_create": to_create}, apply=apply, affects_results=False)
+    return _execute(s, dry_run=dry_run, discard_results=False, plan={"to_create": to_create}, apply=apply, affects_results=False, tool=tool)
 
 
 def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramienta
@@ -906,7 +922,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
         o número ya está usado. Las combinaciones de norma (NEC, ACI) hay que darlas ya desarrolladas.
         """
 
-        return await on_robot(lambda s: _combinations(s, combinations, dry_run))
+        return await on_robot(lambda s: _combinations(s, combinations, dry_run, tool="robot_create_combinations"))
 
     @mcp.tool(name="robot_create_nec_combinations", title="Crear las combinaciones NEC-SE-CG", annotations=WRITE)
     async def robot_create_nec_combinations(
@@ -947,7 +963,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
         )  # fmt: skip
         if len(combos) > 80:
             raise ToolError(f"Saldrían {len(combos)} combinaciones (máximo 80). Usa menos casos de viento o sismo, o orthogonal=false.")
-        return await on_robot(lambda s: _combinations(s, combos, dry_run))
+        return await on_robot(lambda s: _combinations(s, combos, dry_run, tool="robot_create_nec_combinations"))
 
     # ---------- paneles ----------
 
@@ -1168,12 +1184,15 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
         def work(s: Session) -> dict[str, Any]:
             started = time.time()
             with non_interactive(s.app):
+                backup_path = create_backup(s, "robot_run_calculation")
                 outcome = enum_name(s.project.CalcEngine.CalculateEx(s.om.IRobotCalculationMode.I_CM_LOCAL))
             out: dict[str, Any] = {
                 "calculation": outcome,
                 "duration_s": num(time.time() - started, 1),
                 "results_status": enum_name(s.structure.Results.Status),
             }
+            if backup_path is not None:
+                out["backup"] = backup_path
             if outcome != "COMPLETED":
                 out["hint"] = "El cálculo no terminó bien. Revisa la ventana «Mensajes de cálculo» en Robot y corrige el modelo."
             return out
