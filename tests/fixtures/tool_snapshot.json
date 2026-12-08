@@ -647,6 +647,52 @@
       }
     },
     {
+      "name": "robot_list_claddings",
+      "title": "Listar revestimientos (claddings)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista los revestimientos/bardages (claddings) con su contorno, área, sentido de reparto y barras de apoyo.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, label,\ndirection (one_way_x | one_way_y | two_way), distribution_method, area_m2, vertices, nodes,\nsupporting_bars}]}. Útil cuando el modelo reparte cargas mediante bardages sin malla de EF.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_list_claddingsArguments"
+      }
+    },
+    {
       "name": "robot_get_reactions",
       "title": "Reacciones en apoyos",
       "annotations": {
@@ -6283,6 +6329,238 @@
       "inputSchema": {
         "type": "object",
         "$defs": {
+          "BarMomentLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "bar_moment",
+                "title": "Type",
+                "type": "string"
+              },
+              "bars": {
+                "description": "Barras cargadas: '1to5'.",
+                "title": "Bars",
+                "type": "string"
+              },
+              "mx_knm_m": {
+                "default": 0.0,
+                "title": "Mx Knm M",
+                "type": "number"
+              },
+              "my_knm_m": {
+                "default": 0.0,
+                "title": "My Knm M",
+                "type": "number"
+              },
+              "mz_knm_m": {
+                "default": 0.0,
+                "title": "Mz Knm M",
+                "type": "number"
+              },
+              "local": {
+                "default": false,
+                "title": "Local",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "bars"
+            ],
+            "title": "BarMomentLoad",
+            "type": "object"
+          },
+          "BarPointLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "bar_point",
+                "title": "Type",
+                "type": "string"
+              },
+              "bars": {
+                "description": "Barras cargadas: '1to5'.",
+                "title": "Bars",
+                "type": "string"
+              },
+              "x": {
+                "description": "Posición desde el nudo inicial: 0-1 si relative=true, o en m si relative=false.",
+                "minimum": 0,
+                "title": "X",
+                "type": "number"
+              },
+              "relative": {
+                "default": true,
+                "description": "true = coordenada relativa [0..1]; false = distancia en m.",
+                "title": "Relative",
+                "type": "boolean"
+              },
+              "fx_kn": {
+                "default": 0.0,
+                "title": "Fx Kn",
+                "type": "number"
+              },
+              "fy_kn": {
+                "default": 0.0,
+                "title": "Fy Kn",
+                "type": "number"
+              },
+              "fz_kn": {
+                "default": 0.0,
+                "description": "Fuerza puntual en Z (kN); negativa = hacia abajo.",
+                "title": "Fz Kn",
+                "type": "number"
+              },
+              "mx_knm": {
+                "default": 0.0,
+                "title": "Mx Knm",
+                "type": "number"
+              },
+              "my_knm": {
+                "default": 0.0,
+                "title": "My Knm",
+                "type": "number"
+              },
+              "mz_knm": {
+                "default": 0.0,
+                "title": "Mz Knm",
+                "type": "number"
+              },
+              "local": {
+                "default": false,
+                "description": "true = ejes locales de la barra; false = ejes globales.",
+                "title": "Local",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "bars",
+              "x"
+            ],
+            "title": "BarPointLoad",
+            "type": "object"
+          },
+          "BarThermalLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "bar_thermal",
+                "title": "Type",
+                "type": "string"
+              },
+              "bars": {
+                "description": "Barras cargadas: '1to5'.",
+                "title": "Bars",
+                "type": "string"
+              },
+              "dt_c": {
+                "default": 0.0,
+                "description": "Variación uniforme de temperatura ΔT en °C.",
+                "title": "Dt C",
+                "type": "number"
+              },
+              "dty_c": {
+                "default": 0.0,
+                "description": "Gradiente térmico en el espesor según eje local Y (°C).",
+                "title": "Dty C",
+                "type": "number"
+              },
+              "dtz_c": {
+                "default": 0.0,
+                "description": "Gradiente térmico en el canto según eje local Z (°C).",
+                "title": "Dtz C",
+                "type": "number"
+              }
+            },
+            "required": [
+              "type",
+              "bars"
+            ],
+            "title": "BarThermalLoad",
+            "type": "object"
+          },
+          "BarTrapezoidLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "bar_trapezoid",
+                "title": "Type",
+                "type": "string"
+              },
+              "bars": {
+                "description": "Barras cargadas: '1to5'.",
+                "title": "Bars",
+                "type": "string"
+              },
+              "x1": {
+                "description": "Posición inicial: 0-1 si relative=true, o m si relative=false.",
+                "minimum": 0,
+                "title": "X1",
+                "type": "number"
+              },
+              "x2": {
+                "description": "Posición final (> x1): 0-1 si relative=true, o m si relative=false.",
+                "exclusiveMinimum": 0,
+                "title": "X2",
+                "type": "number"
+              },
+              "relative": {
+                "default": true,
+                "description": "true = relativo [0..1]; false = absoluto en m.",
+                "title": "Relative",
+                "type": "boolean"
+              },
+              "px1_kn_m": {
+                "default": 0.0,
+                "title": "Px1 Kn M",
+                "type": "number"
+              },
+              "py1_kn_m": {
+                "default": 0.0,
+                "title": "Py1 Kn M",
+                "type": "number"
+              },
+              "pz1_kn_m": {
+                "default": 0.0,
+                "title": "Pz1 Kn M",
+                "type": "number"
+              },
+              "px2_kn_m": {
+                "default": 0.0,
+                "title": "Px2 Kn M",
+                "type": "number"
+              },
+              "py2_kn_m": {
+                "default": 0.0,
+                "title": "Py2 Kn M",
+                "type": "number"
+              },
+              "pz2_kn_m": {
+                "default": 0.0,
+                "title": "Pz2 Kn M",
+                "type": "number"
+              },
+              "local": {
+                "default": false,
+                "title": "Local",
+                "type": "boolean"
+              },
+              "projected": {
+                "default": false,
+                "title": "Projected",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "bars",
+              "x1",
+              "x2"
+            ],
+            "title": "BarTrapezoidLoad",
+            "type": "object"
+          },
           "BarUniformLoad": {
             "additionalProperties": false,
             "properties": {
@@ -6324,6 +6602,112 @@
               "bars"
             ],
             "title": "BarUniformLoad",
+            "type": "object"
+          },
+          "CladdingUniformLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "cladding_uniform",
+                "title": "Type",
+                "type": "string"
+              },
+              "claddings": {
+                "description": "Revestimientos/bardages cargados: '19to28'.",
+                "title": "Claddings",
+                "type": "string"
+              },
+              "px_kn_m2": {
+                "default": 0.0,
+                "title": "Px Kn M2",
+                "type": "number"
+              },
+              "py_kn_m2": {
+                "default": 0.0,
+                "title": "Py Kn M2",
+                "type": "number"
+              },
+              "pz_kn_m2": {
+                "default": 0.0,
+                "description": "Carga superficial en Z (kN/m²); negativa = hacia abajo.",
+                "title": "Pz Kn M2",
+                "type": "number"
+              },
+              "local": {
+                "default": false,
+                "description": "true = ejes locales del revestimiento; false = ejes globales.",
+                "title": "Local",
+                "type": "boolean"
+              },
+              "method": {
+                "default": "auto",
+                "description": "auto = intenta registro Robot sobre cladding y usa anchos tributarios si falla; tributary = convierte a BAR_UNIFORM.",
+                "enum": [
+                  "auto",
+                  "robot_cladding",
+                  "tributary"
+                ],
+                "title": "Method",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "claddings"
+            ],
+            "title": "CladdingUniformLoad",
+            "type": "object"
+          },
+          "NodeDisplacementLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "node_displacement",
+                "title": "Type",
+                "type": "string"
+              },
+              "nodes": {
+                "description": "Nudos con desplazamiento o asiento impuesto: '1to4'.",
+                "title": "Nodes",
+                "type": "string"
+              },
+              "ux_mm": {
+                "default": 0.0,
+                "title": "Ux Mm",
+                "type": "number"
+              },
+              "uy_mm": {
+                "default": 0.0,
+                "title": "Uy Mm",
+                "type": "number"
+              },
+              "uz_mm": {
+                "default": 0.0,
+                "description": "Asiento/desplazamiento en Z en mm (negativo = descenso).",
+                "title": "Uz Mm",
+                "type": "number"
+              },
+              "rx_mrad": {
+                "default": 0.0,
+                "title": "Rx Mrad",
+                "type": "number"
+              },
+              "ry_mrad": {
+                "default": 0.0,
+                "title": "Ry Mrad",
+                "type": "number"
+              },
+              "rz_mrad": {
+                "default": 0.0,
+                "title": "Rz Mrad",
+                "type": "number"
+              }
+            },
+            "required": [
+              "type",
+              "nodes"
+            ],
+            "title": "NodeDisplacementLoad",
             "type": "object"
           },
           "NodeForceLoad": {
@@ -6378,6 +6762,246 @@
             "title": "NodeForceLoad",
             "type": "object"
           },
+          "PanelContourLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "panel_contour",
+                "title": "Type",
+                "type": "string"
+              },
+              "panels": {
+                "description": "Paneles o revestimientos destino: '100', '19to28'.",
+                "title": "Panels",
+                "type": "string"
+              },
+              "points": {
+                "description": "Vértices del contorno cargado en m.",
+                "items": {
+                  "$ref": "#/$defs/Point3D"
+                },
+                "maxItems": 50,
+                "minItems": 3,
+                "title": "Points",
+                "type": "array"
+              },
+              "px_kn_m2": {
+                "default": 0.0,
+                "title": "Px Kn M2",
+                "type": "number"
+              },
+              "py_kn_m2": {
+                "default": 0.0,
+                "title": "Py Kn M2",
+                "type": "number"
+              },
+              "pz_kn_m2": {
+                "default": 0.0,
+                "title": "Pz Kn M2",
+                "type": "number"
+              },
+              "local": {
+                "default": false,
+                "title": "Local",
+                "type": "boolean"
+              },
+              "projected": {
+                "default": false,
+                "title": "Projected",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "panels",
+              "points"
+            ],
+            "title": "PanelContourLoad",
+            "type": "object"
+          },
+          "PanelHydrostaticLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "panel_hydrostatic",
+                "title": "Type",
+                "type": "string"
+              },
+              "panels": {
+                "description": "Muros, paneles o revestimientos sometidos a empuje hidrostático.",
+                "title": "Panels",
+                "type": "string"
+              },
+              "fluid_level_z_m": {
+                "description": "Cota de la superficie libre del fluido (Z global en m).",
+                "title": "Fluid Level Z M",
+                "type": "number"
+              },
+              "gamma_kn_m3": {
+                "description": "Peso específico del fluido en kN/m³ (p. ej. 9.81 o 10.0 para agua).",
+                "exclusiveMinimum": 0,
+                "title": "Gamma Kn M3",
+                "type": "number"
+              },
+              "direction": {
+                "default": "local_z",
+                "description": "Dirección del empuje p = γ·max(0, cota - z): local_z, neg_local_z o eje global.",
+                "enum": [
+                  "local_z",
+                  "neg_local_z",
+                  "global_x",
+                  "global_y",
+                  "global_z"
+                ],
+                "title": "Direction",
+                "type": "string"
+              }
+            },
+            "required": [
+              "type",
+              "panels",
+              "fluid_level_z_m",
+              "gamma_kn_m3"
+            ],
+            "title": "PanelHydrostaticLoad",
+            "type": "object"
+          },
+          "PanelLinearLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "panel_linear",
+                "title": "Type",
+                "type": "string"
+              },
+              "panels": {
+                "description": "Paneles o revestimientos cargados: '100', '19to28'.",
+                "title": "Panels",
+                "type": "string"
+              },
+              "p1": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Point3D"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Inicio de la línea 3D en m (opcional; omitir = carga sobre bordes)."
+              },
+              "p2": {
+                "anyOf": [
+                  {
+                    "$ref": "#/$defs/Point3D"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Fin de la línea 3D en m (obligatorio si se indica p1)."
+              },
+              "px_kn_m": {
+                "default": 0.0,
+                "title": "Px Kn M",
+                "type": "number"
+              },
+              "py_kn_m": {
+                "default": 0.0,
+                "title": "Py Kn M",
+                "type": "number"
+              },
+              "pz_kn_m": {
+                "default": 0.0,
+                "title": "Pz Kn M",
+                "type": "number"
+              },
+              "mx_knm_m": {
+                "default": 0.0,
+                "title": "Mx Knm M",
+                "type": "number"
+              },
+              "my_knm_m": {
+                "default": 0.0,
+                "title": "My Knm M",
+                "type": "number"
+              },
+              "mz_knm_m": {
+                "default": 0.0,
+                "title": "Mz Knm M",
+                "type": "number"
+              },
+              "local": {
+                "default": false,
+                "title": "Local",
+                "type": "boolean"
+              }
+            },
+            "required": [
+              "type",
+              "panels"
+            ],
+            "title": "PanelLinearLoad",
+            "type": "object"
+          },
+          "PanelPointLoad": {
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "const": "panel_point",
+                "title": "Type",
+                "type": "string"
+              },
+              "panels": {
+                "description": "Paneles o revestimientos cargados: '100', '19to28'.",
+                "title": "Panels",
+                "type": "string"
+              },
+              "point": {
+                "$ref": "#/$defs/Point3D",
+                "description": "Coordenadas globales (x, y, z) en m del punto de aplicación sobre el panel."
+              },
+              "fx_kn": {
+                "default": 0.0,
+                "title": "Fx Kn",
+                "type": "number"
+              },
+              "fy_kn": {
+                "default": 0.0,
+                "title": "Fy Kn",
+                "type": "number"
+              },
+              "fz_kn": {
+                "default": 0.0,
+                "title": "Fz Kn",
+                "type": "number"
+              },
+              "mx_knm": {
+                "default": 0.0,
+                "title": "Mx Knm",
+                "type": "number"
+              },
+              "my_knm": {
+                "default": 0.0,
+                "title": "My Knm",
+                "type": "number"
+              },
+              "mz_knm": {
+                "default": 0.0,
+                "title": "Mz Knm",
+                "type": "number"
+              }
+            },
+            "required": [
+              "type",
+              "panels",
+              "point"
+            ],
+            "title": "PanelPointLoad",
+            "type": "object"
+          },
           "PanelUniformLoad": {
             "additionalProperties": false,
             "properties": {
@@ -6421,6 +7045,33 @@
             "title": "PanelUniformLoad",
             "type": "object"
           },
+          "Point3D": {
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "description": "Coordenada X en m.",
+                "title": "X",
+                "type": "number"
+              },
+              "y": {
+                "description": "Coordenada Y en m.",
+                "title": "Y",
+                "type": "number"
+              },
+              "z": {
+                "description": "Coordenada Z en m.",
+                "title": "Z",
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "title": "Point3D",
+            "type": "object"
+          },
           "SelfWeightLoad": {
             "additionalProperties": false,
             "properties": {
@@ -6456,8 +7107,18 @@
             "items": {
               "discriminator": {
                 "mapping": {
+                  "bar_moment": "#/$defs/BarMomentLoad",
+                  "bar_point": "#/$defs/BarPointLoad",
+                  "bar_thermal": "#/$defs/BarThermalLoad",
+                  "bar_trapezoid": "#/$defs/BarTrapezoidLoad",
                   "bar_uniform": "#/$defs/BarUniformLoad",
+                  "cladding_uniform": "#/$defs/CladdingUniformLoad",
+                  "node_displacement": "#/$defs/NodeDisplacementLoad",
                   "node_force": "#/$defs/NodeForceLoad",
+                  "panel_contour": "#/$defs/PanelContourLoad",
+                  "panel_hydrostatic": "#/$defs/PanelHydrostaticLoad",
+                  "panel_linear": "#/$defs/PanelLinearLoad",
+                  "panel_point": "#/$defs/PanelPointLoad",
                   "panel_uniform": "#/$defs/PanelUniformLoad",
                   "self_weight": "#/$defs/SelfWeightLoad"
                 },
@@ -6475,6 +7136,36 @@
                 },
                 {
                   "$ref": "#/$defs/PanelUniformLoad"
+                },
+                {
+                  "$ref": "#/$defs/CladdingUniformLoad"
+                },
+                {
+                  "$ref": "#/$defs/BarPointLoad"
+                },
+                {
+                  "$ref": "#/$defs/BarTrapezoidLoad"
+                },
+                {
+                  "$ref": "#/$defs/BarMomentLoad"
+                },
+                {
+                  "$ref": "#/$defs/BarThermalLoad"
+                },
+                {
+                  "$ref": "#/$defs/PanelContourLoad"
+                },
+                {
+                  "$ref": "#/$defs/PanelLinearLoad"
+                },
+                {
+                  "$ref": "#/$defs/PanelPointLoad"
+                },
+                {
+                  "$ref": "#/$defs/PanelHydrostaticLoad"
+                },
+                {
+                  "$ref": "#/$defs/NodeDisplacementLoad"
                 }
               ]
             },
@@ -6815,6 +7506,152 @@
           "indexes"
         ],
         "title": "robot_delete_loadsArguments"
+      }
+    },
+    {
+      "name": "robot_create_cladding",
+      "title": "Crear revestimiento (cladding)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Crea un revestimiento/bardage (cladding) no mallado con sentido de reparto a barras (sin añadir elementos finitos).",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "Point3D": {
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "description": "Coordenada X en m.",
+                "title": "X",
+                "type": "number"
+              },
+              "y": {
+                "description": "Coordenada Y en m.",
+                "title": "Y",
+                "type": "number"
+              },
+              "z": {
+                "description": "Coordenada Z en m.",
+                "title": "Z",
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "title": "Point3D",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "points": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/Point3D"
+                },
+                "maxItems": 50,
+                "minItems": 3,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Vértices 3D del contorno en orden (m), sin repetir el primero.",
+            "title": "Points"
+          },
+          "nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "maxItems": 50,
+                "minItems": 3,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Alternativa a points: números de nudos existentes en orden.",
+            "title": "Nodes"
+          },
+          "direction": {
+            "default": "two_way",
+            "description": "Sentido de reparto: one_way_x, one_way_y o two_way.",
+            "enum": [
+              "one_way_x",
+              "one_way_y",
+              "two_way"
+            ],
+            "title": "Direction",
+            "type": "string"
+          },
+          "method": {
+            "default": "trapezoidal",
+            "description": "Método de reparto de Robot (IRobotCladdingMethod).",
+            "enum": [
+              "trapezoidal",
+              "grillage",
+              "slab"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "label_name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de etiqueta I_LT_CLADDING. Omitir = automática.",
+            "title": "Label Name"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número de objeto. Omitir = siguiente libre.",
+            "title": "Number"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_create_claddingArguments"
       }
     }
   ],
@@ -7463,6 +8300,52 @@
           "case"
         ],
         "title": "robot_list_loadsArguments"
+      }
+    },
+    {
+      "name": "robot_list_claddings",
+      "title": "Listar revestimientos (claddings)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista los revestimientos/bardages (claddings) con su contorno, área, sentido de reparto y barras de apoyo.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, label,\ndirection (one_way_x | one_way_y | two_way), distribution_method, area_m2, vertices, nodes,\nsupporting_bars}]}. Útil cuando el modelo reparte cargas mediante bardages sin malla de EF.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_list_claddingsArguments"
       }
     },
     {
