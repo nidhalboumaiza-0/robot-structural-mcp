@@ -153,7 +153,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista barras con sus nudos, longitud (m), sección, material y tipo estructural.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, start_node,\nend_node, length_m, section?, material?, structural_type}]}.\nLos filtros selection, section, storey y structural_type se combinan con AND. En una\ncolumna, start_node es normalmente el nudo inferior: compruébalo con la cota z de los nudos.\n",
+      "description": "Lista barras con sus nudos, longitud (m), sección, material, tipo estructural y propiedades.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, start_node,\nend_node, length_m, section?, material?, structural_type, gamma_deg, tension_compression,\ntruss_bar, release?, offset?, cable?}]}.\nLos filtros selection, section, storey y structural_type se combinan con AND. En una\ncolumna, start_node es normalmente el nudo inferior: compruébalo con la cota z de los nudos.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -293,6 +293,40 @@
         "type": "object",
         "properties": {},
         "title": "robot_list_storeysArguments"
+      }
+    },
+    {
+      "name": "robot_list_rigid_links",
+      "title": "Listar uniones rígidas",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista las uniones rígidas (master-slave) del modelo con sus nudos esclavos y GDL bloqueados.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_list_rigid_linksArguments"
+      }
+    },
+    {
+      "name": "robot_list_node_compatibilities",
+      "title": "Listar compatibilidades nodales",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista las compatibilidades entre nudos definidas en el modelo (si esta versión de Robot las expone vía COM).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_list_node_compatibilitiesArguments"
       }
     },
     {
@@ -2307,6 +2341,724 @@
       }
     },
     {
+      "name": "robot_move_nodes",
+      "title": "Mover nudos existentes",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Mueve nudos existentes por delta (dx, dy, dz) o a coordenadas absolutas (x, y, z) en metros.\n\nRechaza cualquier movimiento que haga coincidir nudos (< 1 mm) o deje una barra de longitud nula.\nLista en el ensayo (dry_run) nudos apoyados, cargados o en contornos de panel, exigiendo allow_*=true\nal aplicar. Relee las coordenadas finales. Devuelve {dry_run, applied, …, moves, affected_bars,\nsupported_nodes, loaded_nodes, panel_contour_nodes, next_step? | nodes_after}.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "Números de nudo a mover, p. ej. '5' o '3 7 10'. No admite 'todos'.",
+            "minLength": 1,
+            "title": "Selection",
+            "type": "string"
+          },
+          "dx": {
+            "default": 0.0,
+            "description": "Desplazamiento relativo ΔX en m.",
+            "title": "Dx",
+            "type": "number"
+          },
+          "dy": {
+            "default": 0.0,
+            "description": "Desplazamiento relativo ΔY en m.",
+            "title": "Dy",
+            "type": "number"
+          },
+          "dz": {
+            "default": 0.0,
+            "description": "Desplazamiento relativo ΔZ en m.",
+            "title": "Dz",
+            "type": "number"
+          },
+          "x": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Coordenada global absoluta destino X en m (no mezclar con dx/dy/dz).",
+            "title": "X"
+          },
+          "y": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Coordenada global absoluta destino Y en m.",
+            "title": "Y"
+          },
+          "z": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Coordenada global absoluta destino Z en m.",
+            "title": "Z"
+          },
+          "allow_supported": {
+            "default": false,
+            "description": "true = permite mover nudos que tienen apoyo.",
+            "title": "Allow Supported",
+            "type": "boolean"
+          },
+          "allow_loaded": {
+            "default": false,
+            "description": "true = permite mover nudos con cargas nodales.",
+            "title": "Allow Loaded",
+            "type": "boolean"
+          },
+          "allow_panel_nodes": {
+            "default": false,
+            "description": "true = permite mover nudos situados en vértices de paneles.",
+            "title": "Allow Panel Nodes",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "selection"
+        ],
+        "title": "robot_move_nodesArguments"
+      }
+    },
+    {
+      "name": "robot_define_bar_release",
+      "title": "Definir o asignar relajación de barra",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Crea o redefine una etiqueta de relajación (articulación/muelle) de barra y opcionalmente la asigna.\n\nValida rigideces positivas en grados elásticos y rechaza combinaciones que vuelvan inestable la barra\n(traslación libre en ambos extremos o misma flexión + torsión RX libres en ambos extremos). Relee el resultado.\n",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "DofSpec": {
+            "additionalProperties": false,
+            "properties": {
+              "mode": {
+                "default": "fixed",
+                "description": "Estado del grado de libertad: fixed | free | elastic.",
+                "enum": [
+                  "fixed",
+                  "free",
+                  "elastic"
+                ],
+                "title": "Mode",
+                "type": "string"
+              },
+              "stiffness": {
+                "anyOf": [
+                  {
+                    "exclusiveMinimum": 0,
+                    "type": "number"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Rigidez elástica para mode='elastic': kN/m para UX/UY/UZ o kN·m/rad para RX/RY/RZ.",
+                "title": "Stiffness"
+              }
+            },
+            "title": "DofSpec",
+            "type": "object"
+          },
+          "EndReleaseSpec": {
+            "additionalProperties": false,
+            "properties": {
+              "UX": {
+                "$ref": "#/$defs/DofSpec"
+              },
+              "UY": {
+                "$ref": "#/$defs/DofSpec"
+              },
+              "UZ": {
+                "$ref": "#/$defs/DofSpec"
+              },
+              "RX": {
+                "$ref": "#/$defs/DofSpec"
+              },
+              "RY": {
+                "$ref": "#/$defs/DofSpec"
+              },
+              "RZ": {
+                "$ref": "#/$defs/DofSpec"
+              }
+            },
+            "title": "EndReleaseSpec",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "name": {
+            "description": "Nombre de la relajación, p. ej. 'ART-ART'.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "enum": [
+                  "pinned-pinned",
+                  "fixed-pinned",
+                  "pinned-fixed"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Preselección habitual: 'pinned-pinned', 'fixed-pinned' o 'pinned-fixed'.",
+            "title": "Preset"
+          },
+          "start": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EndReleaseSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Condiciones manuales en nudo inicial (UX..RZ)."
+          },
+          "end": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/EndReleaseSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Condiciones manuales en nudo final (UX..RZ)."
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Opcional: barras a las que asignar inmediatamente la relajación (p. ej. '1 2').",
+            "title": "Selection"
+          },
+          "reverse": {
+            "default": false,
+            "description": "true = invierte inicio/fin al asignar la relajación a las barras.",
+            "title": "Reverse",
+            "type": "boolean"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite sobrescribir una relajación existente.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "robot_define_bar_releaseArguments"
+      }
+    },
+    {
+      "name": "robot_define_bar_offset",
+      "title": "Definir o asignar excentricidad de barra",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Crea o redefine una etiqueta de excentricidad rígida de barra (offsets en m) y opcionalmente la asigna.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Nombre de la excentricidad, p. ej. 'OFF_COL'.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "coordinate_system": {
+            "default": "local",
+            "description": "Sistema de referencia del desplazamiento: local o global.",
+            "enum": [
+              "local",
+              "global"
+            ],
+            "title": "Coordinate System",
+            "type": "string"
+          },
+          "start_ux": {
+            "default": 0.0,
+            "description": "Desplazamiento rígido inicial UX en m.",
+            "title": "Start Ux",
+            "type": "number"
+          },
+          "start_uy": {
+            "default": 0.0,
+            "description": "Desplazamiento rígido inicial UY en m.",
+            "title": "Start Uy",
+            "type": "number"
+          },
+          "start_uz": {
+            "default": 0.0,
+            "description": "Desplazamiento rígido inicial UZ en m.",
+            "title": "Start Uz",
+            "type": "number"
+          },
+          "end_ux": {
+            "default": 0.0,
+            "description": "Desplazamiento rígido final UX en m.",
+            "title": "End Ux",
+            "type": "number"
+          },
+          "end_uy": {
+            "default": 0.0,
+            "description": "Desplazamiento rígido final UY en m.",
+            "title": "End Uy",
+            "type": "number"
+          },
+          "end_uz": {
+            "default": 0.0,
+            "description": "Desplazamiento rígido final UZ en m.",
+            "title": "End Uz",
+            "type": "number"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Opcional: barras a las que asignar inmediatamente la excentricidad.",
+            "title": "Selection"
+          },
+          "reverse": {
+            "default": false,
+            "description": "true = invierte el offset entre extremos.",
+            "title": "Reverse",
+            "type": "boolean"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite sobrescribir un offset existente.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "robot_define_bar_offsetArguments"
+      }
+    },
+    {
+      "name": "robot_set_bar_properties",
+      "title": "Configurar propiedades de barra",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Asigna ángulo Gamma, relajación, excentricidad o comportamiento axial (solo tracción/compresión, cable, celosía) a barras.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "Barras a modificar, p. ej. '1to6' o '4 8'. No admite 'todos'.",
+            "minLength": 1,
+            "title": "Selection",
+            "type": "string"
+          },
+          "gamma_deg": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Ángulo de giro local Gamma en grados.",
+            "title": "Gamma Deg"
+          },
+          "release": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de relajación existente (robot_define_bar_release) a asignar.",
+            "title": "Release"
+          },
+          "remove_release": {
+            "default": false,
+            "description": "true = elimina la relajación actual de las barras.",
+            "title": "Remove Release",
+            "type": "boolean"
+          },
+          "offset": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de excentricidad existente (robot_define_bar_offset) a asignar.",
+            "title": "Offset"
+          },
+          "remove_offset": {
+            "default": false,
+            "description": "true = elimina la excentricidad actual de las barras.",
+            "title": "Remove Offset",
+            "type": "boolean"
+          },
+          "behaviour": {
+            "anyOf": [
+              {
+                "enum": [
+                  "standard",
+                  "truss",
+                  "tension_only",
+                  "compression_only",
+                  "cable"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Comportamiento estructural: standard, truss, tension_only, compression_only o cable.",
+            "title": "Behaviour"
+          },
+          "cable_param": {
+            "anyOf": [
+              {
+                "enum": [
+                  "stress_mpa",
+                  "force_kn",
+                  "length_m",
+                  "dl_relative",
+                  "dl_m"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Solo para behaviour='cable': stress_mpa | force_kn | length_m | dl_relative | dl_m.",
+            "title": "Cable Param"
+          },
+          "cable_value": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Valor del parámetro de montaje del cable en MPa, kN o m.",
+            "title": "Cable Value"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "selection"
+        ],
+        "title": "robot_set_bar_propertiesArguments"
+      }
+    },
+    {
+      "name": "robot_create_rigid_link",
+      "title": "Crear unión rígida entre nudos",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Crea o actualiza una unión rígida entre un nudo maestro y uno o más nudos esclavos.\n\nValida que todos los nudos existan, que el maestro no esté entre los esclavos y que ningún esclavo\npertenezca ya a otro maestro. Relee la unión creada desde Robot.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "master_node": {
+            "description": "Número del nudo maestro (principal).",
+            "minimum": 1,
+            "title": "Master Node",
+            "type": "integer"
+          },
+          "slave_nodes": {
+            "description": "Números de nudos esclavos vinculados al maestro.",
+            "items": {
+              "type": "integer"
+            },
+            "maxItems": 200,
+            "minItems": 1,
+            "title": "Slave Nodes",
+            "type": "array"
+          },
+          "preset": {
+            "anyOf": [
+              {
+                "const": "rigid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": "rigid",
+            "description": "Preselección 'rigid' = vincula los 6 GDL (UX..RZ).",
+            "title": "Preset"
+          },
+          "dofs": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "UX",
+                    "UY",
+                    "UZ",
+                    "RX",
+                    "RY",
+                    "RZ"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Lista explícita de GDL acoplados: ['UX','UY','UZ','RX','RY','RZ']. Si se indica, prevalece sobre preset.",
+            "title": "Dofs"
+          },
+          "label_name": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de etiqueta de unión rígida. Omitir = automático.",
+            "title": "Label Name"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "master_node",
+          "slave_nodes"
+        ],
+        "title": "robot_create_rigid_linkArguments"
+      }
+    },
+    {
+      "name": "robot_create_node_compatibility",
+      "title": "Crear compatibilidad nodal",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Define una compatibilidad de grados de libertad entre dos nudos existentes (requiere soporte COM en Robot).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "main_node": {
+            "description": "Número del nudo principal.",
+            "minimum": 1,
+            "title": "Main Node",
+            "type": "integer"
+          },
+          "compatible_node": {
+            "description": "Número del nudo compatible.",
+            "minimum": 1,
+            "title": "Compatible Node",
+            "type": "integer"
+          },
+          "dofs": {
+            "description": "GDL acoplados entre ambos nudos: ['UX','UY',...].",
+            "items": {
+              "enum": [
+                "UX",
+                "UY",
+                "UZ",
+                "RX",
+                "RY",
+                "RZ"
+              ],
+              "type": "string"
+            },
+            "maxItems": 6,
+            "minItems": 1,
+            "title": "Dofs",
+            "type": "array"
+          },
+          "label_name": {
+            "anyOf": [
+              {
+                "maxLength": 40,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de etiqueta de compatibilidad. Omitir = automático.",
+            "title": "Label Name"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "main_node",
+          "compatible_node",
+          "dofs"
+        ],
+        "title": "robot_create_node_compatibilityArguments"
+      }
+    },
+    {
       "name": "robot_create_storeys",
       "title": "Crear pisos y asignarles las barras",
       "annotations": {
@@ -3810,7 +4562,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista barras con sus nudos, longitud (m), sección, material y tipo estructural.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, start_node,\nend_node, length_m, section?, material?, structural_type}]}.\nLos filtros selection, section, storey y structural_type se combinan con AND. En una\ncolumna, start_node es normalmente el nudo inferior: compruébalo con la cota z de los nudos.\n",
+      "description": "Lista barras con sus nudos, longitud (m), sección, material, tipo estructural y propiedades.\n\nDevuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, start_node,\nend_node, length_m, section?, material?, structural_type, gamma_deg, tension_compression,\ntruss_bar, release?, offset?, cable?}]}.\nLos filtros selection, section, storey y structural_type se combinan con AND. En una\ncolumna, start_node es normalmente el nudo inferior: compruébalo con la cota z de los nudos.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3950,6 +4702,40 @@
         "type": "object",
         "properties": {},
         "title": "robot_list_storeysArguments"
+      }
+    },
+    {
+      "name": "robot_list_rigid_links",
+      "title": "Listar uniones rígidas",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista las uniones rígidas (master-slave) del modelo con sus nudos esclavos y GDL bloqueados.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_list_rigid_linksArguments"
+      }
+    },
+    {
+      "name": "robot_list_node_compatibilities",
+      "title": "Listar compatibilidades nodales",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista las compatibilidades entre nudos definidas en el modelo (si esta versión de Robot las expone vía COM).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_list_node_compatibilitiesArguments"
       }
     },
     {
