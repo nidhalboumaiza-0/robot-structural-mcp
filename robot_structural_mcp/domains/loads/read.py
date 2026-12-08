@@ -14,6 +14,7 @@ from ...core.formatting import enum_name, num, page
 from ...core.labels import generated_records as _generated_records
 from ...core.schema import READ_ONLY, Limit, Offset
 from ...core.session import Session, canonical_selection
+from .masses import read_mass_case_summary
 
 _CASE_KIND = {"SIMPLE": "simple", "COMBINATION": "combination", "CODE_COMBINATION": "code_combination", "MOBILE": "mobile"}
 
@@ -36,6 +37,9 @@ _LOAD_VALUES = {
     "LINEAR_ON_EDGES": ("IRobotLinearOnEdgesRecordValues", "P kN/m, M kN·m/m"),
     "LINEAR_3D": ("IRobotLinear3DRecordValues", "P kN/m, M kN·m/m"),
     "NODE_FORCE_IN_POINT": ("IRobotNodeForceInPointRecordValues", "F kN, M kN·m"),
+    "MASS_ACTIVATION": ("IRobotMassActivationRecordValues", "conversión carga->masa (CASE_NUM, FACTOR)"),
+    "NODE_FORCE_MASS": ("IRobotNodeForceRecordValues", "F/masa t (1 t = 1000 kg)"),
+    "BAR_UNIFORM_MASS": ("IRobotBarUniformRecordValues", "P/masa t/m (1 t/m = 1000 kg/m)"),
 }
 _FORCE_VALUE = re.compile(r"^[PFMC][XYZ]\d?$")  # componentes en N, N/m o N/m² -> se pasan a k
 _DISPLACEMENT_VALUE = re.compile(r"^[UR][XYZ]$")  # m -> mm y rad -> mrad
@@ -67,7 +71,11 @@ def _work_list_load_cases(s: Session, kind: str, limit: Limit, offset: Offset) -
             item["load_records"] = records.Count - len(generated)
             item["generated_records"] = len(generated)
         items.append(item)
-    return page(len(matched), offset, limit, items)
+    out = page(len(matched), offset, limit, items)
+    mass_info = read_mass_case_summary(s)
+    if mass_info.get("available"):
+        out["mass_case"] = mass_info
+    return out
 
 
 async def robot_list_load_cases(
@@ -226,7 +234,11 @@ def _work_list_loads(s: Session, case: int, include_generated: bool, limit: Limi
     items = [_describe_record(om, records.Get(idx), idx, generated) for idx in chosen[offset : offset + limit]]
     out = page(len(chosen), offset, limit, items)
     head = {"number": case, "name": str(robot_case.Name), "nature": enum_name(robot_case.Nature)}
-    return {"case": head, "generated_count": len(generated), **out}
+    out_res = {"case": head, "generated_count": len(generated), **out}
+    mass_info = read_mass_case_summary(s)
+    if mass_info.get("available") and (mass_info["conversions"] or mass_info["direct_masses"]):
+        out_res["mass_case"] = mass_info
+    return out_res
 
 
 async def robot_list_loads(

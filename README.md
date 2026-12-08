@@ -71,6 +71,7 @@ y en `.mcp.json`, `"command": "C:/ruta/robot-mcp/.venv/Scripts/robot-structural-
 | `robot_list_load_cases` | Casos: naturaleza y tipo de análisis |
 | `robot_list_combinations` | Combinaciones manuales con sus factores |
 | `robot_list_loads` | Cargas de un caso simple: tipo, elementos y valores (kN, kN/m, kN/m²), para auditarlo |
+| `robot_audit_loads` | Auditoría por caso simple: ΣFx/Fy/Fz, punto resultante, vacíos, duplicados, referencias rotas y signos |
 | `robot_list_section_databases` | Bases de datos de perfiles activas (EURO, ARCLR, AISC…) y cuántos perfiles tiene cada una |
 | `robot_list_catalog_sections` | Perfiles laminados de un catálogo: resumen por familia, o lista filtrada (IPE, HEA, '200'…) |
 | `robot_list_backups` | Copias de seguridad automáticas (`.rtd`), de la más reciente a la más antigua, con hora, herramienta y tamaño |
@@ -129,6 +130,12 @@ Escritura (`domains/*/write.py`):
 | `robot_create_load_case` | Crea un caso simple estático |
 | `robot_add_loads` | Añade peso propio, fuerzas/desplazamientos en nudos, cargas puntuales/repartidas/trapezoidales/momentos/térmicas en barras y cargas uniformes/contorno/lineales/puntuales/hidrostáticas en paneles y claddings |
 | `robot_create_cladding` | Crea un revestimiento/bardage no mallado (one-way X/Y o two-way) desde puntos o nudos |
+| `robot_copy_loads` | Copia cargas de un caso simple a otro con escalado, remapeo de IDs y filtro antiduplicados |
+| `robot_scale_loads` | Multiplica por un factor las magnitudes de registros de carga en un caso simple |
+| `robot_edit_load` | Edita valores y/o elementos asignados de un registro de carga por índice |
+| `robot_convert_loads_to_masses` | Convierte casos simples ponderados a masas dinámicas/modales (`I_LRT_MASS_ACTIVATION`) |
+| `robot_add_masses` | Añade masas concentradas nodales (t) y masas lineales en barras (t/m) |
+| `robot_apply_wind_snow` | Calcula presiones EN 1991-1-4 / 1991-1-3 y crea casos `WIND`/`SNOW` sobre paneles/revestimientos |
 | `robot_create_combinations` | Crea combinaciones manuales con sus factores |
 | `robot_create_nec_combinations` | Genera y crea las combinaciones LRFD de la NEC-SE-CG §3.4.3 (y D+L de servicio) a partir de los casos D, L, Lr, W, Ex y Ey; `seismic_scale_x/y` aplica la escala del espectro cuando va en las combinaciones (p. ej. I·g/R) |
 | `robot_create_panel` | Crea un panel plano por su contorno, con espesor y modelo de cálculo existentes |
@@ -166,7 +173,7 @@ Escritura (`domains/*/write.py`):
 | `robot_generate_structure` | Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote |
 | `robot_import_geometry` | Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia |
 
-Total: 82 herramientas (33 de solo lectura y 49 de escritura).
+Total: 89 herramientas (34 de solo lectura y 55 de escritura).
 
 Reglas de toda escritura:
 
@@ -201,7 +208,7 @@ Las listas largas están paginadas (`limit`, `offset`).
 |---|---|
 | `ROBOT_INTEROP_DLL` | Ruta de `Interop.RobotOM.dll` si no está en la instalación estándar |
 | `ROBOT_MCP_AUTOSTART=1` | El servidor arranca Robot si no está abierto (por defecto no lo hace) |
-| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 33) |
+| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 34) |
 | `ROBOT_MCP_BACKUP=0` | Desactiva las copias de seguridad automáticas `.rtd` antes de escribir/calcular |
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |
