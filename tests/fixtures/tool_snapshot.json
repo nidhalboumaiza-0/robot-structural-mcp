@@ -3956,6 +3956,257 @@
       }
     },
     {
+      "name": "robot_generate_structure",
+      "title": "Generar estructura paramétrica",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote.",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "Point3D": {
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "description": "Coordenada X en m.",
+                "title": "X",
+                "type": "number"
+              },
+              "y": {
+                "description": "Coordenada Y en m.",
+                "title": "Y",
+                "type": "number"
+              },
+              "z": {
+                "description": "Coordenada Z en m.",
+                "title": "Z",
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "title": "Point3D",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "type": {
+            "description": "Tipo de estructura: frame_3d | portal_frame | truss | building.",
+            "enum": [
+              "frame_3d",
+              "portal_frame",
+              "truss",
+              "building"
+            ],
+            "title": "Type",
+            "type": "string"
+          },
+          "parameters": {
+            "additionalProperties": true,
+            "description": "Parámetros propios del tipo elegido (spans_x/spans_y/storey_heights, span/eaves_height/..., etc.).",
+            "title": "Parameters",
+            "type": "object"
+          },
+          "origin": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/Point3D"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Origen global (x, y, z) en m. Omitir = (0, 0, 0)."
+          },
+          "sections": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Sección existente por rol, p. ej. {'column':'HEA 200', 'beam':'IPE 300'}.",
+            "title": "Sections"
+          },
+          "support": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de apoyo existente para los nudos de base.",
+            "title": "Support"
+          },
+          "releases": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "enum": [
+                    "pinned-pinned",
+                    "fixed-pinned",
+                    "pinned-fixed"
+                  ],
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Relajación preset por rol: pinned-pinned | fixed-pinned | pinned-fixed.",
+            "title": "Releases"
+          },
+          "merge_existing": {
+            "default": false,
+            "description": "true = reutiliza barras existentes en el mismo par de nudos; false = rechaza solapes.",
+            "title": "Merge Existing",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "type",
+          "parameters"
+        ],
+        "title": "robot_generate_structureArguments"
+      }
+    },
+    {
+      "name": "robot_import_geometry",
+      "title": "Importar geometría desde archivo",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia y previsualización.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "description": "Ruta local en la máquina de Robot al archivo CSV, XLSX o DXF.",
+            "minLength": 1,
+            "title": "Path",
+            "type": "string"
+          },
+          "bars_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Archivo CSV secundario con las barras cuando nudos y barras van separados.",
+            "title": "Bars Path"
+          },
+          "format": {
+            "default": "auto",
+            "description": "Formato de entrada: auto (por extensión) | csv | xlsx | dxf.",
+            "enum": [
+              "auto",
+              "csv",
+              "xlsx",
+              "dxf"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "units": {
+            "default": "m",
+            "description": "Unidades de coordenadas del archivo: m | cm | mm.",
+            "enum": [
+              "m",
+              "cm",
+              "mm"
+            ],
+            "title": "Units",
+            "type": "string"
+          },
+          "z": {
+            "default": 0.0,
+            "description": "Cota Z (m) por defecto para entidades 2D.",
+            "title": "Z",
+            "type": "number"
+          },
+          "layer_map": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "DXF: mapa capa -> sección existente en Robot, p. ej. {'POTEAUX':'HEA 200'}.",
+            "title": "Layer Map"
+          },
+          "merge_existing": {
+            "default": false,
+            "description": "true = reutiliza barras coincidentes con el modelo actual; false = rechaza solapes.",
+            "title": "Merge Existing",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "path"
+        ],
+        "title": "robot_import_geometryArguments"
+      }
+    },
+    {
       "name": "robot_create_storeys",
       "title": "Crear pisos y asignarles las barras",
       "annotations": {
