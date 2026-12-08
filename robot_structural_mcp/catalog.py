@@ -232,6 +232,8 @@ def register_write(mcp: MCPServer) -> None:
                 plan["to_load"] = found
                 plan["already_in_project"] = existing
 
+            created_sections: list[str] = []
+
             def apply() -> dict[str, Any]:
                 prefs = s.project.Preferences
                 if needs_activation:
@@ -261,6 +263,7 @@ def register_write(mcp: MCPServer) -> None:
                     labels.Store(label)
                     if not labels.Exist(lt, item["name"]):
                         raise ToolError(f"Robot no guardó la sección '{item['name']}'.")
+                    created_sections.append(item["name"])
                     after = section_item(s, labels.Get(lt, item["name"]))
                     if not after["area_cm2"]:
                         raise ToolError(f"La sección '{item['name']}' quedó sin área; revísala en Robot.")
@@ -269,6 +272,24 @@ def register_write(mcp: MCPServer) -> None:
                     )
                 return {"loaded": loaded}
 
-            return _execute(s, dry_run=dry_run, discard_results=False, plan=plan, apply=apply, affects_results=False, tool="robot_add_steel_sections")
+            def rollback() -> list[str]:
+                deleted = []
+                for sec_name in created_sections:
+                    if labels.Exist(lt, sec_name):
+                        labels.Delete(lt, sec_name)  # API: unverified
+                        if not labels.Exist(lt, sec_name):
+                            deleted.append(sec_name)
+                return deleted
+
+            return _execute(
+                s,
+                dry_run=dry_run,
+                discard_results=False,
+                plan=plan,
+                apply=apply,
+                affects_results=False,
+                tool="robot_add_steel_sections",
+                rollback=rollback,
+            )
 
         return await on_robot(work)

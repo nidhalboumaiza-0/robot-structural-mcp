@@ -14,6 +14,7 @@ Entradas en m, cm, kN, kN/m y kN·m; la API trabaja en m, N y N·m.
 from __future__ import annotations
 
 import inspect
+import json
 import math
 import os
 import time
@@ -205,6 +206,25 @@ def nec_combinations(
 # ---------- núcleo común ----------
 
 
+def _delete_created(s: Session, obj_type: Any, numbers: list[int]) -> list[int]:
+    """Borra elementos recién creados si un apply() falla a medias y devuelve los eliminados."""
+    if not numbers:
+        return []
+    ot = s.om.IRobotObjectType
+    attr = {
+        ot.I_OT_NODE: "Nodes",
+        ot.I_OT_BAR: "Bars",
+        ot.I_OT_PANEL: "Objects",
+        ot.I_OT_CASE: "Cases",
+    }[obj_type]
+    server = getattr(s.structure, attr)
+    sel = s.structure.Selections.Create(obj_type)
+    for number in numbers:
+        sel.AddOne(number)
+    server.DeleteMany(sel)
+    return [number for number in numbers if not server.Exist(number)]
+
+
 def _execute(
     s: Session,
     *,
@@ -214,6 +234,7 @@ def _execute(
     apply: Callable[[], dict[str, Any]],
     affects_results: bool = True,
     tool: str | None = None,
+    rollback: Callable[[], list[Any]] | None = None,
 ) -> dict[str, Any]:
     """Devuelve el plan (ensayo) o aplica el cambio de forma segura y lo confirma."""
     status = enum_name(s.structure.Results.Status)
@@ -238,7 +259,25 @@ def _execute(
         tool_name = tool_name or "write"
     with non_interactive(s.app):
         backup_path = create_backup(s, tool_name)
-        outcome = apply()
+        try:
+            outcome = apply()
+        except Exception as exc:
+            rolled_back: list[Any] = []
+            rollback_err = ""
+            if rollback is not None:
+                try:
+                    rolled_back = rollback()
+                except Exception as rb_exc:
+                    rollback_err = f" Error al revertir: {rb_exc}."
+            msg = str(getattr(exc, "Message", None) or exc)
+            rb_note = f' "rolled_back": {json.dumps(rolled_back, ensure_ascii=False)}.' if rolled_back else ""
+            if backup_path is not None:
+                raise ToolError(
+                    f"No se completó el cambio; el modelo puede haber quedado a medias. "
+                    f"Para volver atrás: robot_restore_backup con {backup_path}. "
+                    f"({msg}.{rb_note}{rollback_err})"
+                ) from exc
+            raise ToolError(f"No se completó el cambio ({msg}.{rb_note}{rollback_err})") from exc
     out: dict[str, Any] = {**head, "applied": True, **plan, **outcome, "results_status_after": enum_name(s.structure.Results.Status)}
     if backup_path is not None:
         out["backup"] = backup_path
@@ -365,6 +404,8 @@ def _combinations(s: Session, combinations: list[CombinationIn], dry_run: bool, 
             }
         )
 
+    created_numbers: list[int] = []
+
     def apply() -> dict[str, Any]:
         created = 0
         for item in to_create:
@@ -375,6 +416,8 @@ def _combinations(s: Session, combinations: list[CombinationIn], dry_run: bool, 
                 getattr(om.IRobotCaseNature, NATURES[item["nature"]]),
                 om.IRobotCaseAnalizeType.I_CAT_COMB,
             )
+            if server.Exist(item["number"]):
+                created_numbers.append(item["number"])
             for factor in item["factors"]:
                 made.CaseFactors.New(factor["case"], factor["factor"])
             created += int(made.CaseFactors.Count) == len(item["factors"])
@@ -382,7 +425,16 @@ def _combinations(s: Session, combinations: list[CombinationIn], dry_run: bool, 
             raise ToolError(f"Robot confirmó {created} de {len(to_create)} combinaciones; revísalas en Robot.")
         return {"created": created}
 
-    return _execute(s, dry_run=dry_run, discard_results=False, plan={"to_create": to_create}, apply=apply, affects_results=False, tool=tool)
+    return _execute(
+        s,
+        dry_run=dry_run,
+        discard_results=False,
+        plan={"to_create": to_create},
+        apply=apply,
+        affects_results=False,
+        tool=tool,
+        rollback=lambda: _delete_created(s, om.IRobotObjectType.I_OT_CASE, created_numbers),
+    )
 
 
 def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramienta
@@ -420,9 +472,13 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 else:
                     to_create.append({"number": node.number or take(), **entry})
 
+            created_numbers: list[int] = []
+
             def apply() -> dict[str, Any]:
                 for item in to_create:
                     server.Create(item["number"], item["x"], item["y"], item["z"])
+                    if server.Exist(item["number"]):
+                        created_numbers.append(item["number"])
                 verified = 0
                 for item in to_create:
                     if server.Exist(item["number"]):
@@ -439,6 +495,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 plan={"to_create": to_create, "already_existing": existing},
                 apply=apply,
                 affects_results=bool(to_create),
+                rollback=lambda: _delete_created(s, s.om.IRobotObjectType.I_OT_NODE, created_numbers),
             )
 
         return await on_robot(work)
@@ -499,12 +556,15 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                     entry["section"] = bar.section
                 to_create.append(entry)
 
+            created_numbers: list[int] = []
+
             def apply() -> dict[str, Any]:
                 verified = 0
                 for item in to_create:
                     server.Create(item["number"], item["start_node"], item["end_node"])
                     if not server.Exist(item["number"]):
                         continue
+                    created_numbers.append(item["number"])
                     made = om.IRobotBar(server.Get(item["number"]))
                     if item.get("section"):
                         made.SetLabel(section_type, item["section"])
@@ -516,7 +576,14 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                     raise ToolError(f"Robot confirmó {verified} de {len(to_create)} barras; revisa el modelo antes de seguir.")
                 return {"created": verified}
 
-            return _execute(s, dry_run=dry_run, discard_results=discard_results, plan={"to_create": to_create}, apply=apply)
+            return _execute(
+                s,
+                dry_run=dry_run,
+                discard_results=discard_results,
+                plan={"to_create": to_create},
+                apply=apply,
+                rollback=lambda: _delete_created(s, om.IRobotObjectType.I_OT_BAR, created_numbers),
+            )
 
         return await on_robot(work)
 
@@ -792,13 +859,23 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
             chosen = number or _free_numbers(server, set())()
             plan = {"case": {"number": chosen, "name": name, "nature": nature}}
 
+            created_numbers: list[int] = []
+
             def apply() -> dict[str, Any]:
                 server.CreateSimple(chosen, name, getattr(om.IRobotCaseNature, NATURES[nature]), om.IRobotCaseAnalizeType.I_CAT_STATIC_LINEAR)
                 if not server.Exist(chosen):
                     raise ToolError(f"Robot no creó el caso {chosen}.")
+                created_numbers.append(chosen)
                 return {}
 
-            return _execute(s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
+            return _execute(
+                s,
+                dry_run=dry_run,
+                discard_results=discard_results,
+                plan=plan,
+                apply=apply,
+                rollback=lambda: _delete_created(s, om.IRobotObjectType.I_OT_CASE, created_numbers),
+            )
 
         return await on_robot(work)
 
@@ -1019,6 +1096,8 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
             if not str(om.IRobotThicknessData(labels.Get(lt.I_LT_PANEL_THICKNESS, thickness).Data).MaterialName):
                 panel_plan["warning"] = "El espesor no tiene material: con elementos finitos el cálculo fallará en la verificación."
 
+            created_numbers: list[int] = []
+
             def apply() -> dict[str, Any]:
                 contour = om.IRobotPointsArray(s.app.CmpntFactory.Create(om.IRobotComponentType.I_CT_POINTS_ARRAY))
                 contour.SetSize(len(vertices))
@@ -1027,6 +1106,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 server.CreateContour(chosen, contour)
                 if not server.Exist(chosen):
                     raise ToolError(f"Robot no creó el panel {chosen}.")
+                created_numbers.append(chosen)
                 panel = om.IRobotObjObject(server.Get(chosen))
                 panel.Main.Attribs.Meshed = 1
                 panel.SetLabel(lt.I_LT_PANEL_THICKNESS, thickness)
@@ -1041,7 +1121,14 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                     raise ToolError(f"Robot creó el panel pero no guardó sus etiquetas: {after}. Revísalo en Robot.")
                 return {"panel_after": after}
 
-            return _execute(s, dry_run=dry_run, discard_results=discard_results, plan={"panel": panel_plan}, apply=apply)
+            return _execute(
+                s,
+                dry_run=dry_run,
+                discard_results=discard_results,
+                plan={"panel": panel_plan},
+                apply=apply,
+                rollback=lambda: _delete_created(s, om.IRobotObjectType.I_OT_PANEL, created_numbers),
+            )
 
         return await on_robot(work)
 
