@@ -180,6 +180,25 @@ def test_execute_explicit_tool() -> None:
         assert "engineering" not in src and "domains" not in src, f"core no puede importar engineering ni domains: {path}"
 
 
+def test_dump_gzip_transparent() -> None:
+    import gzip
+    import json
+    import tempfile
+
+    from scripts.dump_robotom import load_dump, resolve_dump_path
+
+    with tempfile.TemporaryDirectory(prefix="robot_mcp_dump_test_") as tmp:
+        d = Path(tmp)
+        assert resolve_dump_path(d) is None
+        plain = d / "robotom_api.json"
+        plain.write_text(json.dumps({"src": "plain"}), encoding="utf-8")
+        assert resolve_dump_path(d) == plain and load_dump(resolve_dump_path(d)) == {"src": "plain"}
+        gz = d / "robotom_api.json.gz"
+        gz.write_bytes(gzip.compress(json.dumps({"src": "gz"}).encode("utf-8")))
+        # Si existen ambos, prefiere .gz y lo descomprime de forma transparente
+        assert resolve_dump_path(d) == gz and load_dump(resolve_dump_path(d)) == {"src": "gz"}
+
+
 test_marker()
 asyncio.run(test_busy())
 test_strict_cases()
@@ -188,4 +207,5 @@ test_nec_combinations()
 test_aci()
 test_selection_language()
 test_execute_explicit_tool()
-print("offline_test: 8/8 correctas")
+test_dump_gzip_transparent()
+print("offline_test: 9/9 correctas")

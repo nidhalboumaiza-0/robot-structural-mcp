@@ -1,10 +1,11 @@
-"""Vuelca la API pública de Interop.RobotOM.dll a JSON y un resumen Markdown.
+"""Vuelca la API pública de Interop.RobotOM.dll a JSON (.json.gz por defecto) y un resumen Markdown.
 
-Uso:  .venv\\Scripts\\python.exe scripts\\dump_robotom.py
+Uso:  .venv\\Scripts\\python.exe scripts\\dump_robotom.py [--plain]
 """
 
 from __future__ import annotations
 
+import gzip
 import json
 import sys
 from pathlib import Path
@@ -14,6 +15,30 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
+
+DUMP_GZ_PATH = ROOT / "docs" / "robotom_api.json.gz"
+DUMP_JSON_PATH = ROOT / "docs" / "robotom_api.json"
+
+
+def resolve_dump_path(docs_dir: Path | None = None) -> Path | None:
+    """Devuelve la ruta del volcado API, prefiriendo robotom_api.json.gz si existe."""
+    base = docs_dir or (ROOT / "docs")
+    gz_path = base / "robotom_api.json.gz"
+    if gz_path.is_file():
+        return gz_path
+    json_path = base / "robotom_api.json"
+    return json_path if json_path.is_file() else None
+
+
+def load_dump(path: Path | None = None) -> dict[str, Any]:
+    """Carga el volcado de la API descomprimiendo gzip de forma transparente."""
+    target = path or resolve_dump_path()
+    if target is None or not target.is_file():
+        raise FileNotFoundError(f"Falta {DUMP_GZ_PATH} (o {DUMP_JSON_PATH}).")
+    raw = target.read_bytes()
+    if target.suffix.lower() == ".gz" or raw.startswith(b"\x1f\x8b"):
+        raw = gzip.decompress(raw)
+    return json.loads(raw.decode("utf-8"))
 
 
 def _type_name(net_type: Any) -> str:
@@ -106,7 +131,7 @@ def _reflect_type(net_type: Any, binding_flags: Any, system_convert: Any, system
     return info
 
 
-def dump_robotom() -> tuple[dict[str, Any], Path, Path]:
+def dump_robotom(*, compress: bool = True) -> tuple[dict[str, Any], Path, Path]:
     import clr  # pythonnet
 
     dll_path = rc.interop_path()
@@ -137,12 +162,16 @@ def dump_robotom() -> tuple[dict[str, Any], Path, Path]:
     payload = {"version": version, "types": types}
     docs_dir = ROOT / "docs"
     docs_dir.mkdir(parents=True, exist_ok=True)
-    json_path = docs_dir / "robotom_api.json"
+    dump_path = docs_dir / ("robotom_api.json.gz" if compress else "robotom_api.json")
     summary_path = docs_dir / "robotom_api_summary.md"
 
-    with open(json_path, "w", encoding="utf-8", newline="\r\n") as fh:
-        json.dump(payload, fh, ensure_ascii=False, indent=2)
-        fh.write("\n")
+    text = json.dumps(payload, ensure_ascii=False, indent=2) + "\n"
+    if compress:
+        with gzip.open(dump_path, "wt", encoding="utf-8", newline="\n") as fh:
+            fh.write(text)
+    else:
+        with open(dump_path, "w", encoding="utf-8", newline="\r\n") as fh:
+            fh.write(text)
 
     enum_count = sum(1 for item in types.values() if item["kind"] == "enum")
     lines = [
@@ -161,13 +190,14 @@ def dump_robotom() -> tuple[dict[str, Any], Path, Path]:
     with open(summary_path, "w", encoding="utf-8", newline="\r\n") as fh:
         fh.write("\n".join(lines) + "\n")
 
-    return payload, json_path, summary_path
+    return payload, dump_path, summary_path
 
 
 def main() -> int:
-    payload, json_path, summary_path = dump_robotom()
+    compress = "--plain" not in sys.argv
+    payload, dump_path, summary_path = dump_robotom(compress=compress)
     enum_count = sum(1 for item in payload["types"].values() if item["kind"] == "enum")
-    print(f"Dump guardado en {json_path} ({len(payload['types'])} tipos, {enum_count} enums)")
+    print(f"Dump guardado en {dump_path} ({len(payload['types'])} tipos, {enum_count} enums)")
     print(f"Resumen guardado en {summary_path}")
     return 0
 

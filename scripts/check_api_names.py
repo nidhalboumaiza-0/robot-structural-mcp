@@ -1,4 +1,4 @@
-"""Verifica los nombres de la API RobotOM usados en el código contra docs/robotom_api.json.
+"""Verifica los nombres de la API RobotOM usados en el código contra docs/robotom_api.json(.gz).
 
 Escanea robot_structural_mcp\\**\\*.py y tests\\**\\*.py en busca de:
 - Cadenas de atributos sobre el módulo om (om.IRobotX.I_Y, s.om.IRobotX, alias locales)
@@ -12,14 +12,16 @@ Uso:  .venv\\Scripts\\python.exe scripts\\check_api_names.py
 from __future__ import annotations
 
 import ast
-import json
 import re
 import sys
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parent.parent
-DUMP_PATH = ROOT / "docs" / "robotom_api.json"
+sys.path.insert(0, str(ROOT))
+
+from scripts.dump_robotom import DUMP_GZ_PATH, DUMP_JSON_PATH, load_dump, resolve_dump_path  # noqa: E402
+
 SCAN_DIRS = (ROOT / "robot_structural_mcp", ROOT / "tests")
 
 # Aliases de raíz en Session y parámetros comunes
@@ -392,10 +394,11 @@ class Checker(ast.NodeVisitor):
 
 
 def main() -> int:
-    if not DUMP_PATH.is_file():
-        print(f"Falta {DUMP_PATH}. Ejecuta primero scripts\\dump_robotom.py.", file=sys.stderr)
+    dump_path = resolve_dump_path()
+    if dump_path is None:
+        print(f"Falta {DUMP_GZ_PATH} (o {DUMP_JSON_PATH}). Ejecuta primero scripts\\dump_robotom.py.", file=sys.stderr)
         return 2
-    data = json.loads(DUMP_PATH.read_text(encoding="utf-8"))
+    data = load_dump(dump_path)
     api = ApiIndex(data["types"])
 
     total_checked = 0

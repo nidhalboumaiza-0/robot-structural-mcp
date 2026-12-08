@@ -3,3 +3,4 @@ __pycache__/
 *.pyc
 *.rtd
 *.log
+docs/robotom_api.json
