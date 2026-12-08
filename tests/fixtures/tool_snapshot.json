@@ -740,6 +740,76 @@
       }
     },
     {
+      "name": "robot_get_buckling_results",
+      "title": "Resultados de pandeo crítico",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lee los factores críticos de pandeo por modo (λ_cr) y longitudes de pandeo por barra si están disponibles.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número del caso de pandeo. Omitir = primer caso STATIC_BUCKLING.",
+            "title": "Case"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "max_modes": {
+            "default": 10,
+            "description": "Máximo de modos a listar.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Max Modes",
+            "type": "integer"
+          }
+        },
+        "title": "robot_get_buckling_resultsArguments"
+      }
+    },
+    {
+      "name": "robot_check_model",
+      "title": "Verificar coherencia del modelo",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Verifica el modelo antes de calcular: nudos sueltos, secciones/materiales, duplicados, apoyos, masas y cargas.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_check_modelArguments"
+      }
+    },
+    {
       "name": "robot_get_reactions",
       "title": "Reacciones en apoyos",
       "annotations": {
@@ -8474,6 +8544,444 @@
         },
         "title": "robot_apply_wind_snowArguments"
       }
+    },
+    {
+      "name": "robot_create_modal_case",
+      "title": "Crear o editar caso modal",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Crea o edita un caso de análisis modal (modos, participación %, método, matriz de masas y masas activas).",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "MassConversionItem": {
+            "additionalProperties": false,
+            "properties": {
+              "case": {
+                "description": "Número del caso simple origen cuyas cargas se convierten a masa.",
+                "minimum": 1,
+                "title": "Case",
+                "type": "integer"
+              },
+              "factor": {
+                "description": "Factor de participación de carga a masa (ej. 1.0 para G, 0.3 para Q).",
+                "exclusiveMinimum": 0,
+                "title": "Factor",
+                "type": "number"
+              },
+              "load_direction": {
+                "default": "-Z",
+                "description": "Sentido de las cargas que se convierten en masa.",
+                "enum": [
+                  "-Z",
+                  "+Z",
+                  "-X",
+                  "+X",
+                  "-Y",
+                  "+Y"
+                ],
+                "title": "Load Direction",
+                "type": "string"
+              }
+            },
+            "required": [
+              "case",
+              "factor"
+            ],
+            "title": "MassConversionItem",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "name": {
+            "default": "Modal",
+            "description": "Nombre del caso modal.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número de caso; si ya existe como modal, lo actualiza.",
+            "title": "Number"
+          },
+          "modes": {
+            "default": 12,
+            "description": "Número máximo de modos a calcular.",
+            "maximum": 200,
+            "minimum": 1,
+            "title": "Modes",
+            "type": "integer"
+          },
+          "target_mass_participation_pct": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 100,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Participación de masa objetivo en % (ej. 90.0 para NEC/EC8).",
+            "title": "Target Mass Participation Pct"
+          },
+          "method": {
+            "default": "lanczos",
+            "description": "Algoritmo de autovalores (lanczos recomendado para modelos grandes).",
+            "enum": [
+              "lanczos",
+              "subspace",
+              "block_subspace",
+              "base_reduction",
+              "pcg_ritz",
+              "pcg"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "mass_matrix": {
+            "default": "lumped",
+            "description": "Matriz de masas: concentrada sin/con rotaciones o consistente.",
+            "enum": [
+              "lumped",
+              "lumped_with_rotations",
+              "consistent"
+            ],
+            "title": "Mass Matrix",
+            "type": "string"
+          },
+          "disregard_density": {
+            "default": false,
+            "description": "true = ignorar densidad del material (solo usar masas convertidas/añadidas).",
+            "title": "Disregard Density",
+            "type": "boolean"
+          },
+          "sturm_verification": {
+            "default": true,
+            "description": "true = verificar secuencia de Sturm (detecta modos perdidos).",
+            "title": "Sturm Verification",
+            "type": "boolean"
+          },
+          "tolerance": {
+            "default": 1e-05,
+            "description": "Tolerancia de convergencia de autovalores.",
+            "exclusiveMinimum": 0,
+            "maximum": 0.1,
+            "title": "Tolerance",
+            "type": "number"
+          },
+          "iterations": {
+            "default": 40,
+            "description": "Número máximo de iteraciones del algoritmo.",
+            "maximum": 1000,
+            "minimum": 5,
+            "title": "Iterations",
+            "type": "integer"
+          },
+          "damping_ratio": {
+            "anyOf": [
+              {
+                "maximum": 1.0,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amortiguamiento modal opcional (ej. 0.05).",
+            "title": "Damping Ratio"
+          },
+          "mass_conversions": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/MassConversionItem"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Conversiones carga->masa opcionales a añadir al caso -1.",
+            "title": "Mass Conversions"
+          },
+          "mass_directions": {
+            "default": [
+              "X",
+              "Y",
+              "Z"
+            ],
+            "description": "Direcciones activas de masa si se pasan mass_conversions.",
+            "items": {
+              "enum": [
+                "X",
+                "Y",
+                "Z"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Mass Directions",
+            "type": "array"
+          },
+          "allow_density_only": {
+            "default": false,
+            "description": "true = permitir crear caso modal sin conversiones si solo se usa densidad propia.",
+            "title": "Allow Density Only",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_create_modal_caseArguments"
+      }
+    },
+    {
+      "name": "robot_set_case_analysis",
+      "title": "Configurar análisis lineal, P-Delta o no lineal",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Configura un caso simple o combinación en análisis lineal, P-Delta o no lineal con sus parámetros.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "description": "Número de caso simple o combinación.",
+            "minimum": 1,
+            "title": "Case",
+            "type": "integer"
+          },
+          "analysis": {
+            "description": "Tipo de análisis estático.",
+            "enum": [
+              "linear",
+              "p_delta",
+              "nonlinear"
+            ],
+            "title": "Analysis",
+            "type": "string"
+          },
+          "load_steps": {
+            "default": 5,
+            "description": "Número de incrementos de carga (LoadIncrementNumber).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Load Steps",
+            "type": "integer"
+          },
+          "max_iterations": {
+            "default": 40,
+            "description": "Iteraciones máximas por incremento.",
+            "maximum": 1000,
+            "minimum": 5,
+            "title": "Max Iterations",
+            "type": "integer"
+          },
+          "displacement_tolerance": {
+            "default": 0.0001,
+            "description": "Tolerancia relativa de desplazamientos.",
+            "exclusiveMinimum": 0,
+            "maximum": 0.1,
+            "title": "Displacement Tolerance",
+            "type": "number"
+          },
+          "force_tolerance": {
+            "default": 0.0001,
+            "description": "Tolerancia relativa de fuerzas residuales.",
+            "exclusiveMinimum": 0,
+            "maximum": 0.1,
+            "title": "Force Tolerance",
+            "type": "number"
+          },
+          "large_displacements": {
+            "default": false,
+            "description": "true = activa actualización de rigidez geométrica para grandes desplazamientos.",
+            "title": "Large Displacements",
+            "type": "boolean"
+          },
+          "algorithm": {
+            "default": "incremental",
+            "description": "Método de resolución no lineal.",
+            "enum": [
+              "incremental",
+              "direct_iteration",
+              "arc_length",
+              "predictor_corrector"
+            ],
+            "title": "Algorithm",
+            "type": "string"
+          },
+          "matrix_update_each_iter": {
+            "default": true,
+            "description": "true = actualiza matriz de rigidez en cada iteración (Newton completo).",
+            "title": "Matrix Update Each Iter",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "case",
+          "analysis"
+        ],
+        "title": "robot_set_case_analysisArguments"
+      }
+    },
+    {
+      "name": "robot_create_buckling_case",
+      "title": "Crear caso de pandeo",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Crea un caso de análisis de pandeo elástico (Euler global) copiando las cargas del caso simple indicado.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "source_case": {
+            "description": "Caso simple origen cuyas cargas se usan para el análisis de pandeo.",
+            "minimum": 1,
+            "title": "Source Case",
+            "type": "integer"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "maxLength": 60,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre del caso de pandeo.",
+            "title": "Name"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número de caso. Omitir = siguiente libre.",
+            "title": "Number"
+          },
+          "modes": {
+            "default": 4,
+            "description": "Número de modos de pandeo a calcular.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Modes",
+            "type": "integer"
+          },
+          "method": {
+            "default": "subspace",
+            "description": "Método iterativo de autovalores.",
+            "enum": [
+              "subspace",
+              "block_subspace"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "iterations": {
+            "default": 40,
+            "description": "Iteraciones máximas.",
+            "maximum": 1000,
+            "minimum": 5,
+            "title": "Iterations",
+            "type": "integer"
+          },
+          "tolerance": {
+            "default": 1e-05,
+            "description": "Tolerancia de convergencia.",
+            "exclusiveMinimum": 0,
+            "maximum": 0.1,
+            "title": "Tolerance",
+            "type": "number"
+          },
+          "sturm_verification": {
+            "default": true,
+            "description": "true = verificación de Sturm.",
+            "title": "Sturm Verification",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "source_case"
+        ],
+        "title": "robot_create_buckling_caseArguments"
+      }
     }
   ],
   "read_only": [
@@ -9214,6 +9722,76 @@
           }
         },
         "title": "robot_audit_loadsArguments"
+      }
+    },
+    {
+      "name": "robot_get_buckling_results",
+      "title": "Resultados de pandeo crítico",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lee los factores críticos de pandeo por modo (λ_cr) y longitudes de pandeo por barra si están disponibles.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número del caso de pandeo. Omitir = primer caso STATIC_BUCKLING.",
+            "title": "Case"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "max_modes": {
+            "default": 10,
+            "description": "Máximo de modos a listar.",
+            "maximum": 50,
+            "minimum": 1,
+            "title": "Max Modes",
+            "type": "integer"
+          }
+        },
+        "title": "robot_get_buckling_resultsArguments"
+      }
+    },
+    {
+      "name": "robot_check_model",
+      "title": "Verificar coherencia del modelo",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Verifica el modelo antes de calcular: nudos sueltos, secciones/materiales, duplicados, apoyos, masas y cargas.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_check_modelArguments"
       }
     },
     {
