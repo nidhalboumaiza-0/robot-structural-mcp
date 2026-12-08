@@ -210,10 +210,11 @@ class FakeNodeServer:
 
 
 class FakeBar:
-    def __init__(self, number: int, start: int, end: int, stype: str = "UNDEFINED", section: str | None = None) -> None:
+    def __init__(self, number: int, start: int, end: int, stype: str = "UNDEFINED", section: str | None = None, gamma: float = 0.0) -> None:
         self.Number = number
         self.StartNode = start
         self.EndNode = end
+        self.Gamma = float(gamma)
         self.StructuralType = FakeEnumVal(f"I_OST_{stype}")
         self.Name = ""
         self.labels: dict[str, str] = {}
@@ -381,6 +382,7 @@ class FakeResultServer:
         self._forces: dict[tuple[int, int, float], FakeForceVal] = {}
         self._disps: dict[tuple[int, int], FakeDispVal] = {}
         self._defls: dict[tuple[int, int], FakeDeflVal] = {}
+        self._defl_vals: dict[tuple[int, int, float], FakeDeflVal] = {}
         parent = self
 
         class _Forces:
@@ -395,6 +397,9 @@ class FakeResultServer:
         class _Defls:
             def MaxValue(self, bar: int, case: int) -> FakeDeflVal:
                 return parent._defls.get((bar, case), FakeDeflVal())
+
+            def Value(self, bar: int, case: int, x: float) -> FakeDeflVal:
+                return parent._defl_vals.get((bar, case, round(x, 4)), FakeDeflVal())
 
         self.Bars = type("BarsRes", (), {"Forces": _Forces(), "Deflections": _Defls()})()
         self.Nodes = type("NodesRes", (), {"Displacements": _Disps()})()
@@ -561,8 +566,8 @@ def test_column_spectral_sign_cases() -> None:
 def test_cantilever_absolute_deflection() -> None:
     # Voladizo de 3 m: L = 3.0 m, P = 50 kN, E = 30 000 MPa, sección 30×50 cm -> I = 0.30*0.50^3/12 = 0.003125 m^4
     # Flecha teórica en la punta: δ = PL^3 / (3EI) = 50_000 * 27 / (3 * 30e9 * 0.003125) = 0.0048 m = 4.800 mm
-    # Curva real w(t) = δ·t²·(3 − t)/2 con t = x/L; máxima desviación respecto a la cuerda en t = 1 − 1/√3 ≈ 0.4226:
-    #   w(0.4226) − δ·0.4226 = -0.924 mm; flecha absoluta en t = 0.4226 es solo 1.104 mm, pero en la punta (t = 1) es 4.800 mm.
+    # Curva real w(t) = -δ·t²·(3 − t)/2 con t = x/L; flecha relativa a la cuerda: uz_rel(t) = w(t) − (-δ·t).
+    # Máxima desviación respecto a la cuerda en t = 1 − 1/√3 ≈ 0.4226 (+0.924 mm); en la punta (t = 1) la flecha absoluta es 4.800 mm.
     expected_m = 50_000.0 * (3.0**3) / (3.0 * 30e9 * (0.30 * 0.50**3 / 12.0))
     assert abs(expected_m * 1e3 - 4.8) < 1e-9
 
@@ -571,19 +576,35 @@ def test_cantilever_absolute_deflection() -> None:
         2: FakeNode(2, 3.0, 0, 0),
         3: FakeNode(3, 0, 0, 3.0),
         4: FakeNode(4, 6.0, 0, 3.0),
+        5: FakeNode(5, 0, 5.0, 0),
+        6: FakeNode(6, 3.0, 5.0, 0),
     }
     bars = {
-        1: FakeBar(1, 1, 2, "BEAM", "V30x50"),  # voladizo 3 m
+        1: FakeBar(1, 1, 2, "BEAM", "V30x50"),  # voladizo 3 m (Gamma = 0)
         2: FakeBar(2, 3, 4, "BEAM", "V30x50"),  # viga biapoyada 6 m (extremos sin desplazamiento)
+        3: FakeBar(3, 5, 6, "BEAM", "V30x50", gamma=90.0),  # voladizo rotado Gamma = 90° (local z = -Y)
     }
     cases = {1: FakeCase(1, "P", "SIMPLE", "STATIC_LINEAR")}
     st = FakeStructure(nodes, bars, cases)
     st.Results._disps[(1, 1)] = FakeDispVal(0.0, 0.0, 0.0)
-    st.Results._disps[(2, 1)] = FakeDispVal(0.0, 0.0, expected_m)
-    st.Results._defls[(1, 1)] = FakeDeflVal(uz=-0.000924, uy=0.0, pos_uz=0.4226)
+    st.Results._disps[(2, 1)] = FakeDispVal(0.0, 0.0, -expected_m)
+    st.Results._defls[(1, 1)] = FakeDeflVal(uz=0.000924, uy=0.0, pos_uz=0.4226)
+    for k in range(11):
+        t = k / 10
+        w_true = -expected_m * (t**2) * (3.0 - t) / 2.0
+        w_chord = -expected_m * t
+        st.Results._defl_vals[(1, 1, round(t, 4))] = FakeDeflVal(uz=w_true - w_chord, uy=0.0, pos_uz=t)
+        st.Results._defl_vals[(3, 1, round(t, 4))] = FakeDeflVal(uz=w_true - w_chord, uy=0.0, pos_uz=t)
+        st.Results._defl_vals[(2, 1, round(t, 4))] = FakeDeflVal(uz=-0.005 * math.sin(math.pi * t), uy=0.0, pos_uz=t)
+
     st.Results._disps[(3, 1)] = FakeDispVal(0.0, 0.0, 0.0)
     st.Results._disps[(4, 1)] = FakeDispVal(0.0, 0.0, 0.0)
     st.Results._defls[(2, 1)] = FakeDeflVal(uz=-0.005, uy=0.0, pos_uz=0.5)
+
+    # Gamma = 90°: local z apunta en -Y, así que UY = -expected_m en punta da +4.8 mm en local z
+    st.Results._disps[(5, 1)] = FakeDispVal(0.0, 0.0, 0.0)
+    st.Results._disps[(6, 1)] = FakeDispVal(0.0, -expected_m, 0.0)
+    st.Results._defls[(3, 1)] = FakeDeflVal(uz=0.000924, uy=0.0, pos_uz=0.4226)
 
     def run(_s: FakeStructure) -> None:
         chord = call_tool("robot_get_bar_deflections", {"cases": "1"})
@@ -597,13 +618,21 @@ def test_cantilever_absolute_deflection() -> None:
         assert absolute["reference"] == "absolute"
         cant_abs = absolute["items"][0]["by_case"][0]
         beam_abs = absolute["items"][1]["by_case"][0]
+        gamma_abs = absolute["items"][2]["by_case"][0]
         assert abs(cant_abs["uz_mm"] - 4.8) < 1e-3, cant_abs
         assert cant_abs["x_uz"] == 0.423 and cant_abs["x_uz_absolute"] == 1.0, cant_abs
         assert cant_abs["l_over_uz"] == 625.0 and cant_abs["passes"] is True, cant_abs
         # Viga biapoyada (extremos fijos): absolute == chord
         assert beam_abs["uz_mm"] == beam_chord["uz_mm"] == 5.0 and beam_abs["x_uz_absolute"] == 0.5, beam_abs
+        # Barra con Gamma = 90°: proyecta UY sobre eje local z = -Y
+        assert abs(gamma_abs["uz_mm"] - 4.8) < 1e-3 and gamma_abs["x_uz_absolute"] == 1.0, gamma_abs
 
     with_mock(st, run)
+
+    # Presupuesto MAX_READS: 40 barras × (14 lecturas/caso + 2) = 640 > 600
+    many_bars = {k: FakeBar(k, 1, 2, "BEAM", "V30x50") for k in range(1, 41)}
+    st_many = FakeStructure(nodes, many_bars, cases)
+    with_mock(st_many, lambda _s: assert_raises(ToolError, call_tool, "robot_get_bar_deflections", {"cases": "1", "reference": "absolute"}))
 
 
 def test_section_overwrite_preserves_reduction() -> None:

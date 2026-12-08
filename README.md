@@ -69,6 +69,7 @@ y en `.mcp.json`, `"command": "C:/ruta/robot-mcp/.venv/Scripts/robot-structural-
 | `robot_list_loads` | Cargas de un caso simple: tipo, elementos y valores (kN, kN/m, kN/m²), para auditarlo |
 | `robot_list_section_databases` | Bases de datos de perfiles activas (EURO, ARCLR, AISC…) y cuántos perfiles tiene cada una |
 | `robot_list_catalog_sections` | Perfiles laminados de un catálogo: resumen por familia, o lista filtrada (IPE, HEA, '200'…) |
+| `robot_list_backups` | Copias de seguridad automáticas (`.rtd`), de la más reciente a la más antigua, con hora, herramienta y tamaño |
 
 Resultados (`results.py`; requieren el modelo calculado):
 
@@ -80,7 +81,7 @@ Resultados (`results.py`; requieren el modelo calculado):
 | `robot_get_result_extremes` | Máximo y mínimo de esfuerzos, reacciones o desplazamientos, con ubicación (barra, piso, sección, caso) |
 | `robot_get_modal_results` | Periodos, masas participantes, acumulados y modo en que se alcanza el 90 % |
 | `robot_get_storey_results` | Tabla de pisos: desplazamientos, derivas, cortantes, masa y centros |
-| `robot_get_bar_deflections` | Flecha máxima de cada barra (`reference='chord'` respecto a la cuerda, o `'absolute'` usando `max(|chord_uz + desplazamiento_extremos(x_uz)|, |w_a|, |w_b|)` en eje local z — exacta en extremos y aproximada en tramo), L/flecha y, si se pide, si cumple L/n |
+| `robot_get_bar_deflections` | Flecha máxima de cada barra (`reference='chord'` respecto a la cuerda, o `'absolute'` evaluando `Deflections.Value` en 11 estaciones + desplazamiento de extremos en eje local z con `bar.Gamma`, con `x_uz_absolute`), L/flecha y, si se pide, si cumple L/n |
 | `robot_get_panel_forces` | Máximo y mínimo de MXX, MYY, MXY, NXX… en paneles con elementos finitos, con su nudo |
 
 Verificaciones NEC-SE-DS 2015 (`checks.py`; solo lectura, también en modo `ROBOT_MCP_READ_ONLY`):
@@ -132,6 +133,9 @@ Escritura (`writes.py`):
 | `robot_add_steel_sections` | Carga perfiles laminados del catálogo (IPE 200, HEA 300…) como secciones del proyecto, con material opcional; puede activar otra base |
 | `robot_new_project` | Crea un proyecto nuevo del tipo indicado y, con `path`, lo guarda con ese nombre (crea la carpeta si se pide) |
 | `robot_open_project` | Abre un `.rtd` existente |
+| `robot_restore_backup` | Restaura una copia de seguridad abriendo una copia de trabajo (sin tocar el respaldo) y, si `save_over_original=true`, guarda sobre la ruta original |
+
+Total: 51 herramientas (29 de solo lectura y 22 de escritura).
 
 Reglas de toda escritura:
 
@@ -140,9 +144,14 @@ Reglas de toda escritura:
 2. Si el modelo tiene resultados vigentes y el cambio los invalida, hace falta además
    `discard_results=true`. Las combinaciones no invalidan resultados; todo lo demás sí.
 3. Se valida antes de escribir y se relee lo escrito. Si algo no cuadra, la herramienta falla.
-4. No hay deshacer: guarda antes de cambios grandes. El borrado se niega a dejar el modelo
-   incoherente: no borra nudos que usan barras, casos que usa una combinación que se queda, ni
-   las cargas que Robot genera al repartir paneles.
+4. No hay deshacer en Robot: antes de aplicar cualquier escritura, cálculo o reemplazo de proyecto
+   abierto se guarda automáticamente una copia `.rtd` en `%LOCALAPPDATA%\robot_mcp\backups\`
+   (máximo 20 por proyecto; se desactiva con `ROBOT_MCP_BACKUP=0`). Si la escritura falla a medias
+   después de crear elementos (`robot_create_nodes`, `robot_create_bars`, `robot_create_panel`,
+   `robot_create_load_case`, `robot_create_combinations`, `robot_create_nec_combinations`,
+   `robot_add_steel_sections`), los revierte y reporta la copia en el error. El borrado se niega a
+   dejar el modelo incoherente: no borra nudos que usan barras, casos que usa una combinación que
+   se queda, ni las cargas que Robot genera al repartir paneles.
 
 `robot_new_project` y `robot_open_project` reemplazan el proyecto activo sin guardarlo: si hay uno
 abierto exigen `discard_current=true`. Los perfiles laminados se cargan con
@@ -161,7 +170,8 @@ Las listas largas están paginadas (`limit`, `offset`).
 |---|---|
 | `ROBOT_INTEROP_DLL` | Ruta de `Interop.RobotOM.dll` si no está en la instalación estándar |
 | `ROBOT_MCP_AUTOSTART=1` | El servidor arranca Robot si no está abierto (por defecto no lo hace) |
-| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 28) |
+| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 29) |
+| `ROBOT_MCP_BACKUP=0` | Desactiva las copias de seguridad automáticas `.rtd` antes de escribir/calcular |
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |
 
@@ -243,6 +253,17 @@ su losa de elementos finitos. Crea las combinaciones NEC y las relee. Comprueba:
 - La columna queda con la cuantía mínima.
 - Un panel nuevo con 3 kN/m² eleva la reacción a 420 kN.
 - Cada borrado y cada rechazo funcionan (33 comprobaciones, ~2 min).
+
+```bash
+.venv\Scripts\python.exe tests\backup_test.py
+.venv\Scripts\python.exe tests\deflection_test.py
+```
+
+Pruebas reales de copias de seguridad/restauración (`backup_test.py`) y de flecha absoluta en
+voladizo y viga biapoyada (`deflection_test.py`), ambas con Robot **cerrado**.
+
+Sin Robot (con objetos simulados y cuentas a mano): `tests\offline_design_test.py`,
+`tests\offline_backup_test.py` y `tests\offline_rollback_test.py`.
 
 ## Evaluación
 
@@ -346,6 +367,13 @@ valían; si se quiere repetir, hay que generar preguntas nuevas sobre el estado 
   las encuentran hasta asignarles el tipo. Los modelos que vienen de Revit sí traen el tipo.
 - **Mensajes de cálculo.** Si el cálculo deja avisos, Robot abre la ventana «Mensajes de
   cálculo». No bloquea, pero queda abierta.
+- **Flechas absolutas.** Con `reference='absolute'`, `robot_get_bar_deflections` consulta
+  `Deflections.Value(barra, caso, x)` en 11 estaciones (`0, 0.1 … 1`), suma los desplazamientos
+  nodales proyectados al eje local `z` (teniendo en cuenta `bar.Gamma`) e interpolados en `x`, y
+  devuelve el máximo y `x_uz_absolute`. Para voladizos reproduce el desplazamiento real de la punta.
+- **Copias de seguridad.** Robot no tiene API de deshacer; `SaveToFormat(I_PSF_RTD, path)` exporta
+  una copia sin cambiar `Project.FileName`. `robot_restore_backup` abre siempre una copia de trabajo
+  para no alterar el respaldo y, con `save_over_original=true`, guarda sobre la ruta original.
 - **Sin verificar:** área de paneles (`CalcArea` devolvió 0 en la prueba, por eso no se expone);
   la red de seguridad del arranque y la reparación del modo no interactivo tras un fallo, que no
   llegaron a dispararse; un cálculo que falle o tarde mucho; y la escritura sobre un modelo

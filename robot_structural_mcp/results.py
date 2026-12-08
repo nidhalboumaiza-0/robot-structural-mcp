@@ -23,6 +23,7 @@ MAX_READS = 600  # lecturas de resultado por llamada (~10 ms cada una por COM)
 
 FORCES = ("FX", "FY", "FZ", "MX", "MY", "MZ")
 DISPLACEMENTS = ("UX", "UY", "UZ", "RX", "RY", "RZ")
+DEFLECTION_STATIONS = tuple(k / 10 for k in range(11))
 
 
 def _force_dict(data: Any) -> dict[str, float]:
@@ -119,11 +120,15 @@ def _supported_nodes(s: Session, selection: str | None) -> Any:
     return supported
 
 
-def bar_local_z(start: tuple[float, float, float], end: tuple[float, float, float]) -> tuple[float, float, float]:
-    """Vector unitario del eje local z de una barra (asume Gamma = 0 en Robot).
+def bar_local_z(
+    start: tuple[float, float, float],
+    end: tuple[float, float, float],
+    gamma_deg: float = 0.0,
+) -> tuple[float, float, float]:
+    """Vector unitario del eje local z de una barra, considerando el ángulo Gamma (grados, IRobotBar.Gamma).
 
-    NOTA: el eje local z de barras verticales depende de la convención de Robot y debe
-    comprobarse contra un modelo real de Robot antes de usarlo en barras verticales.
+    NOTA: para barras verticales exactas la orientación de referencia con Gamma = 0 depende de Robot
+    y conviene verificarla contra un modelo real.
     """
     dx, dy, dz = end[0] - start[0], end[1] - start[1], end[2] - start[2]
     length = math.hypot(dx, dy, dz)
@@ -131,30 +136,39 @@ def bar_local_z(start: tuple[float, float, float], end: tuple[float, float, floa
         return (0.0, 0.0, 1.0)
     horiz = math.hypot(dx, dy)
     if horiz <= 1e-6 * length:
-        return (-1.0, 0.0, 0.0) if dz >= 0 else (1.0, 0.0, 0.0)
-    ex = (dx / length, dy / length, dz / length)
-    ey_x, ey_y = -ex[1] / (horiz / length), ex[0] / (horiz / length)
-    return (-ex[2] * ey_y, ex[2] * ey_x, ex[0] * ey_y - ex[1] * ey_x)
+        ey0 = (0.0, 1.0, 0.0)
+        ez0 = (-1.0, 0.0, 0.0) if dz >= 0 else (1.0, 0.0, 0.0)
+    else:
+        ex = (dx / length, dy / length, dz / length)
+        ey0 = (-ex[1] / (horiz / length), ex[0] / (horiz / length), 0.0)
+        ez0 = (-ex[2] * ey0[1], ex[2] * ey0[0], ex[0] * ey0[1] - ex[1] * ey0[0])
+    if not gamma_deg:
+        return ez0
+    rad = math.radians(gamma_deg)
+    c, s = math.cos(rad), math.sin(rad)
+    return (c * ez0[0] - s * ey0[0], c * ez0[1] - s * ey0[1], c * ez0[2] - s * ey0[2])
 
 
-def absolute_deflection_z(
-    chord_uz: float,
-    x_uz: float,
+def max_absolute_deflection_z(
+    station_uz: list[tuple[float, float]],
     disp_a: tuple[float, float, float],
     disp_b: tuple[float, float, float],
     start: tuple[float, float, float],
     end: tuple[float, float, float],
+    gamma_deg: float = 0.0,
 ) -> tuple[float, float]:
-    """Máxima flecha absoluta local z: max(|chord_uz + w_interp(x_uz)|, |w_a|, |w_b|) y su x (0..1).
-
-    Es exacta en los extremos (x = 0 y x = 1) y aproximada entre ellos (evalúa la flecha respecto
-    a la cuerda únicamente en x_uz). Asume Gamma = 0 en bar_local_z.
-    """
-    ez = bar_local_z(start, end)
+    """Máximo |UZ(x) + desplazamiento_extremos_local_z(x)| sobre las estaciones y su posición x (0..1)."""
+    ez = bar_local_z(start, end, gamma_deg)
     wa = disp_a[0] * ez[0] + disp_a[1] * ez[1] + disp_a[2] * ez[2]
     wb = disp_b[0] * ez[0] + disp_b[1] * ez[1] + disp_b[2] * ez[2]
-    w_mid = chord_uz + (1.0 - x_uz) * wa + x_uz * wb
-    return max(((abs(w_mid), x_uz), (abs(wa), 0.0), (abs(wb), 1.0)), key=lambda item: item[0])
+    best_abs = -1.0
+    best_x = 0.0
+    for x, chord_uz in station_uz:
+        val = abs(chord_uz + (1.0 - x) * wa + x * wb)
+        if val > best_abs:
+            best_abs = val
+            best_x = x
+    return best_abs, best_x
 
 
 def register(mcp: MCPServer) -> None:
@@ -301,7 +315,7 @@ def register(mcp: MCPServer) -> None:
             Literal["chord", "absolute"],
             Field(
                 description="'chord' (por defecto) = respecto a la cuerda entre extremos deformados (vigas biapoyadas/continuas). "
-                "'absolute' = max(|chord_uz + desplazamiento_extremos(x_uz)|, |w_a|, |w_b|) en eje local z (voladizos)."
+                "'absolute' = UZ(x) + desplazamiento de extremos en eje local z interpolado en x, evaluado en 11 estaciones (0..1, voladizos)."
             ),
         ] = "chord",
         limit: Limit = 50,
@@ -311,16 +325,16 @@ def register(mcp: MCPServer) -> None:
 
         Con reference='chord' (por defecto), mide respecto a la cuerda que une los extremos deformados:
         es la que corresponde en vigas entre apoyos o columnas para comparar con L/240, L/360 o L/480.
-        Con reference='absolute', evalúa max(|chord_uz + w_interp(x_uz)|, |w_a|, |w_b|) proyectando
-        los desplazamientos nodales sobre el eje local z de la barra: es exacta en los extremos
-        (x = 0 y x = 1, p. ej. punta de un voladizo) y aproximada en el tramo interior (porque Robot
-        solo entrega la flecha relativa máxima en x_uz). bar_local_z asume Gamma = 0, y los ejes
-        locales de barras verticales deben comprobarse contra Robot.
+        Con reference='absolute', consulta Deflections.Value(barra, caso, x) en 11 estaciones
+        equiespaciadas (0, 0.1 … 1), suma en cada una el desplazamiento nodal de los extremos
+        proyectado sobre el eje local z de la barra (con bar.Gamma) e interpolado en x, y devuelve
+        el máximo |absolute(x)| y su posición x_uz_absolute: úsalo en voladizos para obtener el
+        desplazamiento real de la punta o en vigas sobre apoyos deformables.
         Devuelve {results_status, reference, cases, total, count, offset, has_more, next_offset?,
         items:[{bar, length_m, by_case:[{case, uz_mm, uy_mm, x_uz, x_uz_absolute?, l_over_uz,
         passes?}]}], worst?}. uz es la flecha en el eje local z (vertical en vigas), uy la lateral;
         x_uz la posición relativa (0-1) del máximo respecto a la cuerda y x_uz_absolute (cuando
-        reference='absolute') la posición del máximo absoluto; l_over_uz = L/|uz|. Es la flecha
+        reference='absolute') la estación del máximo absoluto; l_over_uz = L/|uz|. Es la flecha
         elástica inmediata con la rigidez del modelo: para la diferida (ACI 24.2.4) multiplica la
         parte permanente por ξ/(1+50ρ'). Usa una combinación de servicio (SLS) o los casos por
         separado. Para limitarla a vigas, structural_type='BEAM'.
@@ -333,7 +347,7 @@ def register(mcp: MCPServer) -> None:
             col = s.structure.Bars.GetMany(bar_selection(s, selection, section, storey, structural_type))
             total = col.Count
             indexes = window(total, offset, limit)
-            per_bar = len(case_list) * (3 if reference == "absolute" else 1) + 2
+            per_bar = len(case_list) * (14 if reference == "absolute" else 1) + 2
             _check_budget(len(indexes), per_bar, "barras")
             nodes, deflections = s.structure.Nodes, res.Bars.Deflections
             displacements = res.Nodes.Displacements if reference == "absolute" else None
@@ -358,6 +372,7 @@ def register(mcp: MCPServer) -> None:
                 bar = om.IRobotBar(col.Get(i))
                 start_pt, end_pt = coords(int(bar.StartNode)), coords(int(bar.EndNode))
                 length = math.dist(start_pt, end_pt)
+                gamma = float(getattr(bar, "Gamma", 0.0) or 0.0) if reference == "absolute" else 0.0
                 by_case = []
                 for c in case_list:
                     value = deflections.MaxValue(bar.Number, c["number"])
@@ -365,7 +380,8 @@ def register(mcp: MCPServer) -> None:
                     if reference == "absolute":
                         da = disp(int(bar.StartNode), c["number"])
                         db = disp(int(bar.EndNode), c["number"])
-                        uz, x_abs = absolute_deflection_z(float(value.UZ), float(value.PosUZ), da, db, start_pt, end_pt)
+                        station_uz = [(x, float(deflections.Value(bar.Number, c["number"], x).UZ)) for x in DEFLECTION_STATIONS]
+                        uz, x_abs = max_absolute_deflection_z(station_uz, da, db, start_pt, end_pt, gamma)
                     else:
                         uz = abs(value.UZ)
                     row: dict[str, Any] = {
