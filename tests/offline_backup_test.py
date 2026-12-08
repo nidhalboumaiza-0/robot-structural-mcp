@@ -20,8 +20,8 @@ sys.path.insert(0, str(ROOT))
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
 from robot_structural_mcp import backups  # noqa: E402
-from robot_structural_mcp import robot_com as rc  # noqa: E402
 from robot_structural_mcp import server  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
 
 
 class FakeEnumVal:

@@ -23,8 +23,12 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from .robot_com import Session, on_robot, page, section_item
-from .schema import READ_ONLY, WRITE, DryRun, Limit, Offset
+from .core.connection import on_robot
+from .core.formatting import page
+from .core.guard import _execute
+from .core.labels import section_item
+from .core.schema import READ_ONLY, WRITE, DryRun, Limit, Offset
+from .core.session import Session
 
 _FAMILY = re.compile(r"^[^\d\s]+")  # 'IPE 200' -> 'IPE'; 'HEA 300' -> 'HEA'; 'L 50x5' -> 'L'
 _names_cache: dict[str, list[str]] = {}  # nombre de base -> perfiles (leerlos cuesta una llamada COM cada uno)
@@ -155,8 +159,6 @@ def register_read(mcp: MCPServer) -> None:
 
 
 def register_write(mcp: MCPServer) -> None:
-    from .writes import _execute  # aquí para no crear un ciclo de importación
-
     @mcp.tool(name="robot_add_steel_sections", title="Cargar perfiles laminados al proyecto", annotations=WRITE)
     async def robot_add_steel_sections(
         sections: Annotated[

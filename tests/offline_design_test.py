@@ -22,8 +22,9 @@ from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
 from robot_structural_mcp import design  # noqa: E402
 from robot_structural_mcp import results  # noqa: E402
-from robot_structural_mcp import robot_com as rc  # noqa: E402
 from robot_structural_mcp import server  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
+from robot_structural_mcp.core import geometry as cg  # noqa: E402
 
 
 class FakeEnumVal:
@@ -686,10 +687,10 @@ def test_section_overwrite_preserves_reduction() -> None:
 
 
 def test_is_column_rule() -> None:
-    assert rc.is_column((0.0, 0.0, 0.0), (0.0, 0.0, 3.0)) is True, "vertical -> columna"
-    assert rc.is_column((0.0, 0.0, 3.0), (5.0, 0.0, 3.0)) is False, "horizontal -> viga"
-    assert rc.is_column((0.0, 0.0, 0.0), (1.0, 0.0, math.tan(math.radians(60)))) is True, "60° -> columna"
-    assert rc.is_column((0.0, 0.0, 0.0), (1.0, 0.0, math.tan(math.radians(30)))) is False, "30° -> viga"
+    assert cg.is_column((0.0, 0.0, 0.0), (0.0, 0.0, 3.0)) is True, "vertical -> columna"
+    assert cg.is_column((0.0, 0.0, 3.0), (5.0, 0.0, 3.0)) is False, "horizontal -> viga"
+    assert cg.is_column((0.0, 0.0, 0.0), (1.0, 0.0, math.tan(math.radians(60)))) is True, "60° -> columna"
+    assert cg.is_column((0.0, 0.0, 0.0), (1.0, 0.0, math.tan(math.radians(30)))) is False, "30° -> viga"
 
     nodes = {
         1: FakeNode(1, 0, 0, 0),

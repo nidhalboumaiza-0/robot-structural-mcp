@@ -13,32 +13,24 @@ Entradas en m, cm, kN, kN/m y kN·m; la API trabaja en m, N y N·m.
 
 from __future__ import annotations
 
-import inspect
-import json
 import math
 import os
 import time
-from typing import Annotated, Any, Callable, Literal, Union
+from typing import Annotated, Any, Literal, Union
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
-from .backups import create_backup
-from .robot_com import (
-    Session,
-    canonical_selection,
-    enum_name,
-    generated_records,
-    is_column,
-    non_interactive,
-    num,
-    on_robot,
-    parse_selection,
-    project_labels,
-    section_item,
-)
-from .schema import OVERWRITE, WRITE, DiscardResults, DryRun
+from .core.backups import create_backup
+from .core.connection import on_robot
+from .core.formatting import enum_name, num
+from .core.geometry import GEO_TOL, bar_ends, is_column
+from .core.guard import _delete_created, _execute, _explicit_numbers, _free_numbers, _resolve, _usage
+from .core.interactive import non_interactive
+from .core.labels import generated_records, section_item
+from .core.schema import OVERWRITE, WRITE, DiscardResults, DryRun
+from .core.session import Session, canonical_selection, parse_selection
 
 NATURES = {
     "PERMANENT": "I_CN_PERMANENT",
@@ -203,152 +195,7 @@ def nec_combinations(
     return out
 
 
-# ---------- núcleo común ----------
-
-
-def _delete_created(s: Session, obj_type: Any, numbers: list[int]) -> list[int]:
-    """Borra elementos recién creados si un apply() falla a medias y devuelve los eliminados."""
-    if not numbers:
-        return []
-    ot = s.om.IRobotObjectType
-    attr = {
-        ot.I_OT_NODE: "Nodes",
-        ot.I_OT_BAR: "Bars",
-        ot.I_OT_PANEL: "Objects",
-        ot.I_OT_CASE: "Cases",
-    }[obj_type]
-    server = getattr(s.structure, attr)
-    sel = s.structure.Selections.Create(obj_type)
-    for number in numbers:
-        sel.AddOne(number)
-    server.DeleteMany(sel)
-    return [number for number in numbers if not server.Exist(number)]
-
-
-def _execute(
-    s: Session,
-    *,
-    dry_run: bool,
-    discard_results: bool,
-    plan: dict[str, Any],
-    apply: Callable[[], dict[str, Any]],
-    affects_results: bool = True,
-    tool: str | None = None,
-    rollback: Callable[[], list[Any]] | None = None,
-) -> dict[str, Any]:
-    """Devuelve el plan (ensayo) o aplica el cambio de forma segura y lo confirma."""
-    status = enum_name(s.structure.Results.Status)
-    invalidates = affects_results and status == "AVAILABLE"
-    head = {"dry_run": dry_run, "applied": False, "results_status_before": status, "invalidates_results": invalidates}
-    if dry_run:
-        extra = " y discard_results=true (los resultados actuales se pierden y habrá que recalcular)" if invalidates else ""
-        return {**head, **plan, "next_step": f"No se ha modificado nada. Para aplicar, repite con dry_run=false{extra}."}
-    if invalidates and not discard_results:
-        raise ToolError(
-            "El modelo tiene resultados vigentes y este cambio los invalida: habrá que recalcular. "
-            "No se ha modificado nada. Si el usuario está de acuerdo, repite con discard_results=true."
-        )
-    tool_name = tool
-    if not tool_name:
-        for frame in inspect.stack()[1:4]:
-            qual = getattr(frame.frame.f_code, "co_qualname", frame.function)
-            hit = next((part for part in qual.split(".") if part.startswith("robot_")), None)
-            if hit:
-                tool_name = hit
-                break
-        tool_name = tool_name or "write"
-    with non_interactive(s.app):
-        backup_path = create_backup(s, tool_name)
-        try:
-            outcome = apply()
-        except Exception as exc:
-            rolled_back: list[Any] = []
-            rollback_err = ""
-            if rollback is not None:
-                try:
-                    rolled_back = rollback()
-                except Exception as rb_exc:
-                    rollback_err = f" Error al revertir: {rb_exc}."
-            msg = str(getattr(exc, "Message", None) or exc)
-            rb_note = f' "rolled_back": {json.dumps(rolled_back, ensure_ascii=False)}.' if rolled_back else ""
-            if backup_path is not None:
-                raise ToolError(
-                    f"No se completó el cambio; el modelo puede haber quedado a medias. "
-                    f"Para volver atrás: robot_restore_backup con {backup_path}. "
-                    f"({msg}.{rb_note}{rollback_err})"
-                ) from exc
-            raise ToolError(f"No se completó el cambio ({msg}.{rb_note}{rollback_err})") from exc
-    out: dict[str, Any] = {**head, "applied": True, **plan, **outcome, "results_status_after": enum_name(s.structure.Results.Status)}
-    if backup_path is not None:
-        out["backup"] = backup_path
-    return out
-
-
-def _resolve(s: Session, obj_type: Any, text: str, what: str) -> tuple[Any, int, int]:
-    """Selección explícita -> (selección de Robot, cuántos existen, cuántos pedidos no existen)."""
-    if not text or not text.strip():
-        raise ToolError(f"Indica explícitamente qué {what} modificar (p. ej. '1to8'); aquí no se admite 'todos'.")
-    selection = s.select(obj_type, text)
-    count = selection.Count
-    if count == 0:
-        raise ToolError(f"Ninguno de los {what} '{text}' existe en el modelo.")
-    requested = sum((last - first) // step + 1 for first, last, step in parse_selection(text))
-    return selection, count, max(0, requested - count)
-
-
-def _free_numbers(server: Any, reserved: set[int]) -> Callable[[], int]:
-    """Generador de números libres consecutivos a partir de FreeNumber."""
-    state = {"next": int(server.FreeNumber)}
-
-    def take() -> int:
-        while state["next"] in reserved or server.Exist(state["next"]):
-            state["next"] += 1
-        reserved.add(state["next"])
-        return state["next"]
-
-    return take
-
-
-def _explicit_numbers(items: list[Any], server: Any, what: str, why: str) -> set[int]:
-    numbers = [item.number for item in items if item.number is not None]
-    repeated = sorted({n for n in numbers if numbers.count(n) > 1})
-    if repeated:
-        raise ToolError(f"Números de {what} repetidos en la petición: {repeated}.")
-    taken = [n for n in numbers if server.Exist(n)]
-    if taken:
-        raise ToolError(f"Ya existen los {what} {taken}. {why} Usa otros números u omítelos.")
-    return set(numbers)
-
-
-def _usage(s: Session, obj_type: Any, label_type: Any, text: str) -> dict[str, int]:
-    """Cuántos elementos de la selección tienen hoy cada etiqueta de ese tipo."""
-    usage = {}
-    for label in project_labels(s, label_type, only_used=True):
-        name = str(label.Name)
-        count = s.select(obj_type, text, label=(label_type, name)).Count
-        if count:
-            usage[name] = count
-    return usage
-
-
-GEO_TOL = 1e-3  # m
-
-
-def _bar_ends(s: Session, bars: Any) -> dict[int, tuple[tuple[float, float, float], tuple[float, float, float]]]:
-    """{barra: (inicio, fin)} en m para una selección de barras; lee cada nudo una sola vez."""
-    om, nodes, server = s.om, s.structure.Nodes, s.structure.Bars
-    points: dict[int, tuple[float, float, float]] = {}
-    out = {}
-    for i in range(1, bars.Count + 1):
-        bar = om.IRobotBar(server.Get(bars.Get(i)))
-        ends = []
-        for n in (int(bar.StartNode), int(bar.EndNode)):
-            if n not in points:
-                node = om.IRobotNode(nodes.Get(n))
-                points[n] = (float(node.X), float(node.Y), float(node.Z))
-            ends.append(points[n])
-        out[int(bar.Number)] = (ends[0], ends[1])
-    return out
+# ---------- núcleo común importado desde .core.guard y .core.geometry ----------
 
 
 def _axis_labels(count: int, style: str) -> list[str]:
@@ -490,6 +337,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
 
             return _execute(
                 s,
+                tool="robot_create_nodes",
                 dry_run=dry_run,
                 discard_results=discard_results,
                 plan={"to_create": to_create, "already_existing": existing},
@@ -578,6 +426,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
 
             return _execute(
                 s,
+                tool="robot_create_bars",
                 dry_run=dry_run,
                 discard_results=discard_results,
                 plan={"to_create": to_create},
@@ -689,7 +538,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 return {"section_after": after}
 
             return _execute(
-                s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=affected > 0
+                s, tool="robot_define_concrete_section", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=affected > 0
             )
 
         return await on_robot(work)
@@ -732,7 +581,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 return {"assigned": assigned}
 
             return _execute(
-                s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=plan["bars_changing"] > 0
+                s, tool="robot_assign_section", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=plan["bars_changing"] > 0
             )
 
         return await on_robot(work)
@@ -783,7 +632,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 return {}
 
             return _execute(
-                s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=affected > 0
+                s, tool="robot_define_support", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=affected > 0
             )
 
         return await on_robot(work)
@@ -825,7 +674,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                 return {"assigned": assigned}
 
             return _execute(
-                s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=plan["nodes_changing"] > 0
+                s, tool="robot_assign_support", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=plan["nodes_changing"] > 0
             )
 
         return await on_robot(work)
@@ -870,6 +719,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
 
             return _execute(
                 s,
+                tool="robot_create_load_case",
                 dry_run=dry_run,
                 discard_results=discard_results,
                 plan=plan,
@@ -981,7 +831,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                     raise ToolError(f"El caso tiene {after} cargas y se esperaban {before + len(writers)}; revísalo en Robot.")
                 return {"records_after": after}
 
-            return _execute(s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
+            return _execute(s, tool="robot_add_loads", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
 
         return await on_robot(work)
 
@@ -1123,6 +973,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
 
             return _execute(
                 s,
+                tool="robot_create_panel",
                 dry_run=dry_run,
                 discard_results=discard_results,
                 plan={"panel": panel_plan},
@@ -1194,7 +1045,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                     raise ToolError(f"Robot no borró {left[:30]}; revisa el modelo.")
                 return {"deleted": len(numbers)}
 
-            return _execute(s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=affects)
+            return _execute(s, tool="robot_delete_elements", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=affects)
 
         return await on_robot(work)
 
@@ -1249,7 +1100,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                     raise ToolError(f"El caso tiene {after} cargas y se esperaban {before - len(doomed)}; revísalo en Robot.")
                 return {"records_after": after}
 
-            return _execute(s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
+            return _execute(s, tool="robot_delete_loads", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
 
         return await on_robot(work)
 
@@ -1334,7 +1185,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                     raise ToolError(f"Robot no escribió el archivo {target}.")
                 return {"size_kb": round(os.path.getsize(target) / 1024)}
 
-            out = _execute(s, dry_run=dry_run, discard_results=False, plan=plan, apply=apply, affects_results=False)
+            out = _execute(s, tool="robot_save_project", dry_run=dry_run, discard_results=False, plan=plan, apply=apply, affects_results=False)
             out.pop("invalidates_results", None)
             return out
 
@@ -1380,7 +1231,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
             bar_type = om.IRobotObjectType.I_OT_BAR
             groups: list[list[int]] = [[] for _ in tops]
             unassigned = []
-            for number, (a, b) in _bar_ends(s, s.select(bar_type)).items():
+            for number, (a, b) in bar_ends(s, s.select(bar_type)).items():
                 z = max(a[2], b[2])
                 index = 0 if z <= bottoms[0] + GEO_TOL else next((i for i, t in enumerate(tops) if z <= t + GEO_TOL), None)
                 (groups[index] if index is not None else unassigned).append(number)
@@ -1419,7 +1270,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                     raise ToolError(f"Robot tiene {manager.Count} pisos en vez de {len(names_in)}; revísalo.")
                 return {}
 
-            return _execute(s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
+            return _execute(s, tool="robot_create_storeys", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
 
         return await on_robot(work)
 
@@ -1487,7 +1338,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                         raise ToolError(f"Robot guardó los ejes en {axis.upper()} distintos de lo pedido: {read}.")
                 return {"active": bool(manager.IsActive(index))}
 
-            return _execute(s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
+            return _execute(s, tool="robot_create_axis_grid", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply)
 
         return await on_robot(work)
 
@@ -1516,7 +1367,7 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
             chosen, count, not_found = _resolve(s, om.IRobotObjectType.I_OT_BAR, selection, "barras")
             current: dict[str, int] = {}
             target: dict[int, str] = {}
-            ends = _bar_ends(s, chosen) if structural_type == "AUTO" else {}
+            ends = bar_ends(s, chosen) if structural_type == "AUTO" else {}
             changing = 0
             for i in range(1, chosen.Count + 1):
                 number = chosen.Get(i)
@@ -1546,6 +1397,6 @@ def register(mcp: MCPServer) -> None:  # noqa: C901 - un registro por herramient
                     raise ToolError(f"Robot no cambió el tipo de {len(wrong)} barras (p. ej. {wrong[:5]}); revísalo en Robot.")
                 return {}
 
-            return _execute(s, dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=changing > 0)
+            return _execute(s, tool="robot_set_structural_type", dry_run=dry_run, discard_results=discard_results, plan=plan, apply=apply, affects_results=changing > 0)
 
         return await on_robot(work)

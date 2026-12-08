@@ -18,9 +18,12 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from .backups import create_backup
-from .robot_com import Session, enum_name, non_interactive, on_robot
-from .schema import OVERWRITE, DryRun
+from .core.backups import create_backup
+from .core.connection import on_robot
+from .core.formatting import enum_name
+from .core.interactive import non_interactive
+from .core.schema import OVERWRITE, DryRun
+from .core.session import Session
 
 ProjectType = Literal["FRAME_3D", "SHELL", "BUILDING", "FRAME_2D", "TRUSS_2D", "TRUSS_3D", "GRILLAGE", "PLATE"]
 

@@ -23,12 +23,15 @@ from . import checks
 from . import design
 from . import projects
 from . import results
-from . import robot_com as rc
 from . import writes
-from .robot_com import Session, canonical_selection, enum_name, num, on_robot, page, window
-from .robot_com import generated_records as _generated_records
-from .robot_com import project_labels as _labels
-from .schema import READ_ONLY, Limit, Offset, SectionFilter, Selection, StoreyFilter, StructuralTypeFilter
+from .core import connection as rc
+from .core.connection import on_robot
+from .core.formatting import enum_name, num, page, window
+from .core.labels import generated_records as _generated_records
+from .core.labels import project_labels as _labels
+from .core.labels import section_item as _section_item
+from .core.schema import READ_ONLY, Limit, Offset, SectionFilter, Selection, StoreyFilter, StructuralTypeFilter
+from .core.session import Session, bar_selection, canonical_selection
 
 logging.basicConfig(stream=sys.stderr, level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
 
@@ -206,7 +209,7 @@ async def robot_list_bars(
     def work(s: Session) -> dict[str, Any]:
         om = s.om
         lt = om.IRobotLabelType
-        col = s.structure.Bars.GetMany(rc.bar_selection(s, selection, section, storey, structural_type))
+        col = s.structure.Bars.GetMany(bar_selection(s, selection, section, storey, structural_type))
         total = col.Count
         items = []
         for i in window(total, offset, limit):
@@ -355,7 +358,7 @@ async def robot_list_sections(
 
     def work(s: Session) -> dict[str, Any]:
         lt = s.om.IRobotLabelType.I_LT_BAR_SECTION
-        items = [rc.section_item(s, label) for label in _labels(s, lt, only_used=only_used)]
+        items = [_section_item(s, label) for label in _labels(s, lt, only_used=only_used)]
         return {"total": len(items), "items": items}
 
     return await on_robot(work)
