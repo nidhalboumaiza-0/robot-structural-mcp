@@ -19,10 +19,16 @@ from ...core.session import Session
 from ._copy_helpers import all_node_coords as _all_node_coords
 from ._copy_helpers import copy_bar_props as _copy_bar_props
 from ._copy_helpers import duplicate_record as _duplicate_record
+from ._copy_helpers import extract_trapezoid_points as _extract_trapezoid_points
 from ._copy_helpers import find_coincident as _find_coincident
+from ._copy_helpers import restore_load_record as _restore_load_record
+from ._copy_helpers import slice_trapezoid as _slice_trapezoid
+from ._copy_helpers import snapshot_load_record as _snapshot_load_record
+from ._copy_helpers import trap_rel_id as _trap_rel_id
+from ._copy_helpers import write_trapezoid_points as _write_trapezoid_points
 
 _SPLIT_HINT = "Divide o interseca las barras manualmente en Robot (Edición > Dividir / Intersecar)."
-_SPLITTABLE_LOADS = {"BAR_UNIFORM", "BAR_DEAD", "BAR_FORCE_CONCENTRATED", "BAR_FORCE_CONCENTRATE"}
+_SPLITTABLE_LOADS = {"BAR_UNIFORM", "BAR_DEAD", "BAR_FORCE_CONCENTRATED", "BAR_FORCE_CONCENTRATE", "BAR_TRAPEZOIDALE"}
 _REL_DOFS = ("UX", "UY", "UZ", "RX", "RY", "RZ")
 _STIFF_ATTRS = ("KX", "KY", "KZ", "HX", "HY", "HZ")
 
@@ -97,6 +103,7 @@ def _inspect_bar_loads(s: Session, bar_cuts: dict[int, list[float]], bar_lengths
     cases = s.structure.Cases.GetAll()
     split_set = set(bar_cuts)
     plans: list[dict[str, Any]] = []
+    trap_rel_id: int | None = None
     for c_idx in range(1, cases.Count + 1):
         case = om.IRobotCase(cases.Get(c_idx))
         if enum_name(case.Type) != "SIMPLE":
@@ -120,20 +127,40 @@ def _inspect_bar_loads(s: Session, bar_cuts: dict[int, list[float]], bar_lengths
                     "repartir automáticamente al dividir barras. Quítala o divídela en Robot."
                 )
             keep_bars = [b for b in objs if b not in split_set]
-            per_bar: dict[int, list[tuple[int, float | None]]] = {}
+            per_bar: dict[int, list[tuple[int, Any]]] = {}
             for bn in hit_bars:
                 cuts = [0.0, *bar_cuts[bn], 1.0]
                 if kind in ("BAR_FORCE_CONCENTRATED", "BAR_FORCE_CONCENTRATE"):
                     pos = float(rec.GetValue(int(fcv.I_BFCRV_X)))
                     is_rel = bool(rec.GetValue(int(fcv.I_BFCRV_REL)))
-                    u = pos if is_rel else (pos / bar_lengths[bn])
-                    u = max(0.0, min(1.0, u))
+                    u = max(0.0, min(1.0, pos if is_rel else (pos / bar_lengths[bn])))
                     idx = next((k for k in range(len(cuts) - 1) if cuts[k] - 1e-9 <= u <= cuts[k + 1] + 1e-9), len(cuts) - 2)
                     local_u = (u - cuts[idx]) / max(1e-9, cuts[idx + 1] - cuts[idx])
                     per_bar[bn] = [(idx, num(max(0.0, min(1.0, local_u)), 6))]
+                elif kind == "BAR_TRAPEZOIDALE":
+                    if trap_rel_id is None:
+                        trap_rel_id = _trap_rel_id(om)
+                    tpts = _extract_trapezoid_points(om, rec, bar_lengths[bn], trap_rel_id)
+                    items = []
+                    for k, (t0, t1) in enumerate(zip(cuts, cuts[1:])):
+                        sliced = _slice_trapezoid(tpts, t0, t1, bar_lengths[bn])
+                        if sliced is not None:
+                            items.append((k, sliced))
+                    per_bar[bn] = items
                 else:
                     per_bar[bn] = [(k, None) for k in range(len(cuts) - 1)]
-            plans.append({"case": int(case.Number), "scase": scase, "record_index": r_idx, "rec": rec, "kind": kind, "keep_bars": keep_bars, "per_bar": per_bar})
+            plans.append(
+                {
+                    "case": int(case.Number),
+                    "scase": scase,
+                    "record_index": r_idx,
+                    "rec": rec,
+                    "kind": kind,
+                    "keep_bars": keep_bars,
+                    "per_bar": per_bar,
+                    "trap_rel_id": trap_rel_id,
+                }
+            )
     return plans
 
 
@@ -191,6 +218,7 @@ def _apply_split_plan(
     created_nodes, created_bars = [], []
     created_recs: list[tuple[Any, int]] = []
     saved_src_objs: list[tuple[Any, str]] = []
+    deleted_recs_backup: list[tuple[Any, dict[str, Any]]] = []
     deleted_bars_backup: list[tuple[int, int, int, Any]] = []
 
     def apply() -> dict[str, Any]:
@@ -218,25 +246,36 @@ def _apply_split_plan(
                     elbl = _ensure_split_release_label(s, rname, "end", rev)
                     if elbl:
                         dst_bar.SetLabel(lt.I_LT_BAR_RELEASE, elbl)
+        to_delete: list[tuple[Any, int, dict[str, Any]]] = []
+        fcv = om.IRobotBarForceConcentrateRecordValues
         for lp in load_plans:
             scase, src_rec = lp["scase"], lp["rec"]
-            fcv = om.IRobotBarForceConcentrateRecordValues
+            is_trap = lp["kind"] == "BAR_TRAPEZOIDALE"
             for old_bn, items in lp["per_bar"].items():
                 pieces = new_by_old[old_bn]
-                for p_idx, loc_u in items:
+                for p_idx, payload in items:
                     before_cnt = scase.Records.Count
-                    _duplicate_record(om, scase, src_rec, [pieces[p_idx]])
+                    _duplicate_record(om, scase, src_rec, [pieces[p_idx]], skip_values=tuple(range(8)) if is_trap else ())
                     if scase.Records.Count > before_cnt:
                         created_recs.append((scase, scase.Records.Count))
-                        if loc_u is not None:
+                        if payload is not None:
                             new_rec = scase.Records.Get(scase.Records.Count)
-                            new_rec.SetValue(int(fcv.I_BFCRV_REL), 1.0)
-                            new_rec.SetValue(int(fcv.I_BFCRV_X), loc_u)
-            saved_src_objs.append((src_rec, str(src_rec.Objects.ToText())))
+                            if is_trap:
+                                _write_trapezoid_points(om, new_rec, lp["trap_rel_id"], payload)
+                            else:
+                                new_rec.SetValue(int(fcv.I_BFCRV_REL), 1.0)
+                                new_rec.SetValue(int(fcv.I_BFCRV_X), payload)
             if lp["keep_bars"]:
+                saved_src_objs.append((src_rec, str(src_rec.Objects.ToText())))
                 src_rec.Objects.FromText(" ".join(str(x) for x in lp["keep_bars"]))
             else:
-                src_rec.Objects.Clear()
+                to_delete.append((scase, lp["record_index"], _snapshot_load_record(om, src_rec)))
+        for scase, d_idx, snap in sorted(to_delete, key=lambda item: item[1], reverse=True):
+            scase.Records.Delete(d_idx)
+            deleted_recs_backup.append((scase, snap))
+            for idx_c, (cr_sc, cr_idx) in enumerate(created_recs):
+                if cr_sc is scase and cr_idx > d_idx:
+                    created_recs[idx_c] = (cr_sc, cr_idx - 1)
         sel_del = s.structure.Selections.Create(om.IRobotObjectType.I_OT_BAR)
         for bn in sorted(bar_cuts):
             ob = om.IRobotBar(s.structure.Bars.Get(bn))
@@ -247,12 +286,15 @@ def _apply_split_plan(
 
     def rollback() -> list[Any]:
         reverted: list[Any] = []
-        for src_rec, old_txt in reversed(saved_src_objs):
-            src_rec.Objects.FromText(old_txt)
-        for scase, ridx in reversed(created_recs):
+        for scase, ridx in sorted(created_recs, key=lambda item: item[1], reverse=True):
             if ridx <= scase.Records.Count:
                 scase.Records.Delete(ridx)
                 reverted.append(f"load:{ridx}")
+        for src_rec, old_txt in reversed(saved_src_objs):
+            src_rec.Objects.FromText(old_txt)
+        for scase, snap in reversed(deleted_recs_backup):
+            _restore_load_record(om, scase, snap)
+            reverted.append(f"restore_load:{snap['objects']}")
         reverted.extend(_delete_created(s, om.IRobotObjectType.I_OT_BAR, created_bars))
         reverted.extend(_delete_created(s, om.IRobotObjectType.I_OT_NODE, created_nodes))
         return reverted

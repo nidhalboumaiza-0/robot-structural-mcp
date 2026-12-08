@@ -36,6 +36,7 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotThicknessType.I_TT_ORTHOTROPIC`, `IRobotThicknessOrthoType.I_TOT_ONE_SIDED_UNIDIR_RIBS`, `IRobotThicknessOrthoDirType.{I_TODT_DIR_X, I_TODT_DIR_Y}`, `IRobotThicknessOrthoData.{H, HA, A, B}`
     - `IRobotPanelCalcModelFinElemType.{I_PCMFET_SHELL, I_PCMFET_PLATE, I_PCMFET_MEMBRANE}`, `IRobotPanelCalcModelLoadTransfer.{I_PCMLT_FEM, I_PCMLT_SIMPLIFIED_ONE_WAY}`, `IRobotPanelCalcModelDiaphragm.{I_PCMD_RIGID, I_PCMD_FLEXIBLE}`
     - `IRobotObjectStructuralType.I_OST_WALL`
+    - `IRobotBarTrapezoidaleRecordValues.I_BTRV_RELATIVE`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
