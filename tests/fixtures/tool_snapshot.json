@@ -339,7 +339,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista las secciones de barra del proyecto con sus propiedades y cuántas barras las usan.\n\nDevuelve {total, items:[{name, shape, material, is_concrete, bars_count, b_cm?, h_cm?,\narea_cm2, ix_cm4, iy_cm4, iz_cm4, inertia_reduction?:{ix, iy, iz},\niy_stored_over_gross?, iz_stored_over_gross?}]}.\nb_cm/h_cm solo en secciones de hormigón. inertia_reduction son los coeficientes de\ninercia agrietada definidos en la sección (p. ej. 0.5 vigas / 0.8 columnas en NEC);\nsi no aparece, la sección no tiene reducción.\nOJO: iy_cm4/iz_cm4 son los valores que reporta la API y unas secciones los traen ya\nreducidos y otras brutos (i*_stored_over_gross = valor / (b·h³/12) en rectangulares de\nhormigón). Esa relación NO indica si el análisis aplica la reducción: en un edificio real\nuna sección con coeficiente 0.5 y relación 1.0 se analiza con la inercia reducida\n(comprobado recalculando con y sin coeficiente). No concluyas a partir de ella que la\nreducción falta; si hay que verificarlo, compara períodos o flechas en una copia.\n",
+      "description": "Lista las secciones de barra del proyecto con sus propiedades y cuántas barras las usan.\n\nDevuelve {total, items:[{name, shape, material, is_concrete, bars_count, b_cm?, h_cm?,\ndimensions_mm?, area_cm2, ix_cm4, iy_cm4, iz_cm4, it_cm4?, wel_y_cm3?, wel_z_cm3?,\nwpl_y_cm3?, wpl_z_cm3?, mass_kg_m?, inertia_reduction?:{ix, iy, iz},\niy_stored_over_gross?, iz_stored_over_gross?}]}.\nb_cm/h_cm solo en secciones de hormigón. inertia_reduction son los coeficientes de\ninercia agrietada definidos en la sección (p. ej. 0.5 vigas / 0.8 columnas en NEC);\nsi no aparece, la sección no tiene reducción.\nOJO: iy_cm4/iz_cm4 son los valores que reporta la API y unas secciones los traen ya\nreducidos y otras brutos (i*_stored_over_gross = valor / (b·h³/12) en rectangulares de\nhormigón). Esa relación NO indica si el análisis aplica la reducción: en un edificio real\nuna sección con coeficiente 0.5 y relación 1.0 se analiza con la inercia reducida\n(comprobado recalculando con y sin coeficiente). No concluyas a partir de ella que la\nreducción falta; si hay que verificarlo, compara períodos o flechas en una copia.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -4181,6 +4181,17 @@
             "description": "DXF: mapa capa -> sección existente en Robot, p. ej. {'POTEAUX':'HEA 200'}.",
             "title": "Layer Map"
           },
+          "plane": {
+            "default": "xy",
+            "description": "DXF: plano del dibujo respecto al modelo ('xy' planta, 'xz' alzado Y=z, 'yz' lateral X=z).",
+            "enum": [
+              "xy",
+              "xz",
+              "yz"
+            ],
+            "title": "Plane",
+            "type": "string"
+          },
           "merge_existing": {
             "default": false,
             "description": "true = reutiliza barras coincidentes con el modelo actual; false = rechaza solapes.",
@@ -4589,19 +4600,27 @@
         "idempotent_hint": false,
         "open_world_hint": false
       },
-      "description": "Carga perfiles laminados del catálogo de Robot como secciones del proyecto (como «Nueva sección > Estándar»).\n\nNo asigna los perfiles a ninguna barra: hazlo luego con robot_assign_section o al crear barras.\nNo invalida resultados. Los que ya son secciones del proyecto no se tocan (already_in_project).\nFalla sin cargar nada si algún nombre no está en el catálogo; el error sugiere nombres parecidos.\nDevuelve {dry_run, applied, …, database, to_load:[{name, database}], already_in_project,\nnext_step? | loaded:[{name, area_cm2, iy_cm4, iz_cm4, material}]}.\n",
+      "description": "Carga perfiles laminados del catálogo de Robot como secciones del proyecto (como «Nueva sección > Estándar»).\n\nNo asigna los perfiles a ninguna barra: hazlo luego con robot_assign_section o al crear barras.\nNo invalida resultados. Los que ya son secciones del proyecto no se tocan (already_in_project / skipped).\nFalla sin cargar nada si algún nombre o extremo de range no está en el catálogo; el error sugiere nombres parecidos.\nDevuelve {dry_run, applied, …, database, to_load:[{name, database}], already_in_project, added, skipped, not_found,\nnext_step? | loaded:[{name, area_cm2, iy_cm4, iz_cm4, material}]}.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
           "sections": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "maxItems": 100,
+                "minItems": 1,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
             "description": "Perfiles del catálogo, p. ej. ['IPE 200', 'HEA 300', 'UPN 160']. Se aceptan sin espacio ('IPE200').",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 100,
-            "minItems": 1,
-            "title": "Sections",
-            "type": "array"
+            "title": "Sections"
           },
           "database": {
             "anyOf": [
@@ -4640,12 +4659,633 @@
             "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
             "title": "Dry Run",
             "type": "boolean"
+          },
+          "range": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Rango en orden de catálogo, p. ej. 'HEA 100..HEA 400' o 'HEA 100..400'. Omitir los ya cargados.",
+            "title": "Range"
+          }
+        },
+        "title": "robot_add_steel_sectionsArguments"
+      }
+    },
+    {
+      "name": "robot_define_steel_section",
+      "title": "Definir sección metálica paramétrica",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Crea o redefine una sección metálica paramétrica desde sus dimensiones en mm y compara con cálculo analítico.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Nombre de la sección metálica.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "shape": {
+            "description": "Forma paramétrica: i | box | tube | angle | channel.",
+            "enum": [
+              "i",
+              "box",
+              "tube",
+              "angle",
+              "channel"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "h_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Canto total h en mm (i, box, channel, angle).",
+            "title": "H Mm"
+          },
+          "b_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Ancho de ala b en mm (i, box, channel, angle).",
+            "title": "B Mm"
+          },
+          "tw_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor de alma tw en mm.",
+            "title": "Tw Mm"
+          },
+          "tf_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor de ala tf en mm.",
+            "title": "Tf Mm"
+          },
+          "t_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor uniforme t en mm (tube, o box/angle si paredes iguales).",
+            "title": "T Mm"
+          },
+          "d_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Diámetro exterior d en mm (solo shape='tube').",
+            "title": "D Mm"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Material existente (robot_list_materials con only_used=false).",
+            "title": "Material"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite redefinir una sección existente.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
           }
         },
         "required": [
-          "sections"
+          "name",
+          "shape"
         ],
-        "title": "robot_add_steel_sectionsArguments"
+        "title": "robot_define_steel_sectionArguments"
+      }
+    },
+    {
+      "name": "robot_define_concrete_shape",
+      "title": "Definir sección de hormigón (T, L, circular)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Crea o redefine secciones de hormigón en T, L, circular o rectangular manteniendo factores de rigidez.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Nombre de la sección de hormigón.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "shape": {
+            "description": "Forma: rectangular | t | l | circular | hollow_circular.",
+            "enum": [
+              "rectangular",
+              "t",
+              "l",
+              "circular",
+              "hollow_circular"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "kind": {
+            "default": "beam",
+            "description": "Solo para rectangular: beam | column.",
+            "enum": [
+              "beam",
+              "column"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "b_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 500,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Ancho b en cm (rectangular).",
+            "title": "B Cm"
+          },
+          "h_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 500,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Altura total h en cm (rectangular, t, l).",
+            "title": "H Cm"
+          },
+          "bf_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 1000,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Ancho de ala bf en cm (t, l).",
+            "title": "Bf Cm"
+          },
+          "hf_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 500,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor de ala hf en cm (t, l).",
+            "title": "Hf Cm"
+          },
+          "bw_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 500,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Ancho de nervio bw en cm (t, l).",
+            "title": "Bw Cm"
+          },
+          "side": {
+            "default": "right",
+            "description": "Lado del ala respecto al alma en forma 'l'.",
+            "enum": [
+              "left",
+              "right"
+            ],
+            "title": "Side",
+            "type": "string"
+          },
+          "d_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 500,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Diámetro exterior d en cm (circular).",
+            "title": "D Cm"
+          },
+          "di_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 500,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Diámetro interior en cm (solo informativo; Robot RC no lo soporta).",
+            "title": "Di Cm"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Material existente (robot_list_materials).",
+            "title": "Material"
+          },
+          "iy_factor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Factor de inercia agrietada Iy.",
+            "title": "Iy Factor"
+          },
+          "iz_factor": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 1,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Factor de inercia agrietada Iz.",
+            "title": "Iz Factor"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite redefinir una sección existente.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "shape"
+        ],
+        "title": "robot_define_concrete_shapeArguments"
+      }
+    },
+    {
+      "name": "robot_define_timber_section",
+      "title": "Definir sección rectangular de madera",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Define una sección rectangular de madera (I_BSST_WOOD_RECT) con material opcional y verificación geométrica.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Nombre de la sección de madera.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "b_cm": {
+            "description": "Ancho b en cm.",
+            "exclusiveMinimum": 0,
+            "maximum": 300,
+            "title": "B Cm",
+            "type": "number"
+          },
+          "h_cm": {
+            "description": "Canto h en cm.",
+            "exclusiveMinimum": 0,
+            "maximum": 300,
+            "title": "H Cm",
+            "type": "number"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Material de madera existente (p. ej. GL24h / C24).",
+            "title": "Material"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite redefinir una sección existente.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "b_cm",
+          "h_cm"
+        ],
+        "title": "robot_define_timber_sectionArguments"
+      }
+    },
+    {
+      "name": "robot_define_tapered_section",
+      "title": "Definir sección de canto variable",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Define una sección de canto variable (acartelada) en I o rectangular mediante CreateNonstd(0) y CreateNonstd(1).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Nombre de la sección variable/acartelada.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "shape": {
+            "description": "Forma variable: i | rectangular.",
+            "enum": [
+              "i",
+              "rectangular"
+            ],
+            "title": "Shape",
+            "type": "string"
+          },
+          "h_start_mm": {
+            "description": "Canto inicial h1 en mm.",
+            "exclusiveMinimum": 0,
+            "title": "H Start Mm",
+            "type": "number"
+          },
+          "b_start_mm": {
+            "description": "Ancho inicial b1 en mm.",
+            "exclusiveMinimum": 0,
+            "title": "B Start Mm",
+            "type": "number"
+          },
+          "h_end_mm": {
+            "description": "Canto final h2 en mm.",
+            "exclusiveMinimum": 0,
+            "title": "H End Mm",
+            "type": "number"
+          },
+          "b_end_mm": {
+            "description": "Ancho final b2 en mm.",
+            "exclusiveMinimum": 0,
+            "title": "B End Mm",
+            "type": "number"
+          },
+          "tw_start_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor de alma inicial tw1 en mm (shape='i').",
+            "title": "Tw Start Mm"
+          },
+          "tf_start_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor de ala inicial tf1 en mm (shape='i').",
+            "title": "Tf Start Mm"
+          },
+          "tw_end_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor de alma final tw2 en mm (shape='i').",
+            "title": "Tw End Mm"
+          },
+          "tf_end_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor de ala final tf2 en mm (shape='i').",
+            "title": "Tf End Mm"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Material existente (robot_list_materials).",
+            "title": "Material"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite redefinir una sección existente.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "shape",
+          "h_start_mm",
+          "b_start_mm",
+          "h_end_mm",
+          "b_end_mm"
+        ],
+        "title": "robot_define_tapered_sectionArguments"
       }
     },
     {
@@ -5896,7 +6536,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista las secciones de barra del proyecto con sus propiedades y cuántas barras las usan.\n\nDevuelve {total, items:[{name, shape, material, is_concrete, bars_count, b_cm?, h_cm?,\narea_cm2, ix_cm4, iy_cm4, iz_cm4, inertia_reduction?:{ix, iy, iz},\niy_stored_over_gross?, iz_stored_over_gross?}]}.\nb_cm/h_cm solo en secciones de hormigón. inertia_reduction son los coeficientes de\ninercia agrietada definidos en la sección (p. ej. 0.5 vigas / 0.8 columnas en NEC);\nsi no aparece, la sección no tiene reducción.\nOJO: iy_cm4/iz_cm4 son los valores que reporta la API y unas secciones los traen ya\nreducidos y otras brutos (i*_stored_over_gross = valor / (b·h³/12) en rectangulares de\nhormigón). Esa relación NO indica si el análisis aplica la reducción: en un edificio real\nuna sección con coeficiente 0.5 y relación 1.0 se analiza con la inercia reducida\n(comprobado recalculando con y sin coeficiente). No concluyas a partir de ella que la\nreducción falta; si hay que verificarlo, compara períodos o flechas en una copia.\n",
+      "description": "Lista las secciones de barra del proyecto con sus propiedades y cuántas barras las usan.\n\nDevuelve {total, items:[{name, shape, material, is_concrete, bars_count, b_cm?, h_cm?,\ndimensions_mm?, area_cm2, ix_cm4, iy_cm4, iz_cm4, it_cm4?, wel_y_cm3?, wel_z_cm3?,\nwpl_y_cm3?, wpl_z_cm3?, mass_kg_m?, inertia_reduction?:{ix, iy, iz},\niy_stored_over_gross?, iz_stored_over_gross?}]}.\nb_cm/h_cm solo en secciones de hormigón. inertia_reduction son los coeficientes de\ninercia agrietada definidos en la sección (p. ej. 0.5 vigas / 0.8 columnas en NEC);\nsi no aparece, la sección no tiene reducción.\nOJO: iy_cm4/iz_cm4 son los valores que reporta la API y unas secciones los traen ya\nreducidos y otras brutos (i*_stored_over_gross = valor / (b·h³/12) en rectangulares de\nhormigón). Esa relación NO indica si el análisis aplica la reducción: en un edificio real\nuna sección con coeficiente 0.5 y relación 1.0 se analiza con la inercia reducida\n(comprobado recalculando con y sin coeficiente). No concluyas a partir de ella que la\nreducción falta; si hay que verificarlo, compara períodos o flechas en una copia.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
