@@ -119,8 +119,12 @@ Escritura (`domains/*/write.py`):
 | `robot_create_bars` | Crea barras entre nudos existentes, con sección opcional |
 | `robot_define_concrete_section` | Crea o redefine una sección rectangular de hormigón con inercia agrietada (`overwrite=true` conserva los factores omitidos salvo con `remove_reduction=true`) |
 | `robot_assign_section` | Asigna una sección a barras |
-| `robot_define_support` | Crea o redefine un tipo de apoyo rígido |
+| `robot_define_support` | Crea o redefine un apoyo nodal rígido, elástico (`KX..HZ`), inclinado (`alpha/beta/gamma`) o unidireccional (`one_way`) |
 | `robot_assign_support` | Asigna un apoyo a nudos |
+| `robot_assign_line_support` | Asigna apoyos lineales a bordes de panel (`I_LT_EDGE_SUPPORT`) o lecho elástico en barras |
+| `robot_define_elastic_ground` | Define un terreno elástico de Winkler (`Kz` en kN/m³) sobre un espesor de panel |
+| `robot_assign_planar_support` | Asigna una definición de terreno elástico de Winkler a paneles de cimentación |
+| `robot_remove_support` | Retira apoyos de nudos, bordes, losas o barras con protección ante mecanismos y borrado opcional de etiquetas |
 | `robot_create_load_case` | Crea un caso simple estático |
 | `robot_add_loads` | Añade peso propio, fuerzas en nudos, cargas repartidas en barras o cargas superficiales en paneles |
 | `robot_create_combinations` | Crea combinaciones manuales con sus factores |
@@ -160,7 +164,7 @@ Escritura (`domains/*/write.py`):
 | `robot_generate_structure` | Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote |
 | `robot_import_geometry` | Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia |
 
-Total: 76 herramientas (32 de solo lectura y 44 de escritura).
+Total: 80 herramientas (32 de solo lectura y 48 de escritura).
 
 Reglas de toda escritura:
 

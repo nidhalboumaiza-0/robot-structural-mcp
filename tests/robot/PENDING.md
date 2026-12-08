@@ -44,6 +44,12 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotBarSectionNonstdDataValue.{I_BSNDV_I_*, I_BSNDV_BOX_*, I_BSNDV_TUBE_*, I_BSNDV_C_*, I_BSNDV_L_*, I_BSNDV_RECT_B, I_BSNDV_RECT_H}`
     - `IRobotBarSectionConcreteDataValue.{I_BSCDV_BEAM_BF, I_BSCDV_BEAM_HF, I_BSCDV_COL_DE}`
     - Optional read-back enrichment members in `IRobotBarSectionDataValue`: `I_BSDV_D, I_BSDV_BF, I_BSDV_TW, I_BSDV_TF, I_BSDV_VY, I_BSDV_VPY, I_BSDV_VZ, I_BSDV_VPZ, I_BSDV_WPLY, I_BSDV_WPLZ, I_BSDV_WEIGHT`
+  - Confirm Phase 4 `# API: unverified` members against the real RobotOM assembly:
+    - `IRobotNodeSupportData`: `KX`, `KY`, `KZ`, `HX`, `HY`, `HZ`, `Alpha`, `Beta`, `Gamma`, `SetOneDir`, `GetOneDir`
+    - `IRobotNodeSupportFixingDirection`: `I_NSFD_UX`, `I_NSFD_UY`, `I_NSFD_UZ`, `I_NSFD_RX`, `I_NSFD_RY`, `I_NSFD_RZ`
+    - `IRobotNodeSupportOneDirectionFixingType`: `I_NSODFT_NONE`, `I_NSODFT_PLUS`, `I_NSODFT_MINUS`
+    - `IRobotObjPartMain.Edges`, `IRobotObjEdge.{HasLabel, GetLabelName, SetLabel, RemoveLabel}`
+    - `IRobotThicknessData`: `ElasticFoundation`, `Uplift`; `IRobotThicknessUpliftType.{I_TUT_PLUS, I_TUT_MINUS}`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
@@ -59,3 +65,4 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 - [ ] `.venv\Scripts\python.exe tests\robot\geometry_ops_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\generate_import_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\sections_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\supports_test.py`
