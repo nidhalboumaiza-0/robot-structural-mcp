@@ -35,6 +35,86 @@
       }
     },
     {
+      "name": "robot_list_backups",
+      "title": "Listar copias de seguridad",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista las copias de seguridad automáticas (.rtd), de la más reciente a la más antigua.\n\nDevuelve {backup_dir, project?, total, count, offset, has_more, next_offset?, items:[{project,\nfile, path, time, tool, size_kb, size_bytes, original_file?}]}. Pasa 'path' a\nrobot_restore_backup para restaurar una copia.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre del proyecto o carpeta de respaldo. Omitir = proyecto activo en Robot (o todos si Robot está cerrado).",
+            "title": "Project"
+          },
+          "limit": {
+            "default": 20,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_list_backupsArguments"
+      }
+    },
+    {
+      "name": "robot_get_preferences",
+      "title": "Leer preferencias del proyecto",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lee las preferencias del proyecto: unidades de visualización, normas activas y bases de datos.\n\nDevuelve {display_units, api_units_note, codes:{steel, steel_connections, timber, rc_real,\nrc_theoretical, foundations, snow_wind, seismic, moving_loads, combinations},\nmaterials_database, sections_databases_active, sections_databases_available?}.\nLas preferencias de visualización no cambian las unidades SI internas del servidor.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_get_preferencesArguments"
+      }
+    },
+    {
+      "name": "robot_get_project_properties",
+      "title": "Leer propiedades del proyecto",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lee las propiedades administrativas e identificadores del proyecto abierto en Robot.\n\nDevuelve {project_name, file, structure_type, unique_id, is_active, author, address, comments,\nwritable_fields, api_limitations}. En RobotOM, author/address/comments siempre son null y todos\nlos campos expuestos por IRobotProject son de solo lectura.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_get_project_propertiesArguments"
+      }
+    },
+    {
       "name": "robot_list_nodes",
       "title": "Listar nudos",
       "annotations": {
@@ -266,7 +346,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista materiales del proyecto con sus propiedades mecánicas.\n\nDevuelve {total, items:[{name, used_by, type (STEEL | CONCRETE | ...), e_mpa, poisson,\nunit_weight_kn_m3, strength_mpa}]}. used_by indica dónde se usa: 'bars', 'sections',\n'panel_thicknesses'. strength_mpa es la resistencia característica que Robot guarda\nen el material (f'c en hormigón, fy en acero).\n",
+      "description": "Lista materiales del proyecto con sus propiedades mecánicas.\n\nDevuelve {total, items:[{name, used_by, type (STEEL | CONCRETE | ...), e_mpa, poisson,\nunit_weight_kn_m3, strength_mpa, thermal_coeff?, tensile_strength_mpa?}]}. used_by indica dónde\nse usa: 'bars', 'sections', 'panel_thicknesses'. strength_mpa es la resistencia característica\nque Robot guarda en el material (f'c en hormigón, fy en acero).\n",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -302,6 +382,102 @@
           }
         },
         "title": "robot_list_thicknessesArguments"
+      }
+    },
+    {
+      "name": "robot_list_section_databases",
+      "title": "Bases de datos de perfiles (catálogos)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista las bases de datos de secciones activas en el proyecto (catálogos de perfiles laminados).\n\nDevuelve {total, items:[{priority, name, sections_count?}]}. priority 1 es la primera en\nque Robot busca un perfil por nombre. Ejemplos de bases: EURO (perfiles europeos IPE, HEA,\nHEB, UPN…), ARCLR (ArcelorMittal), AISC (W, HSS…), RCAT (catálogo francés). Para ver qué\nperfiles tiene una base usa robot_list_catalog_sections; para cargarlos al proyecto,\nrobot_add_steel_sections.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "count_sections": {
+            "default": false,
+            "description": "true = contar los perfiles de cada base (la primera vez puede tardar unos segundos por base).",
+            "title": "Count Sections",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_list_section_databasesArguments"
+      }
+    },
+    {
+      "name": "robot_list_catalog_sections",
+      "title": "Perfiles laminados de un catálogo",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Perfiles laminados disponibles en los catálogos de Robot, para elegirlos antes de cargarlos.\n\nSin family_filter ni search devuelve solo el resumen {databases:[{name, families:{familia: n}}]},\npara no listar miles de perfiles. Con filtro devuelve {total, count, offset, has_more,\nnext_offset?, items:[{name, family, database, in_project}]}; in_project=true si ya es una\nsección del proyecto. Los nombres son los exactos de Robot (p. ej. 'IPE 200'): pásalos tal\ncual a robot_add_steel_sections.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Base de datos (robot_list_section_databases). Omitir = todas las activas.",
+            "title": "Database"
+          },
+          "family_filter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Familia de perfil: 'IPE', 'HEA', 'HEB', 'UPN', 'L', 'W'… Omitir = solo el resumen de familias.",
+            "title": "Family Filter"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Texto contenido en el nombre, sin importar espacios ni mayúsculas, p. ej. '200'.",
+            "title": "Search"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_list_catalog_sectionsArguments"
       }
     },
     {
@@ -1446,116 +1622,129 @@
       }
     },
     {
-      "name": "robot_list_section_databases",
-      "title": "Bases de datos de perfiles (catálogos)",
+      "name": "robot_new_project",
+      "title": "Crear un proyecto nuevo",
       "annotations": {
         "title": null,
-        "read_only_hint": true,
-        "destructive_hint": false,
+        "read_only_hint": false,
+        "destructive_hint": true,
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista las bases de datos de secciones activas en el proyecto (catálogos de perfiles laminados).\n\nDevuelve {total, items:[{priority, name, sections_count?}]}. priority 1 es la primera en\nque Robot busca un perfil por nombre. Ejemplos de bases: EURO (perfiles europeos IPE, HEA,\nHEB, UPN…), ARCLR (ArcelorMittal), AISC (W, HSS…), RCAT (catálogo francés). Para ver qué\nperfiles tiene una base usa robot_list_catalog_sections; para cargarlos al proyecto,\nrobot_add_steel_sections.\n",
+      "description": "Crea un proyecto nuevo y vacío en Robot y, si se da 'path', lo guarda con ese nombre de archivo.\n\nReemplaza el proyecto activo (ver discard_current). Devuelve {dry_run, applied, current:{active,\nname?, file?, type?}, new:{structure_type, file?, creates_folder}, next_step? | project_after}.\nDespués del ensayo, aplica con dry_run=false. Unidades, normas y bases de perfiles quedan con\nlas preferencias por defecto de Robot.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "count_sections": {
+          "structure_type": {
+            "default": "SHELL",
+            "description": "Tipo de estructura: SHELL (barras y paneles, el más general), BUILDING (edificio), FRAME_3D (pórtico espacial, solo barras), FRAME_2D, TRUSS_2D/3D (celosías), GRILLAGE (emparrillado), PLATE (placa).",
+            "enum": [
+              "FRAME_3D",
+              "SHELL",
+              "BUILDING",
+              "FRAME_2D",
+              "TRUSS_2D",
+              "TRUSS_3D",
+              "GRILLAGE",
+              "PLATE"
+            ],
+            "title": "Structure Type",
+            "type": "string"
+          },
+          "path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Ruta del archivo a crear, p. ej. 'C:/Proyectos/Nave/nave_industrial.rtd' (.rtd se añade si falta). Omitir = proyecto sin guardar.",
+            "title": "Path"
+          },
+          "create_folder": {
             "default": false,
-            "description": "true = contar los perfiles de cada base (la primera vez puede tardar unos segundos por base).",
-            "title": "Count Sections",
+            "description": "true = crear la carpeta de 'path' si no existe.",
+            "title": "Create Folder",
+            "type": "boolean"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = reemplazar un archivo .rtd que ya exista en 'path'.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "discard_current": {
+            "default": false,
+            "description": "Obligatorio true si ya hay un proyecto abierto: se cierra SIN GUARDAR (guárdalo antes con robot_save_project si hace falta). Ponlo solo con el acuerdo expreso del usuario.",
+            "title": "Discard Current",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
             "type": "boolean"
           }
         },
-        "title": "robot_list_section_databasesArguments"
+        "title": "robot_new_projectArguments"
       }
     },
     {
-      "name": "robot_list_catalog_sections",
-      "title": "Perfiles laminados de un catálogo",
+      "name": "robot_open_project",
+      "title": "Abrir un proyecto",
       "annotations": {
         "title": null,
-        "read_only_hint": true,
-        "destructive_hint": false,
+        "read_only_hint": false,
+        "destructive_hint": true,
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Perfiles laminados disponibles en los catálogos de Robot, para elegirlos antes de cargarlos.\n\nSin family_filter ni search devuelve solo el resumen {databases:[{name, families:{familia: n}}]},\npara no listar miles de perfiles. Con filtro devuelve {total, count, offset, has_more,\nnext_offset?, items:[{name, family, database, in_project}]}; in_project=true si ya es una\nsección del proyecto. Los nombres son los exactos de Robot (p. ej. 'IPE 200'): pásalos tal\ncual a robot_add_steel_sections.\n",
+      "description": "Abre un proyecto .rtd existente en Robot, en lugar del activo.\n\nDevuelve {dry_run, applied, current, open:{file, size_kb}, next_step? | project_after:{active,\nname, file, type}, results_status}. Si el archivo pedido ya es el proyecto activo, no hace nada.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "database": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Base de datos (robot_list_section_databases). Omitir = todas las activas.",
-            "title": "Database"
+          "path": {
+            "description": "Ruta del archivo .rtd a abrir, p. ej. 'C:/Proyectos/Nave/nave_industrial.rtd'.",
+            "title": "Path",
+            "type": "string"
           },
-          "family_filter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Familia de perfil: 'IPE', 'HEA', 'HEB', 'UPN', 'L', 'W'… Omitir = solo el resumen de familias.",
-            "title": "Family Filter"
+          "discard_current": {
+            "default": false,
+            "description": "Obligatorio true si ya hay un proyecto abierto: se cierra SIN GUARDAR (guárdalo antes con robot_save_project si hace falta). Ponlo solo con el acuerdo expreso del usuario.",
+            "title": "Discard Current",
+            "type": "boolean"
           },
-          "search": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Texto contenido en el nombre, sin importar espacios ni mayúsculas, p. ej. '200'.",
-            "title": "Search"
-          },
-          "limit": {
-            "default": 100,
-            "description": "Máximo de elementos a devolver (1-500).",
-            "maximum": 500,
-            "minimum": 1,
-            "title": "Limit",
-            "type": "integer"
-          },
-          "offset": {
-            "default": 0,
-            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
-            "minimum": 0,
-            "title": "Offset",
-            "type": "integer"
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
           }
         },
-        "title": "robot_list_catalog_sectionsArguments"
+        "required": [
+          "path"
+        ],
+        "title": "robot_open_projectArguments"
       }
     },
     {
-      "name": "robot_list_backups",
-      "title": "Listar copias de seguridad",
+      "name": "robot_save_project",
+      "title": "Guardar el proyecto",
       "annotations": {
         "title": null,
-        "read_only_hint": true,
-        "destructive_hint": false,
+        "read_only_hint": false,
+        "destructive_hint": true,
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista las copias de seguridad automáticas (.rtd), de la más reciente a la más antigua.\n\nDevuelve {backup_dir, project?, total, count, offset, has_more, next_offset?, items:[{project,\nfile, path, time, tool, size_kb, size_bytes, original_file?}]}. Pasa 'path' a\nrobot_restore_backup para restaurar una copia.\n",
+      "description": "Guarda el proyecto en disco: sobre su archivo actual o, con path, como archivo nuevo.\n\nDevuelve {dry_run, applied, action (save | save_as), file, file_exists, next_step? |\nsize_kb, results_status_after}. Guardar sobre el archivo actual reemplaza la versión en\ndisco: hazlo solo si el usuario lo pidió. 'Guardar como' deja el proyecto de Robot\napuntando al archivo nuevo.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
-          "project": {
+          "path": {
             "anyOf": [
               {
                 "type": "string"
@@ -1565,26 +1754,316 @@
               }
             ],
             "default": null,
-            "description": "Nombre del proyecto o carpeta de respaldo. Omitir = proyecto activo en Robot (o todos si Robot está cerrado).",
-            "title": "Project"
+            "description": "Ruta .rtd para 'guardar como'. Omitir = guardar sobre el archivo actual del proyecto.",
+            "title": "Path"
           },
-          "limit": {
-            "default": 20,
-            "description": "Máximo de elementos a devolver (1-500).",
-            "maximum": 500,
-            "minimum": 1,
-            "title": "Limit",
-            "type": "integer"
+          "overwrite": {
+            "default": false,
+            "description": "true = permitir que 'guardar como' reemplace un archivo existente.",
+            "title": "Overwrite",
+            "type": "boolean"
           },
-          "offset": {
-            "default": 0,
-            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
-            "minimum": 0,
-            "title": "Offset",
+          "create_folder": {
+            "default": false,
+            "description": "true = crear la carpeta de 'path' si no existe.",
+            "title": "Create Folder",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_save_projectArguments"
+      }
+    },
+    {
+      "name": "robot_run_calculation",
+      "title": "Calcular el modelo",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Lanza el cálculo completo del modelo en Robot y espera a que termine.\n\nDevuelve {calculation (COMPLETED | FAILED_VERIFICATION | FAILED_CALCULATION | FAILED_GENERATION |\nCANCELLED_BY_USER…), duration_s, results_status, hint?}. Sustituye los resultados que hubiera.\nMientras calcula, Robot no responde a otras herramientas. Si no termina en COMPLETED, la\ncausa está en la ventana «Mensajes de cálculo» de Robot (inestabilidades, barras sin sección,\nnudos sueltos…). Pide confirmación al usuario antes de lanzarlo en modelos grandes.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "timeout_s": {
+            "default": 600,
+            "description": "Segundos máximos de espera al cálculo.",
+            "maximum": 3600,
+            "minimum": 30,
+            "title": "Timeout S",
             "type": "integer"
           }
         },
-        "title": "robot_list_backupsArguments"
+        "title": "robot_run_calculationArguments"
+      }
+    },
+    {
+      "name": "robot_restore_backup",
+      "title": "Restaurar una copia de seguridad",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Restaura una copia de seguridad abriendo una copia de trabajo (el respaldo queda intacto).\n\nSi save_over_original=true, tras abrir la copia de trabajo ejecuta SaveAs sobre la ruta\noriginal guardada en los metadatos del respaldo (mostrada en el ensayo). Exige\ndiscard_current=true cuando ya hay un proyecto abierto en Robot.\nDevuelve {dry_run, applied, backup, working_copy, save_over_original, original_file?,\ncurrent:{active, name?, file?}, next_step? | project_after:{active, name, file, type},\nresults_status}.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "backup": {
+            "description": "Ruta completa o nombre de archivo de la copia .rtd (ver robot_list_backups).",
+            "title": "Backup",
+            "type": "string"
+          },
+          "save_over_original": {
+            "default": false,
+            "description": "true = después de abrir la copia de trabajo, guardarla con SaveAs sobre la ruta original del proyecto.",
+            "title": "Save Over Original",
+            "type": "boolean"
+          },
+          "discard_current": {
+            "default": false,
+            "description": "Obligatorio true si ya hay un proyecto abierto en Robot: se cierra SIN GUARDAR para abrir la copia.",
+            "title": "Discard Current",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "backup"
+        ],
+        "title": "robot_restore_backupArguments"
+      }
+    },
+    {
+      "name": "robot_set_preferences",
+      "title": "Configurar preferencias del proyecto",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Configura normas de diseño, bases de datos y unidades de visualización en Preferencias del proyecto.\n\nNo invalida los resultados FEM vigentes del modelo (solo cambia preferencias de proyecto, códigos de diseño y visualización).\nValida categorías, bases de secciones y la aceptación real de Robot al aplicar, releyendo la configuración final.\nDevuelve {dry_run, applied, …, requested, current_snapshot, next_step? | preferences_after}.\n",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "UnitSetting": {
+            "description": "Configuración de una magnitud de visualización en Robot.",
+            "properties": {
+              "unit": {
+                "description": "Símbolo de unidad principal, p. ej. 'm', 'mm', 'kN', 'MPa'.",
+                "minLength": 1,
+                "title": "Unit",
+                "type": "string"
+              },
+              "unit2": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Segunda unidad para magnitudes compuestas (solo momentos/tensiones complejas, p. ej. 'm' en kN*m).",
+                "title": "Unit2"
+              },
+              "precision": {
+                "anyOf": [
+                  {
+                    "maximum": 12,
+                    "minimum": 0,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Decimales de presentación (0-12).",
+                "title": "Precision"
+              },
+              "exponential": {
+                "anyOf": [
+                  {
+                    "type": "boolean"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "true = notación científica exponencial; false = decimal normal.",
+                "title": "Exponential"
+              }
+            },
+            "required": [
+              "unit"
+            ],
+            "title": "UnitSetting",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "codes": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mapa categoría->nombre exacto de norma, p. ej. {'steel': 'ANSI/AISC 360-16', 'rc_theoretical': 'ACI 318-19'}. Categorías: steel, steel_connections, timber, rc_real, rc_theoretical, foundations, snow_wind, seismic, moving_loads, combinations.",
+            "title": "Codes"
+          },
+          "units": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "$ref": "#/$defs/UnitSetting"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mapa magnitud->{unit, unit2?, precision?, exponential?}. Magnitudes: structure_dimension, section_dimension, displacement, force, moment, stress, mass, temperature.",
+            "title": "Units"
+          },
+          "materials_database": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de la base de materiales a activar, p. ej. 'EUROCODE', 'ACI', 'BS'.",
+            "title": "Materials Database"
+          },
+          "sections_database": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de la base de perfiles a activar como prioritaria, p. ej. 'EURO', 'AISC', 'ARCLR'.",
+            "title": "Sections Database"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_set_preferencesArguments"
+      }
+    },
+    {
+      "name": "robot_set_project_properties",
+      "title": "Editar propiedades del proyecto",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Informa de que RobotOM no permite modificar propiedades administrativas del proyecto por COM.\n\nNo modifica el modelo ni simula cambios inexistentes: RobotOM (IRobotProject) tiene Name, FileName,\nType, UniqueId e IsActive como solo lectura y no expone autor, dirección ni comentarios.\nSi necesitas cambiar el nombre de archivo en disco, usa robot_save_project.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre del proyecto (no editable vía COM en RobotOM).",
+            "title": "Name"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Autor del proyecto (no expuesto en RobotOM).",
+            "title": "Author"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Dirección / emplazamiento (no expuesto en RobotOM).",
+            "title": "Address"
+          },
+          "comments": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Comentarios del proyecto (no expuestos en RobotOM).",
+            "title": "Comments"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_set_project_propertiesArguments"
       }
     },
     {
@@ -1769,6 +2248,366 @@
       }
     },
     {
+      "name": "robot_create_panel",
+      "title": "Crear panel (losa o muro)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Crea un panel plano por su contorno, con su espesor y, opcionalmente, su modelo de cálculo.\n\nDevuelve {dry_run, applied, results_status_before, invalidates_results, panel:{number,\nthickness, calc_model?, area_m2, vertices, warning?}, next_step? | panel_after, results_status_after}.\nFalla sin crear nada si los puntos no son coplanares (tolerancia 1 mm), el contorno no tiene\nárea, el espesor o el modelo de cálculo no existen o el número ya está usado. Las cargas\nsuperficiales se añaden luego con robot_add_loads (type 'panel_uniform').\n",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "PointIn": {
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "title": "X",
+                "type": "number"
+              },
+              "y": {
+                "title": "Y",
+                "type": "number"
+              },
+              "z": {
+                "title": "Z",
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "title": "PointIn",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "points": {
+            "description": "Vértices del contorno en orden, en m, sin repetir el primero.",
+            "items": {
+              "$ref": "#/$defs/PointIn"
+            },
+            "maxItems": 50,
+            "minItems": 3,
+            "title": "Points",
+            "type": "array"
+          },
+          "thickness": {
+            "description": "Espesor existente (robot_list_thicknesses).",
+            "title": "Thickness",
+            "type": "string"
+          },
+          "calc_model": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Modelo de cálculo existente (robot_list_panels muestra los usados), p. ej. el de reparto de cargas sin rigidez. Omitir = elementos finitos, el de Robot por defecto.",
+            "title": "Calc Model"
+          },
+          "number": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número del panel. Omitir = siguiente libre.",
+            "title": "Number"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "points",
+          "thickness"
+        ],
+        "title": "robot_create_panelArguments"
+      }
+    },
+    {
+      "name": "robot_delete_elements",
+      "title": "Borrar barras, nudos, paneles o casos",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Borra elementos del modelo. NO hay deshacer: haz el ensayo, enséñalo y aplica solo con permiso expreso.\n\nDevuelve {dry_run, applied, results_status_before, invalidates_results, kind, count, numbers,\nnot_found, cases?:[{number, name, type}], next_step? | deleted, results_status_after}.\nSe niega a borrar nudos que usan barras (borra antes las barras) y casos que usa una\ncombinación que no se borra a la vez. Borrar solo combinaciones no invalida resultados.\nRecomienda al usuario guardar antes (robot_save_project con path, como copia).\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "kind": {
+            "description": "Qué borrar: barras, nudos, paneles o casos/combinaciones.",
+            "enum": [
+              "bars",
+              "nodes",
+              "panels",
+              "cases"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "selection": {
+            "description": "Números a borrar: '17to20', '5 9'. Obligatorio; no se admite 'todos'.",
+            "title": "Selection",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "kind",
+          "selection"
+        ],
+        "title": "robot_delete_elementsArguments"
+      }
+    },
+    {
+      "name": "robot_create_storeys",
+      "title": "Crear pisos y asignarles las barras",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Crea los pisos (storeys) y asigna a cada uno sus barras.\n\nCada barra va al piso cuyo tramo (nivel inferior, nivel superior] contiene su extremo más\nalto: las columnas que nacen en el piso y las vigas de su nivel superior (las de cubierta,\nal último piso; las que están en el nivel base o por debajo, al primero). Las barras por\nencima del último nivel quedan sin piso y se informan. La asignación es fija (no\nautomática), así que se repite esta herramienta si cambia la geometría. Los paneles no se\nasignan. Robot marca los resultados como no vigentes al cambiar los pisos. Devuelve\n{dry_run, applied, …, existing, storeys:[{name, bottom_m, top_m, height_m, bars_count}],\nunassigned_bars, next_step? | results_status_after}.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "levels": {
+            "description": "Nivel superior de cada piso en m, de abajo arriba, p. ej. [3.1, 6.2, 9.3].",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Levels",
+            "type": "array"
+          },
+          "base_level": {
+            "default": 0.0,
+            "description": "Nivel inferior del primer piso, en m.",
+            "title": "Base Level",
+            "type": "number"
+          },
+          "names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre de cada piso, en el mismo orden. Omitir = 'Piso 1', 'Piso 2'…",
+            "title": "Names"
+          },
+          "replace": {
+            "default": false,
+            "description": "true = borrar antes los pisos existentes (Robot crea uno por defecto en los modelos nuevos).",
+            "title": "Replace",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "levels"
+        ],
+        "title": "robot_create_storeysArguments"
+      }
+    },
+    {
+      "name": "robot_create_axis_grid",
+      "title": "Trazar ejes estructurales",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Traza una malla cartesiana de ejes (líneas de construcción) y la activa.\n\nEn Z usa los niveles de los pisos (robot_create_storeys). Los ejes no cambian el análisis,\npero Robot marca igualmente los resultados como no vigentes. Devuelve {dry_run, applied, …, grid:{name, x:[{label, position_m}], y:[…]}, replaces,\nnext_step?}.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "x": {
+            "description": "Posiciones de los ejes paralelos a Y, en m, de menor a mayor, p. ej. [0, 5, 10].",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 100,
+            "minItems": 2,
+            "title": "X",
+            "type": "array"
+          },
+          "y": {
+            "description": "Posiciones de los ejes paralelos a X, en m, de menor a mayor.",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 100,
+            "minItems": 2,
+            "title": "Y",
+            "type": "array"
+          },
+          "name": {
+            "default": "Ejes",
+            "description": "Nombre de la malla de ejes.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "x_labels": {
+            "default": "numbers",
+            "description": "Rótulos de los ejes en X: 1, 2, 3… o A, B, C…",
+            "enum": [
+              "numbers",
+              "letters"
+            ],
+            "title": "X Labels",
+            "type": "string"
+          },
+          "y_labels": {
+            "default": "letters",
+            "description": "Rótulos de los ejes en Y.",
+            "enum": [
+              "numbers",
+              "letters"
+            ],
+            "title": "Y Labels",
+            "type": "string"
+          },
+          "replace": {
+            "default": false,
+            "description": "true = sustituir una malla que ya tenga ese nombre.",
+            "title": "Replace",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "x",
+          "y"
+        ],
+        "title": "robot_create_axis_gridArguments"
+      }
+    },
+    {
+      "name": "robot_set_structural_type",
+      "title": "Convertir barras en vigas o columnas",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Asigna el tipo estructural (objeto constructivo) de las barras: columna o viga.\n\nLas barras creadas por la API quedan como barra genérica; con el tipo, Robot las trata como\ncolumnas o vigas y los filtros structural_type de este servidor las encuentran. Con AUTO,\nlas barras más verticales que horizontales (> 45°) se marcan como COLUMN y el resto como\nBEAM (misma regla que robot_check_rc_members). No cambia el análisis, pero Robot marca los\nresultados como no vigentes si alguna barra cambia. Devuelve {dry_run, applied, …, bars_count,\nnot_found, current:{tipo: n}, to_set:{COLUMN: n, BEAM: n}, bars_changing, next_step?}.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "Barras a modificar: '1to80', '81 82 83'. Obligatorio.",
+            "title": "Selection",
+            "type": "string"
+          },
+          "structural_type": {
+            "default": "AUTO",
+            "description": "COLUMN, BEAM, o AUTO = por geometría: más vertical que horizontal (> 45°), columna; el resto (≤ 45°), viga.",
+            "enum": [
+              "AUTO",
+              "COLUMN",
+              "BEAM"
+            ],
+            "title": "Structural Type",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "selection"
+        ],
+        "title": "robot_set_structural_typeArguments"
+      }
+    },
+    {
       "name": "robot_define_concrete_section",
       "title": "Definir sección rectangular de hormigón",
       "annotations": {
@@ -1931,6 +2770,239 @@
           "section"
         ],
         "title": "robot_assign_sectionArguments"
+      }
+    },
+    {
+      "name": "robot_add_steel_sections",
+      "title": "Cargar perfiles laminados al proyecto",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Carga perfiles laminados del catálogo de Robot como secciones del proyecto (como «Nueva sección > Estándar»).\n\nNo asigna los perfiles a ninguna barra: hazlo luego con robot_assign_section o al crear barras.\nNo invalida resultados. Los que ya son secciones del proyecto no se tocan (already_in_project).\nFalla sin cargar nada si algún nombre no está en el catálogo; el error sugiere nombres parecidos.\nDevuelve {dry_run, applied, …, database, to_load:[{name, database}], already_in_project,\nnext_step? | loaded:[{name, area_cm2, iy_cm4, iz_cm4, material}]}.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sections": {
+            "description": "Perfiles del catálogo, p. ej. ['IPE 200', 'HEA 300', 'UPN 160']. Se aceptan sin espacio ('IPE200').",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 100,
+            "minItems": 1,
+            "title": "Sections",
+            "type": "array"
+          },
+          "database": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Base de la que cargarlos (EURO, ARCLR, AISC…). Omitir = la primera base activa que tenga cada perfil.",
+            "title": "Database"
+          },
+          "activate_database": {
+            "default": false,
+            "description": "true = si 'database' no está activa en el proyecto, añadirla a las bases activas antes de cargar.",
+            "title": "Activate Database",
+            "type": "boolean"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Material de acero existente para estas secciones, p. ej. 'S275' o 'S355' (robot_list_materials con only_used=false). Omitir = el que trae el catálogo.",
+            "title": "Material"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "sections"
+        ],
+        "title": "robot_add_steel_sectionsArguments"
+      }
+    },
+    {
+      "name": "robot_define_material",
+      "title": "Definir o cargar material",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Crea o redefine un material estructural en Robot desde la base activa o con propiedades manuales.\n\nSi el material ya existe exige overwrite=true. Si además está asignado a barras, secciones usadas\no espesores en uso y hay resultados vigentes, exige discard_results=true. Relee el material guardado.\nDevuelve {dry_run, applied, …, action, material, used_by, next_step? | material_after}.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Nombre de la etiqueta de material, p. ej. 'H28' o 'S355'.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "from_database": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre exacto en la base activa de Robot (p. ej. 'C25/30', 'S355'). Opcional: permite partir del catálogo.",
+            "title": "From Database"
+          },
+          "type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "concrete",
+                  "steel",
+                  "timber",
+                  "aluminium",
+                  "other"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Tipo de material: concrete, steel, timber, aluminium u other (obligatorio sin from_database).",
+            "title": "Type"
+          },
+          "e_mpa": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Módulo de elasticidad E en MPa (obligatorio sin from_database).",
+            "title": "E Mpa"
+          },
+          "nu": {
+            "anyOf": [
+              {
+                "exclusiveMaximum": 0.5,
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Coeficiente de Poisson ν en [0, 0.5) (obligatorio sin from_database).",
+            "title": "Nu"
+          },
+          "density": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Peso específico en kN/m³ (obligatorio sin from_database).",
+            "title": "Density"
+          },
+          "thermal_coeff": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Coeficiente de dilatación térmica en 1/°C, p. ej. 1e-5.",
+            "title": "Thermal Coeff"
+          },
+          "strength_mpa": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Resistencia característica RE en MPa (f'c/fck en hormigón, fy en acero).",
+            "title": "Strength Mpa"
+          },
+          "tensile_strength_mpa": {
+            "anyOf": [
+              {
+                "minimum": 0.0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Resistencia última a tracción RT en MPa (fu en acero, fctm en hormigón).",
+            "title": "Tensile Strength Mpa"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite redefinir un material que ya existe en el proyecto.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "robot_define_materialArguments"
       }
     },
     {
@@ -2627,158 +3699,6 @@
       }
     },
     {
-      "name": "robot_create_panel",
-      "title": "Crear panel (losa o muro)",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": false,
-        "idempotent_hint": false,
-        "open_world_hint": false
-      },
-      "description": "Crea un panel plano por su contorno, con su espesor y, opcionalmente, su modelo de cálculo.\n\nDevuelve {dry_run, applied, results_status_before, invalidates_results, panel:{number,\nthickness, calc_model?, area_m2, vertices, warning?}, next_step? | panel_after, results_status_after}.\nFalla sin crear nada si los puntos no son coplanares (tolerancia 1 mm), el contorno no tiene\nárea, el espesor o el modelo de cálculo no existen o el número ya está usado. Las cargas\nsuperficiales se añaden luego con robot_add_loads (type 'panel_uniform').\n",
-      "inputSchema": {
-        "type": "object",
-        "$defs": {
-          "PointIn": {
-            "additionalProperties": false,
-            "properties": {
-              "x": {
-                "title": "X",
-                "type": "number"
-              },
-              "y": {
-                "title": "Y",
-                "type": "number"
-              },
-              "z": {
-                "title": "Z",
-                "type": "number"
-              }
-            },
-            "required": [
-              "x",
-              "y",
-              "z"
-            ],
-            "title": "PointIn",
-            "type": "object"
-          }
-        },
-        "properties": {
-          "points": {
-            "description": "Vértices del contorno en orden, en m, sin repetir el primero.",
-            "items": {
-              "$ref": "#/$defs/PointIn"
-            },
-            "maxItems": 50,
-            "minItems": 3,
-            "title": "Points",
-            "type": "array"
-          },
-          "thickness": {
-            "description": "Espesor existente (robot_list_thicknesses).",
-            "title": "Thickness",
-            "type": "string"
-          },
-          "calc_model": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Modelo de cálculo existente (robot_list_panels muestra los usados), p. ej. el de reparto de cargas sin rigidez. Omitir = elementos finitos, el de Robot por defecto.",
-            "title": "Calc Model"
-          },
-          "number": {
-            "anyOf": [
-              {
-                "minimum": 1,
-                "type": "integer"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Número del panel. Omitir = siguiente libre.",
-            "title": "Number"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          },
-          "discard_results": {
-            "default": false,
-            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
-            "title": "Discard Results",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "points",
-          "thickness"
-        ],
-        "title": "robot_create_panelArguments"
-      }
-    },
-    {
-      "name": "robot_delete_elements",
-      "title": "Borrar barras, nudos, paneles o casos",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": true,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Borra elementos del modelo. NO hay deshacer: haz el ensayo, enséñalo y aplica solo con permiso expreso.\n\nDevuelve {dry_run, applied, results_status_before, invalidates_results, kind, count, numbers,\nnot_found, cases?:[{number, name, type}], next_step? | deleted, results_status_after}.\nSe niega a borrar nudos que usan barras (borra antes las barras) y casos que usa una\ncombinación que no se borra a la vez. Borrar solo combinaciones no invalida resultados.\nRecomienda al usuario guardar antes (robot_save_project con path, como copia).\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "kind": {
-            "description": "Qué borrar: barras, nudos, paneles o casos/combinaciones.",
-            "enum": [
-              "bars",
-              "nodes",
-              "panels",
-              "cases"
-            ],
-            "title": "Kind",
-            "type": "string"
-          },
-          "selection": {
-            "description": "Números a borrar: '17to20', '5 9'. Obligatorio; no se admite 'todos'.",
-            "title": "Selection",
-            "type": "string"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          },
-          "discard_results": {
-            "default": false,
-            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
-            "title": "Discard Results",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "kind",
-          "selection"
-        ],
-        "title": "robot_delete_elementsArguments"
-      }
-    },
-    {
       "name": "robot_delete_loads",
       "title": "Borrar cargas de un caso",
       "annotations": {
@@ -2827,511 +3747,6 @@
         ],
         "title": "robot_delete_loadsArguments"
       }
-    },
-    {
-      "name": "robot_run_calculation",
-      "title": "Calcular el modelo",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": false,
-        "idempotent_hint": false,
-        "open_world_hint": false
-      },
-      "description": "Lanza el cálculo completo del modelo en Robot y espera a que termine.\n\nDevuelve {calculation (COMPLETED | FAILED_VERIFICATION | FAILED_CALCULATION | FAILED_GENERATION |\nCANCELLED_BY_USER…), duration_s, results_status, hint?}. Sustituye los resultados que hubiera.\nMientras calcula, Robot no responde a otras herramientas. Si no termina en COMPLETED, la\ncausa está en la ventana «Mensajes de cálculo» de Robot (inestabilidades, barras sin sección,\nnudos sueltos…). Pide confirmación al usuario antes de lanzarlo en modelos grandes.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "timeout_s": {
-            "default": 600,
-            "description": "Segundos máximos de espera al cálculo.",
-            "maximum": 3600,
-            "minimum": 30,
-            "title": "Timeout S",
-            "type": "integer"
-          }
-        },
-        "title": "robot_run_calculationArguments"
-      }
-    },
-    {
-      "name": "robot_save_project",
-      "title": "Guardar el proyecto",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": true,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Guarda el proyecto en disco: sobre su archivo actual o, con path, como archivo nuevo.\n\nDevuelve {dry_run, applied, action (save | save_as), file, file_exists, next_step? |\nsize_kb, results_status_after}. Guardar sobre el archivo actual reemplaza la versión en\ndisco: hazlo solo si el usuario lo pidió. 'Guardar como' deja el proyecto de Robot\napuntando al archivo nuevo.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Ruta .rtd para 'guardar como'. Omitir = guardar sobre el archivo actual del proyecto.",
-            "title": "Path"
-          },
-          "overwrite": {
-            "default": false,
-            "description": "true = permitir que 'guardar como' reemplace un archivo existente.",
-            "title": "Overwrite",
-            "type": "boolean"
-          },
-          "create_folder": {
-            "default": false,
-            "description": "true = crear la carpeta de 'path' si no existe.",
-            "title": "Create Folder",
-            "type": "boolean"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          }
-        },
-        "title": "robot_save_projectArguments"
-      }
-    },
-    {
-      "name": "robot_create_storeys",
-      "title": "Crear pisos y asignarles las barras",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": true,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Crea los pisos (storeys) y asigna a cada uno sus barras.\n\nCada barra va al piso cuyo tramo (nivel inferior, nivel superior] contiene su extremo más\nalto: las columnas que nacen en el piso y las vigas de su nivel superior (las de cubierta,\nal último piso; las que están en el nivel base o por debajo, al primero). Las barras por\nencima del último nivel quedan sin piso y se informan. La asignación es fija (no\nautomática), así que se repite esta herramienta si cambia la geometría. Los paneles no se\nasignan. Robot marca los resultados como no vigentes al cambiar los pisos. Devuelve\n{dry_run, applied, …, existing, storeys:[{name, bottom_m, top_m, height_m, bars_count}],\nunassigned_bars, next_step? | results_status_after}.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "levels": {
-            "description": "Nivel superior de cada piso en m, de abajo arriba, p. ej. [3.1, 6.2, 9.3].",
-            "items": {
-              "type": "number"
-            },
-            "maxItems": 100,
-            "minItems": 1,
-            "title": "Levels",
-            "type": "array"
-          },
-          "base_level": {
-            "default": 0.0,
-            "description": "Nivel inferior del primer piso, en m.",
-            "title": "Base Level",
-            "type": "number"
-          },
-          "names": {
-            "anyOf": [
-              {
-                "items": {
-                  "type": "string"
-                },
-                "type": "array"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Nombre de cada piso, en el mismo orden. Omitir = 'Piso 1', 'Piso 2'…",
-            "title": "Names"
-          },
-          "replace": {
-            "default": false,
-            "description": "true = borrar antes los pisos existentes (Robot crea uno por defecto en los modelos nuevos).",
-            "title": "Replace",
-            "type": "boolean"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          },
-          "discard_results": {
-            "default": false,
-            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
-            "title": "Discard Results",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "levels"
-        ],
-        "title": "robot_create_storeysArguments"
-      }
-    },
-    {
-      "name": "robot_create_axis_grid",
-      "title": "Trazar ejes estructurales",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": true,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Traza una malla cartesiana de ejes (líneas de construcción) y la activa.\n\nEn Z usa los niveles de los pisos (robot_create_storeys). Los ejes no cambian el análisis,\npero Robot marca igualmente los resultados como no vigentes. Devuelve {dry_run, applied, …, grid:{name, x:[{label, position_m}], y:[…]}, replaces,\nnext_step?}.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "x": {
-            "description": "Posiciones de los ejes paralelos a Y, en m, de menor a mayor, p. ej. [0, 5, 10].",
-            "items": {
-              "type": "number"
-            },
-            "maxItems": 100,
-            "minItems": 2,
-            "title": "X",
-            "type": "array"
-          },
-          "y": {
-            "description": "Posiciones de los ejes paralelos a X, en m, de menor a mayor.",
-            "items": {
-              "type": "number"
-            },
-            "maxItems": 100,
-            "minItems": 2,
-            "title": "Y",
-            "type": "array"
-          },
-          "name": {
-            "default": "Ejes",
-            "description": "Nombre de la malla de ejes.",
-            "maxLength": 40,
-            "minLength": 1,
-            "title": "Name",
-            "type": "string"
-          },
-          "x_labels": {
-            "default": "numbers",
-            "description": "Rótulos de los ejes en X: 1, 2, 3… o A, B, C…",
-            "enum": [
-              "numbers",
-              "letters"
-            ],
-            "title": "X Labels",
-            "type": "string"
-          },
-          "y_labels": {
-            "default": "letters",
-            "description": "Rótulos de los ejes en Y.",
-            "enum": [
-              "numbers",
-              "letters"
-            ],
-            "title": "Y Labels",
-            "type": "string"
-          },
-          "replace": {
-            "default": false,
-            "description": "true = sustituir una malla que ya tenga ese nombre.",
-            "title": "Replace",
-            "type": "boolean"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          },
-          "discard_results": {
-            "default": false,
-            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
-            "title": "Discard Results",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "x",
-          "y"
-        ],
-        "title": "robot_create_axis_gridArguments"
-      }
-    },
-    {
-      "name": "robot_set_structural_type",
-      "title": "Convertir barras en vigas o columnas",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": true,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Asigna el tipo estructural (objeto constructivo) de las barras: columna o viga.\n\nLas barras creadas por la API quedan como barra genérica; con el tipo, Robot las trata como\ncolumnas o vigas y los filtros structural_type de este servidor las encuentran. Con AUTO,\nlas barras más verticales que horizontales (> 45°) se marcan como COLUMN y el resto como\nBEAM (misma regla que robot_check_rc_members). No cambia el análisis, pero Robot marca los\nresultados como no vigentes si alguna barra cambia. Devuelve {dry_run, applied, …, bars_count,\nnot_found, current:{tipo: n}, to_set:{COLUMN: n, BEAM: n}, bars_changing, next_step?}.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "selection": {
-            "description": "Barras a modificar: '1to80', '81 82 83'. Obligatorio.",
-            "title": "Selection",
-            "type": "string"
-          },
-          "structural_type": {
-            "default": "AUTO",
-            "description": "COLUMN, BEAM, o AUTO = por geometría: más vertical que horizontal (> 45°), columna; el resto (≤ 45°), viga.",
-            "enum": [
-              "AUTO",
-              "COLUMN",
-              "BEAM"
-            ],
-            "title": "Structural Type",
-            "type": "string"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          },
-          "discard_results": {
-            "default": false,
-            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
-            "title": "Discard Results",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "selection"
-        ],
-        "title": "robot_set_structural_typeArguments"
-      }
-    },
-    {
-      "name": "robot_add_steel_sections",
-      "title": "Cargar perfiles laminados al proyecto",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": false,
-        "idempotent_hint": false,
-        "open_world_hint": false
-      },
-      "description": "Carga perfiles laminados del catálogo de Robot como secciones del proyecto (como «Nueva sección > Estándar»).\n\nNo asigna los perfiles a ninguna barra: hazlo luego con robot_assign_section o al crear barras.\nNo invalida resultados. Los que ya son secciones del proyecto no se tocan (already_in_project).\nFalla sin cargar nada si algún nombre no está en el catálogo; el error sugiere nombres parecidos.\nDevuelve {dry_run, applied, …, database, to_load:[{name, database}], already_in_project,\nnext_step? | loaded:[{name, area_cm2, iy_cm4, iz_cm4, material}]}.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "sections": {
-            "description": "Perfiles del catálogo, p. ej. ['IPE 200', 'HEA 300', 'UPN 160']. Se aceptan sin espacio ('IPE200').",
-            "items": {
-              "type": "string"
-            },
-            "maxItems": 100,
-            "minItems": 1,
-            "title": "Sections",
-            "type": "array"
-          },
-          "database": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Base de la que cargarlos (EURO, ARCLR, AISC…). Omitir = la primera base activa que tenga cada perfil.",
-            "title": "Database"
-          },
-          "activate_database": {
-            "default": false,
-            "description": "true = si 'database' no está activa en el proyecto, añadirla a las bases activas antes de cargar.",
-            "title": "Activate Database",
-            "type": "boolean"
-          },
-          "material": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Material de acero existente para estas secciones, p. ej. 'S275' o 'S355' (robot_list_materials con only_used=false). Omitir = el que trae el catálogo.",
-            "title": "Material"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "sections"
-        ],
-        "title": "robot_add_steel_sectionsArguments"
-      }
-    },
-    {
-      "name": "robot_new_project",
-      "title": "Crear un proyecto nuevo",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": true,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Crea un proyecto nuevo y vacío en Robot y, si se da 'path', lo guarda con ese nombre de archivo.\n\nReemplaza el proyecto activo (ver discard_current). Devuelve {dry_run, applied, current:{active,\nname?, file?, type?}, new:{structure_type, file?, creates_folder}, next_step? | project_after}.\nDespués del ensayo, aplica con dry_run=false. Unidades, normas y bases de perfiles quedan con\nlas preferencias por defecto de Robot.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "structure_type": {
-            "default": "SHELL",
-            "description": "Tipo de estructura: SHELL (barras y paneles, el más general), BUILDING (edificio), FRAME_3D (pórtico espacial, solo barras), FRAME_2D, TRUSS_2D/3D (celosías), GRILLAGE (emparrillado), PLATE (placa).",
-            "enum": [
-              "FRAME_3D",
-              "SHELL",
-              "BUILDING",
-              "FRAME_2D",
-              "TRUSS_2D",
-              "TRUSS_3D",
-              "GRILLAGE",
-              "PLATE"
-            ],
-            "title": "Structure Type",
-            "type": "string"
-          },
-          "path": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Ruta del archivo a crear, p. ej. 'C:/Proyectos/Nave/nave_industrial.rtd' (.rtd se añade si falta). Omitir = proyecto sin guardar.",
-            "title": "Path"
-          },
-          "create_folder": {
-            "default": false,
-            "description": "true = crear la carpeta de 'path' si no existe.",
-            "title": "Create Folder",
-            "type": "boolean"
-          },
-          "overwrite": {
-            "default": false,
-            "description": "true = reemplazar un archivo .rtd que ya exista en 'path'.",
-            "title": "Overwrite",
-            "type": "boolean"
-          },
-          "discard_current": {
-            "default": false,
-            "description": "Obligatorio true si ya hay un proyecto abierto: se cierra SIN GUARDAR (guárdalo antes con robot_save_project si hace falta). Ponlo solo con el acuerdo expreso del usuario.",
-            "title": "Discard Current",
-            "type": "boolean"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          }
-        },
-        "title": "robot_new_projectArguments"
-      }
-    },
-    {
-      "name": "robot_open_project",
-      "title": "Abrir un proyecto",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": true,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Abre un proyecto .rtd existente en Robot, en lugar del activo.\n\nDevuelve {dry_run, applied, current, open:{file, size_kb}, next_step? | project_after:{active,\nname, file, type}, results_status}. Si el archivo pedido ya es el proyecto activo, no hace nada.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "path": {
-            "description": "Ruta del archivo .rtd a abrir, p. ej. 'C:/Proyectos/Nave/nave_industrial.rtd'.",
-            "title": "Path",
-            "type": "string"
-          },
-          "discard_current": {
-            "default": false,
-            "description": "Obligatorio true si ya hay un proyecto abierto: se cierra SIN GUARDAR (guárdalo antes con robot_save_project si hace falta). Ponlo solo con el acuerdo expreso del usuario.",
-            "title": "Discard Current",
-            "type": "boolean"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "path"
-        ],
-        "title": "robot_open_projectArguments"
-      }
-    },
-    {
-      "name": "robot_restore_backup",
-      "title": "Restaurar una copia de seguridad",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": true,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Restaura una copia de seguridad abriendo una copia de trabajo (el respaldo queda intacto).\n\nSi save_over_original=true, tras abrir la copia de trabajo ejecuta SaveAs sobre la ruta\noriginal guardada en los metadatos del respaldo (mostrada en el ensayo). Exige\ndiscard_current=true cuando ya hay un proyecto abierto en Robot.\nDevuelve {dry_run, applied, backup, working_copy, save_over_original, original_file?,\ncurrent:{active, name?, file?}, next_step? | project_after:{active, name, file, type},\nresults_status}.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "backup": {
-            "description": "Ruta completa o nombre de archivo de la copia .rtd (ver robot_list_backups).",
-            "title": "Backup",
-            "type": "string"
-          },
-          "save_over_original": {
-            "default": false,
-            "description": "true = después de abrir la copia de trabajo, guardarla con SaveAs sobre la ruta original del proyecto.",
-            "title": "Save Over Original",
-            "type": "boolean"
-          },
-          "discard_current": {
-            "default": false,
-            "description": "Obligatorio true si ya hay un proyecto abierto en Robot: se cierra SIN GUARDAR para abrir la copia.",
-            "title": "Discard Current",
-            "type": "boolean"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          }
-        },
-        "required": [
-          "backup"
-        ],
-        "title": "robot_restore_backupArguments"
-      }
     }
   ],
   "read_only": [
@@ -3367,6 +3782,86 @@
         "type": "object",
         "properties": {},
         "title": "robot_get_project_infoArguments"
+      }
+    },
+    {
+      "name": "robot_list_backups",
+      "title": "Listar copias de seguridad",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista las copias de seguridad automáticas (.rtd), de la más reciente a la más antigua.\n\nDevuelve {backup_dir, project?, total, count, offset, has_more, next_offset?, items:[{project,\nfile, path, time, tool, size_kb, size_bytes, original_file?}]}. Pasa 'path' a\nrobot_restore_backup para restaurar una copia.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "project": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre del proyecto o carpeta de respaldo. Omitir = proyecto activo en Robot (o todos si Robot está cerrado).",
+            "title": "Project"
+          },
+          "limit": {
+            "default": 20,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_list_backupsArguments"
+      }
+    },
+    {
+      "name": "robot_get_preferences",
+      "title": "Leer preferencias del proyecto",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lee las preferencias del proyecto: unidades de visualización, normas activas y bases de datos.\n\nDevuelve {display_units, api_units_note, codes:{steel, steel_connections, timber, rc_real,\nrc_theoretical, foundations, snow_wind, seismic, moving_loads, combinations},\nmaterials_database, sections_databases_active, sections_databases_available?}.\nLas preferencias de visualización no cambian las unidades SI internas del servidor.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_get_preferencesArguments"
+      }
+    },
+    {
+      "name": "robot_get_project_properties",
+      "title": "Leer propiedades del proyecto",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lee las propiedades administrativas e identificadores del proyecto abierto en Robot.\n\nDevuelve {project_name, file, structure_type, unique_id, is_active, author, address, comments,\nwritable_fields, api_limitations}. En RobotOM, author/address/comments siempre son null y todos\nlos campos expuestos por IRobotProject son de solo lectura.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_get_project_propertiesArguments"
       }
     },
     {
@@ -3601,7 +4096,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista materiales del proyecto con sus propiedades mecánicas.\n\nDevuelve {total, items:[{name, used_by, type (STEEL | CONCRETE | ...), e_mpa, poisson,\nunit_weight_kn_m3, strength_mpa}]}. used_by indica dónde se usa: 'bars', 'sections',\n'panel_thicknesses'. strength_mpa es la resistencia característica que Robot guarda\nen el material (f'c en hormigón, fy en acero).\n",
+      "description": "Lista materiales del proyecto con sus propiedades mecánicas.\n\nDevuelve {total, items:[{name, used_by, type (STEEL | CONCRETE | ...), e_mpa, poisson,\nunit_weight_kn_m3, strength_mpa, thermal_coeff?, tensile_strength_mpa?}]}. used_by indica dónde\nse usa: 'bars', 'sections', 'panel_thicknesses'. strength_mpa es la resistencia característica\nque Robot guarda en el material (f'c en hormigón, fy en acero).\n",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -3637,6 +4132,102 @@
           }
         },
         "title": "robot_list_thicknessesArguments"
+      }
+    },
+    {
+      "name": "robot_list_section_databases",
+      "title": "Bases de datos de perfiles (catálogos)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lista las bases de datos de secciones activas en el proyecto (catálogos de perfiles laminados).\n\nDevuelve {total, items:[{priority, name, sections_count?}]}. priority 1 es la primera en\nque Robot busca un perfil por nombre. Ejemplos de bases: EURO (perfiles europeos IPE, HEA,\nHEB, UPN…), ARCLR (ArcelorMittal), AISC (W, HSS…), RCAT (catálogo francés). Para ver qué\nperfiles tiene una base usa robot_list_catalog_sections; para cargarlos al proyecto,\nrobot_add_steel_sections.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "count_sections": {
+            "default": false,
+            "description": "true = contar los perfiles de cada base (la primera vez puede tardar unos segundos por base).",
+            "title": "Count Sections",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_list_section_databasesArguments"
+      }
+    },
+    {
+      "name": "robot_list_catalog_sections",
+      "title": "Perfiles laminados de un catálogo",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Perfiles laminados disponibles en los catálogos de Robot, para elegirlos antes de cargarlos.\n\nSin family_filter ni search devuelve solo el resumen {databases:[{name, families:{familia: n}}]},\npara no listar miles de perfiles. Con filtro devuelve {total, count, offset, has_more,\nnext_offset?, items:[{name, family, database, in_project}]}; in_project=true si ya es una\nsección del proyecto. Los nombres son los exactos de Robot (p. ej. 'IPE 200'): pásalos tal\ncual a robot_add_steel_sections.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "database": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Base de datos (robot_list_section_databases). Omitir = todas las activas.",
+            "title": "Database"
+          },
+          "family_filter": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Familia de perfil: 'IPE', 'HEA', 'HEB', 'UPN', 'L', 'W'… Omitir = solo el resumen de familias.",
+            "title": "Family Filter"
+          },
+          "search": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Texto contenido en el nombre, sin importar espacios ni mayúsculas, p. ej. '200'.",
+            "title": "Search"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_list_catalog_sectionsArguments"
       }
     },
     {
@@ -4778,148 +5369,6 @@
           "fy_mpa"
         ],
         "title": "robot_check_rc_membersArguments"
-      }
-    },
-    {
-      "name": "robot_list_section_databases",
-      "title": "Bases de datos de perfiles (catálogos)",
-      "annotations": {
-        "title": null,
-        "read_only_hint": true,
-        "destructive_hint": false,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Lista las bases de datos de secciones activas en el proyecto (catálogos de perfiles laminados).\n\nDevuelve {total, items:[{priority, name, sections_count?}]}. priority 1 es la primera en\nque Robot busca un perfil por nombre. Ejemplos de bases: EURO (perfiles europeos IPE, HEA,\nHEB, UPN…), ARCLR (ArcelorMittal), AISC (W, HSS…), RCAT (catálogo francés). Para ver qué\nperfiles tiene una base usa robot_list_catalog_sections; para cargarlos al proyecto,\nrobot_add_steel_sections.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "count_sections": {
-            "default": false,
-            "description": "true = contar los perfiles de cada base (la primera vez puede tardar unos segundos por base).",
-            "title": "Count Sections",
-            "type": "boolean"
-          }
-        },
-        "title": "robot_list_section_databasesArguments"
-      }
-    },
-    {
-      "name": "robot_list_catalog_sections",
-      "title": "Perfiles laminados de un catálogo",
-      "annotations": {
-        "title": null,
-        "read_only_hint": true,
-        "destructive_hint": false,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Perfiles laminados disponibles en los catálogos de Robot, para elegirlos antes de cargarlos.\n\nSin family_filter ni search devuelve solo el resumen {databases:[{name, families:{familia: n}}]},\npara no listar miles de perfiles. Con filtro devuelve {total, count, offset, has_more,\nnext_offset?, items:[{name, family, database, in_project}]}; in_project=true si ya es una\nsección del proyecto. Los nombres son los exactos de Robot (p. ej. 'IPE 200'): pásalos tal\ncual a robot_add_steel_sections.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "database": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Base de datos (robot_list_section_databases). Omitir = todas las activas.",
-            "title": "Database"
-          },
-          "family_filter": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Familia de perfil: 'IPE', 'HEA', 'HEB', 'UPN', 'L', 'W'… Omitir = solo el resumen de familias.",
-            "title": "Family Filter"
-          },
-          "search": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Texto contenido en el nombre, sin importar espacios ni mayúsculas, p. ej. '200'.",
-            "title": "Search"
-          },
-          "limit": {
-            "default": 100,
-            "description": "Máximo de elementos a devolver (1-500).",
-            "maximum": 500,
-            "minimum": 1,
-            "title": "Limit",
-            "type": "integer"
-          },
-          "offset": {
-            "default": 0,
-            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
-            "minimum": 0,
-            "title": "Offset",
-            "type": "integer"
-          }
-        },
-        "title": "robot_list_catalog_sectionsArguments"
-      }
-    },
-    {
-      "name": "robot_list_backups",
-      "title": "Listar copias de seguridad",
-      "annotations": {
-        "title": null,
-        "read_only_hint": true,
-        "destructive_hint": false,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Lista las copias de seguridad automáticas (.rtd), de la más reciente a la más antigua.\n\nDevuelve {backup_dir, project?, total, count, offset, has_more, next_offset?, items:[{project,\nfile, path, time, tool, size_kb, size_bytes, original_file?}]}. Pasa 'path' a\nrobot_restore_backup para restaurar una copia.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "project": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Nombre del proyecto o carpeta de respaldo. Omitir = proyecto activo en Robot (o todos si Robot está cerrado).",
-            "title": "Project"
-          },
-          "limit": {
-            "default": 20,
-            "description": "Máximo de elementos a devolver (1-500).",
-            "maximum": 500,
-            "minimum": 1,
-            "title": "Limit",
-            "type": "integer"
-          },
-          "offset": {
-            "default": 0,
-            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
-            "minimum": 0,
-            "title": "Offset",
-            "type": "integer"
-          }
-        },
-        "title": "robot_list_backupsArguments"
       }
     }
   ]
