@@ -6,10 +6,12 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
+from ...core.api import unverified
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num, page, window
 from ...core.schema import READ_ONLY, Limit, Offset, SectionFilter, Selection, StoreyFilter, StructuralTypeFilter
 from ...core.session import Session, bar_selection
+from ._poly import panel_openings_map
 
 
 def _label_name(obj: Any, label_type: Any) -> str | None:
@@ -106,15 +108,28 @@ async def robot_list_bars(
     return await on_robot(lambda s: _work_list_bars(s, selection, section, storey, structural_type, limit, offset))
 
 
+def _panel_mesh_size(panel: Any) -> float | None:
+    hint = "Consulta la malla del panel manualmente en Robot."
+    is_meshed = int(unverified("IRobotObjObject.Main.Attribs.Meshed", lambda: panel.Main.Attribs.Meshed, hint))  # API: unverified
+    if not is_meshed:
+        return None
+    params = unverified("IRobotObjMesh.Params", lambda: panel.Mesh.Params, hint)  # API: unverified
+    surf = unverified("IRobotMeshParams.SurfaceParams", lambda: params.SurfaceParams, hint)  # API: unverified
+    size = float(unverified("IRobotMeshGeneration.ElementSize", lambda: surf.Generation.ElementSize, hint))  # API: unverified
+    return num(size, 4) if size > 0 else None
+
+
 def _work_list_panels(s: Session, selection: Selection, limit: Limit, offset: Offset) -> dict[str, Any]:
     om = s.om
     lt = om.IRobotLabelType
     col = s.structure.Objects.GetMany(s.select(om.IRobotObjectType.I_OT_PANEL, selection))
+    openings = panel_openings_map(s)
     total = col.Count
     items = []
     for i in window(total, offset, limit):
         panel = om.IRobotObjObject(col.Get(i))
-        item: dict[str, Any] = {"number": panel.Number, "structural_type": enum_name(panel.StructuralType)}
+        p_num = int(panel.Number)
+        item: dict[str, Any] = {"number": p_num, "structural_type": enum_name(panel.StructuralType)}
         if str(panel.Name):
             item["name"] = str(panel.Name)
         if panel.HasLabel(lt.I_LT_PANEL_THICKNESS):
@@ -134,6 +149,13 @@ def _work_list_panels(s: Session, selection: Selection, limit: Limit, offset: Of
                 "load_transfer": enum_name(calc.LoadTransfer),
                 "diaphragm": enum_name(calc.Diaphragm),
             }
+            item["model"] = str(model.Name)
+        else:
+            item["model"] = None
+        item["openings"] = openings.get(p_num, [])
+        msize = _panel_mesh_size(panel)
+        if msize is not None:
+            item["mesh_size_m"] = msize
         items.append(item)
     return page(total, offset, limit, items)
 
@@ -143,16 +165,12 @@ async def robot_list_panels(
     limit: Limit = 100,
     offset: Offset = 0,
 ) -> dict[str, Any]:
-    """Lista paneles (losas y muros) con su espesor asignado, material y tipo estructural.
+    """Lista paneles (losas y muros) con su espesor asignado, material, modelo, malla y huecos.
 
     Devuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, structural_type,
-    thickness?, thickness_cm?, material?, calc_model?:{name, finite_elements, load_transfer,
-    diaphragm}}]}. thickness es el nombre de la etiqueta de espesor; thickness_cm solo aparece
-    en espesores homogéneos constantes. Para la geometría de un espesor ortótropo (losa nervada,
-    doble T) usa robot_list_thicknesses. calc_model es el modelo de cálculo del panel:
-    finite_elements=false + load_transfer SIMPLIFIED_* = panel solo de reparto de cargas (sin
-    rigidez); diaphragm NONE | RIGID | FLEXIBLE dice si el panel actúa como diafragma. Sin
-    calc_model, el panel usa el modelo por defecto de Robot (elementos finitos).
+    thickness?, thickness_cm?, material?, model, calc_model?:{name, finite_elements, load_transfer,
+    diaphragm}, openings:[{number, vertices}], mesh_size_m?}]}. thickness es el nombre de la etiqueta
+    de espesor; thickness_cm solo aparece en espesores homogéneos constantes.
     """
     return await on_robot(lambda s: _work_list_panels(s, selection, limit, offset))
 

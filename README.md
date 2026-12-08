@@ -61,7 +61,7 @@ y en `.mcp.json`, `"command": "C:/ruta/robot-mcp/.venv/Scripts/robot-structural-
 | `robot_list_bars` | Barras: nudos, longitud, sección, material, Gamma, relajación, offset, cable y comportamiento axial |
 | `robot_list_rigid_links` | Uniones rígidas master-slave y sus grados de libertad acoplados |
 | `robot_list_node_compatibilities` | Compatibilidades entre nudos (si la versión de Robot las expone vía COM) |
-| `robot_list_panels` | Paneles: espesor, material y modelo de cálculo (elementos finitos o solo reparto de cargas, diafragma) |
+| `robot_list_panels` | Paneles: espesor, material, modelo (`model`/`calc_model`), malla (`mesh_size_m`) y huecos (`openings`) |
 | `robot_list_storeys` | Pisos: niveles y alturas |
 | `robot_list_sections` | Secciones: b, h, área, inercias, coeficientes de inercia agrietada |
 | `robot_list_materials` | Materiales: E, ν, peso unitario, resistencia y dónde se usan |
@@ -145,8 +145,16 @@ Escritura (`domains/*/write.py`):
 | `robot_set_bar_properties` | Asigna ángulo Gamma, relajación, offset o comportamiento (`standard`, `truss`, `tension_only`, `compression_only`, `cable`) |
 | `robot_create_rigid_link` | Crea uniones rígidas master-slave entre nudos existentes |
 | `robot_create_node_compatibility` | Define compatibilidades nodales de GDL entre pares de nudos |
+| `robot_copy_elements` | Copia nudos, barras o paneles traslacionalmente reutilizando nudos coincidentes (< 1 mm) |
+| `robot_transform_elements` | Traslada, rota o refleja elementos en el sitio o como copia |
+| `robot_divide_bars` | Divide barras en partes o posiciones relativas preservando sección, relajaciones extremas y cargas |
+| `robot_intersect_bars` | Detecta cruces 3D entre barras y las divide creando nudos comunes |
+| `robot_add_panel_opening` | Abre un hueco poligonal/rectangular interior en un panel existente |
+| `robot_define_thickness` | Define o redefine un espesor uniforme u ortótropo nervado |
+| `robot_set_panel_model` | Configura modelo de cálculo (shell, plate, membrane, reparto) y opciones de malla |
+| `robot_create_walls_from_storeys` | Crea muros verticales entre niveles de piso siguiendo una polilínea en planta |
 
-Total: 62 herramientas (32 de solo lectura y 30 de escritura).
+Total: 70 herramientas (32 de solo lectura y 38 de escritura).
 
 Reglas de toda escritura:
 

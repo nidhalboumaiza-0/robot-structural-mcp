@@ -1,0 +1,222 @@
+"""Helpers compartidos de copia y clonado de elementos, propiedades de barra y cargas."""
+
+from __future__ import annotations
+
+import math
+from typing import Any, Callable
+
+from ...core.api import unverified
+from ...core.formatting import enum_name, num
+from ...core.geometry import GEO_TOL
+from ...core.guard import _delete_created, _free_numbers
+from ...core.labels import generated_records
+from ...core.session import Session
+
+_COPY_HINT = "Copia o edita los elementos manualmente en Robot."
+_COPYABLE_LOADS = {"NODE_FORCE", "BAR_UNIFORM", "BAR_FORCE_CONCENTRATED"}
+
+
+def all_node_coords(s: Session) -> dict[int, tuple[float, float, float]]:
+    """Mapa número_nudo -> (x, y, z) de todos los nudos del modelo."""
+    col = s.structure.Nodes.GetAll()
+    return {
+        int(nd.Number): (float(nd.X), float(nd.Y), float(nd.Z))
+        for i in range(1, col.Count + 1)
+        for nd in (s.om.IRobotNode(col.Get(i)),)
+    }
+
+
+def find_coincident(coords_map: dict[int, tuple[float, float, float]], p: tuple[float, float, float]) -> int | None:
+    """Devuelve el primer nudo dentro de GEO_TOL del punto p, o None."""
+    return next((n for n, q in coords_map.items() if math.dist(p, q) < GEO_TOL), None)
+
+
+def panel_vertices(panel: Any, om: Any) -> list[tuple[float, float, float]]:
+    """Lee los vértices de contorno de un panel IRobotObjObject."""
+    geo = unverified("IRobotObjObject.Main.GetGeometry", lambda: panel.Main.GetGeometry(), _COPY_HINT)  # API: unverified
+    contour = om.IRobotGeoContour(geo)
+    segs = unverified("IRobotGeoContour.Segments", lambda: contour.Segments, _COPY_HINT)  # API: unverified
+    out = []
+    for i in range(1, int(segs.Count) + 1):
+        p1 = unverified("IRobotGeoSegment.P1", lambda idx=i: segs.Get(idx).P1, _COPY_HINT)  # API: unverified
+        out.append((float(p1.X), float(p1.Y), float(p1.Z)))
+    return out
+
+
+def copy_bar_props(om: Any, src: Any, dst: Any) -> None:
+    """Copia tipo estructural, Gamma, sección, material, relajación, offset, cable y axialidad."""
+    lt = om.IRobotLabelType
+    dst.StructuralType = src.StructuralType
+    dst.Gamma = src.Gamma
+    dst.TrussBar = src.TrussBar
+    dst.TensionCompression = src.TensionCompression
+    for ltype in (lt.I_LT_BAR_SECTION, lt.I_LT_BAR_MATERIAL, lt.I_LT_BAR_CABLE):
+        if src.HasLabel(ltype):
+            dst.SetLabel(ltype, str(src.GetLabelName(ltype)))
+    if src.HasLabel(lt.I_LT_BAR_RELEASE):
+        dst.SetLabel(lt.I_LT_BAR_RELEASE, str(src.GetLabelName(lt.I_LT_BAR_RELEASE)))
+        dst.ReversedRelease = src.ReversedRelease
+    if src.HasLabel(lt.I_LT_BAR_OFFSET):
+        dst.SetOffset(str(src.GetLabelName(lt.I_LT_BAR_OFFSET)), bool(src.ReversedOffset))
+
+
+def duplicate_record(om: Any, scase: Any, src_rec: Any, new_objs: list[int]) -> None:
+    """Clona un registro de carga simple cambiando los objetos destino."""
+    new_rec = scase.Records.Get(scase.Records.New(src_rec.Type))
+    new_rec.Objects.FromText(" ".join(str(x) for x in new_objs))
+    for i in range(64):
+        try:
+            v = float(src_rec.GetValue(i))
+            if v != 0.0:
+                new_rec.SetValue(i, v)
+        except Exception:
+            pass
+    if str(src_rec.Description):
+        new_rec.Description = str(src_rec.Description)
+
+
+def _collect_copy_loads(s: Session, node_map: dict[int, int], bar_map: dict[int, int]) -> list[tuple[Any, Any, list[int]]]:
+    om = s.om
+    cases = s.structure.Cases.GetAll()
+    copies: list[tuple[Any, Any, list[int]]] = []
+    for c_idx in range(1, cases.Count + 1):
+        case = om.IRobotCase(cases.Get(c_idx))
+        if enum_name(case.Type) != "SIMPLE":
+            continue
+        scase = om.IRobotSimpleCase(case)
+        gen = generated_records(om, scase.Records)
+        for r_idx in range(1, scase.Records.Count + 1):
+            if r_idx in gen:
+                continue
+            rec = scase.Records.Get(r_idx)
+            kind = enum_name(rec.Type)
+            if kind not in _COPYABLE_LOADS:
+                continue
+            src_ids = [int(rec.Objects.Get(j)) for j in range(1, rec.Objects.Count + 1)]
+            pool = node_map if kind == "NODE_FORCE" else bar_map
+            mapped = [pool[sid] for sid in src_ids if sid in pool]
+            if mapped:
+                copies.append((scase, rec, mapped))
+    return copies
+
+
+def plan_step_copy(
+    s: Session,
+    base_nodes: list[int],
+    bar_nums: list[int],
+    panel_nums: list[int],
+    step_fn: Callable[[tuple[float, float, float]], tuple[float, float, float]],
+    n_copies: int,
+    copy_supports: bool,
+) -> dict[str, Any]:
+    """Calcula nudos nuevos/reutilizados, barras y paneles de n copias sucesivas."""
+    om = s.om
+    coords = all_node_coords(s)
+    take_n = _free_numbers(s.structure.Nodes, set(coords))
+    take_b = _free_numbers(s.structure.Bars, set())
+    take_p = _free_numbers(s.structure.Objects, set())
+    nodes_to_create, nodes_reused, bars_to_create, panels_to_create, support_copies = [], [], [], [], []
+    step_maps: list[tuple[dict[int, int], dict[int, int]]] = []
+    for copy_idx in range(1, n_copies + 1):
+        nmap: dict[int, int] = {}
+        bmap: dict[int, int] = {}
+        for nid in base_nodes:
+            pt = coords[nid]
+            for _ in range(copy_idx):
+                pt = step_fn(pt)
+            hit = find_coincident(coords, pt)
+            if hit is not None:
+                nmap[nid] = hit
+                nodes_reused.append({"source": nid, "reused": hit})
+            else:
+                new_id = take_n()
+                coords[new_id] = pt
+                nmap[nid] = new_id
+                nodes_to_create.append({"number": new_id, "source": nid, "coords": [num(c) for c in pt]})
+                if copy_supports:
+                    nd = om.IRobotNode(s.structure.Nodes.Get(nid))
+                    if nd.HasLabel(om.IRobotLabelType.I_LT_SUPPORT):
+                        support_copies.append((new_id, str(nd.GetLabelName(om.IRobotLabelType.I_LT_SUPPORT))))
+        for bid in bar_nums:
+            bar = om.IRobotBar(s.structure.Bars.Get(bid))
+            na, nb = nmap[int(bar.StartNode)], nmap[int(bar.EndNode)]
+            if na != nb:
+                new_b = take_b()
+                bmap[bid] = new_b
+                bars_to_create.append({"number": new_b, "source": bid, "start_node": na, "end_node": nb})
+        for pid in panel_nums:
+            verts = panel_vertices(om.IRobotObjObject(s.structure.Objects.Get(pid)), om)
+            t_verts = []
+            for v in verts:
+                pv = v
+                for _ in range(copy_idx):
+                    pv = step_fn(pv)
+                t_verts.append([num(c) for c in pv])
+            panels_to_create.append({"number": take_p(), "source": pid, "vertices": t_verts})
+        step_maps.append((nmap, bmap))
+    return {
+        "nodes_to_create": nodes_to_create, "nodes_reused": nodes_reused,
+        "bars_to_create": bars_to_create, "panels_to_create": panels_to_create,
+        "support_copies": support_copies, "step_maps": step_maps,
+    }
+
+
+def execute_copy_plan(s: Session, plan_data: dict[str, Any], copy_loads: bool) -> tuple[Callable[[], dict[str, Any]], Callable[[], list[Any]]]:
+    """Devuelve (apply, rollback) para ejecutar un plan de copia."""
+    om, lt = s.om, s.om.IRobotLabelType
+    created_nodes, created_bars, created_panels = [], [], []
+    created_recs: list[tuple[Any, int]] = []
+
+    def apply() -> dict[str, Any]:
+        for item in plan_data["nodes_to_create"]:
+            x, y, z = item["coords"]
+            s.structure.Nodes.Create(item["number"], x, y, z)
+            if s.structure.Nodes.Exist(item["number"]):
+                created_nodes.append(item["number"])
+        for nid, sup in plan_data["support_copies"]:
+            om.IRobotNode(s.structure.Nodes.Get(nid)).SetLabel(lt.I_LT_SUPPORT, sup)
+        for item in plan_data["bars_to_create"]:
+            s.structure.Bars.Create(item["number"], item["start_node"], item["end_node"])
+            if s.structure.Bars.Exist(item["number"]):
+                created_bars.append(item["number"])
+            copy_bar_props(om, om.IRobotBar(s.structure.Bars.Get(item["source"])), om.IRobotBar(s.structure.Bars.Get(item["number"])))
+        for item in plan_data["panels_to_create"]:
+            arr = om.IRobotPointsArray(s.app.CmpntFactory.Create(om.IRobotComponentType.I_CT_POINTS_ARRAY))
+            arr.SetSize(len(item["vertices"]))
+            for idx, (vx, vy, vz) in enumerate(item["vertices"], start=1):
+                arr.Set(idx, vx, vy, vz)
+            s.structure.Objects.CreateContour(item["number"], arr)
+            if s.structure.Objects.Exist(item["number"]):
+                created_panels.append(item["number"])
+            src_p, dst_p = om.IRobotObjObject(s.structure.Objects.Get(item["source"])), om.IRobotObjObject(s.structure.Objects.Get(item["number"]))
+            dst_p.Main.Attribs.Meshed = src_p.Main.Attribs.Meshed
+            dst_p.StructuralType = src_p.StructuralType
+            for ltype in (lt.I_LT_PANEL_THICKNESS, lt.I_LT_PANEL_CALC_MODEL):
+                if src_p.HasLabel(ltype):
+                    dst_p.SetLabel(ltype, str(src_p.GetLabelName(ltype)))
+            dst_p.Initialize()
+            dst_p.Update()
+        if copy_loads:
+            for nmap, bmap in plan_data["step_maps"]:
+                for scase, src_rec, mapped in _collect_copy_loads(s, nmap, bmap):
+                    before_cnt = scase.Records.Count
+                    duplicate_record(om, scase, src_rec, mapped)
+                    if scase.Records.Count > before_cnt:
+                        created_recs.append((scase, scase.Records.Count))
+        return {
+            "method": "python", "created_nodes": len(created_nodes), "reused_nodes": len(plan_data["nodes_reused"]),
+            "created_bars": len(created_bars), "created_panels": len(created_panels), "copied_load_records": len(created_recs),
+        }
+
+    def rollback() -> list[Any]:
+        reverted: list[Any] = []
+        for scase, ridx in reversed(created_recs):
+            if ridx <= scase.Records.Count:
+                scase.Records.Delete(ridx)
+                reverted.append(f"load:{ridx}")
+        reverted.extend(_delete_created(s, om.IRobotObjectType.I_OT_PANEL, created_panels))
+        reverted.extend(_delete_created(s, om.IRobotObjectType.I_OT_BAR, created_bars))
+        reverted.extend(_delete_created(s, om.IRobotObjectType.I_OT_NODE, created_nodes))
+        return reverted
+
+    return apply, rollback
