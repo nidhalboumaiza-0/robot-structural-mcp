@@ -17,14 +17,27 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotMaterialDatabase`: `Name`
     - `IRobotMaterialData`: `LX`, `RT`, `Kirchoff`, `LoadFromDBase`
     - `IRobotMaterialType`: `I_MT_CONCRETE`, `I_MT_STEEL`, `I_MT_TIMBER`, `I_MT_ALUMINIUM`, `I_MT_OTHER`
+  - Confirm Phase 2A `# API: unverified` members against the real RobotOM assembly:
+    - `IRobotNode`: `X` / `Y` / `Z` (writable setters)
+    - `IRobotObjObject.Main.GetGeometry`, `IRobotGeoObject.Type`, `IRobotGeoObjectType.I_GOT_CONTOUR`, `IRobotGeoContour.Segments`, `IRobotGeoSegment.P1`
+    - `IRobotGeoCoordinateSystem`: `I_GCS_LOCAL`, `I_GCS_GLOBAL`
+    - `IRobotBarTensionCompression`: `I_BTC_NONE`, `I_BTC_TENSION`, `I_BTC_COMPRESSION`
+    - `IRobotNodeServer`: `RigidLinks`, `CompatibleNodes`
+    - `IRobotNodeRigidLinkServer`: `Count`, `Get`, `Set`, `Delete`
+    - `IRobotNodeRigidLinkDef`: `Master`, `Slaves`, `LabelName`
+    - `IRobotNodeRigidLinkData`: `UX`, `UY`, `UZ`, `RX`, `RY`, `RZ`
+    - `IRobotNodeCompatibilityServer`: `Count`, `Get`, `Set`, `Delete`
+    - `IRobotNodeCompatibilityDef`: `Main`, `Compatible`, `LabelName`
+    - `IRobotNodeCompatibilityData`: `UX`, `UY`, `UZ`, `RX`, `RY`, `RZ`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\write_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `30` read-only tools)
+- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `32` read-only tools)
 - [ ] `.venv\Scripts\python.exe tests\robot\design_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\deflection_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\panel_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\steel_project_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\backup_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\project_setup_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\geometry_edit_test.py`

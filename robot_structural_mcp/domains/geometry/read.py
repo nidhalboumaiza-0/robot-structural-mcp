@@ -67,10 +67,19 @@ def _work_list_bars(
             "end_node": bar.EndNode,
             "length_m": num(bar.Length, 4),
             "structural_type": enum_name(bar.StructuralType),
+            "gamma_deg": num(float(bar.Gamma), 2),
+            "tension_compression": enum_name(bar.TensionCompression),
+            "truss_bar": bool(bar.TrussBar),
         }
         if str(bar.Name):
             item["name"] = str(bar.Name)
-        for key, label_type in (("section", lt.I_LT_BAR_SECTION), ("material", lt.I_LT_BAR_MATERIAL)):
+        for key, label_type in (
+            ("section", lt.I_LT_BAR_SECTION),
+            ("material", lt.I_LT_BAR_MATERIAL),
+            ("release", lt.I_LT_BAR_RELEASE),
+            ("offset", lt.I_LT_BAR_OFFSET),
+            ("cable", lt.I_LT_BAR_CABLE),
+        ):
             name = _label_name(bar, label_type)
             if name:
                 item[key] = name
@@ -86,10 +95,11 @@ async def robot_list_bars(
     limit: Limit = 100,
     offset: Offset = 0,
 ) -> dict[str, Any]:
-    """Lista barras con sus nudos, longitud (m), sección, material y tipo estructural.
+    """Lista barras con sus nudos, longitud (m), sección, material, tipo estructural y propiedades.
 
     Devuelve {total, count, offset, has_more, next_offset?, items:[{number, name?, start_node,
-    end_node, length_m, section?, material?, structural_type}]}.
+    end_node, length_m, section?, material?, structural_type, gamma_deg, tension_compression,
+    truss_bar, release?, offset?, cable?}]}.
     Los filtros selection, section, storey y structural_type se combinan con AND. En una
     columna, start_node es normalmente el nudo inferior: compruébalo con la cota z de los nudos.
     """

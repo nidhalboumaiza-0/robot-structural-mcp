@@ -58,7 +58,9 @@ y en `.mcp.json`, `"command": "C:/ruta/robot-mcp/.venv/Scripts/robot-structural-
 | `robot_get_project_info` | Nombre, archivo, tipo de estructura, conteos y `api_limitations` de `IRobotProject` |
 | `robot_get_preferences` | Unidades de pantalla, normas activas por categoría y bases de datos de materiales/perfiles |
 | `robot_list_nodes` | Nudos: coordenadas (m) y apoyo |
-| `robot_list_bars` | Barras: nudos, longitud, sección, material. Filtros: selección, sección, piso, columna o viga |
+| `robot_list_bars` | Barras: nudos, longitud, sección, material, Gamma, relajación, offset, cable y comportamiento axial |
+| `robot_list_rigid_links` | Uniones rígidas master-slave y sus grados de libertad acoplados |
+| `robot_list_node_compatibilities` | Compatibilidades entre nudos (si la versión de Robot las expone vía COM) |
 | `robot_list_panels` | Paneles: espesor, material y modelo de cálculo (elementos finitos o solo reparto de cargas, diafragma) |
 | `robot_list_storeys` | Pisos: niveles y alturas |
 | `robot_list_sections` | Secciones: b, h, área, inercias, coeficientes de inercia agrietada |
@@ -137,8 +139,14 @@ Escritura (`domains/*/write.py`):
 | `robot_restore_backup` | Restaura una copia de seguridad abriendo una copia de trabajo (sin tocar el respaldo) y, si `save_over_original=true`, guarda sobre la ruta original |
 | `robot_set_preferences` | Configura normas de diseño, bases de datos y unidades de pantalla (no invalida resultados FEM) |
 | `robot_define_material` | Crea o redefine un material desde catálogo (`from_database`) o con propiedades manuales (`E`, `nu`, `density`, `thermal_coeff`, `strength_mpa`) |
+| `robot_move_nodes` | Mueve nudos por delta o coordenadas absolutas con guardas de apoyos, cargas, paneles, coincidencia y longitud nula |
+| `robot_define_bar_release` | Define y asigna relajaciones de barra (`pinned-pinned`, `fixed-pinned`, `pinned-fixed` o DOFs con rigidez elástica) |
+| `robot_define_bar_offset` | Define y asigna excentricidades rígidas de barra (`local` o `global`, en m) |
+| `robot_set_bar_properties` | Asigna ángulo Gamma, relajación, offset o comportamiento (`standard`, `truss`, `tension_only`, `compression_only`, `cable`) |
+| `robot_create_rigid_link` | Crea uniones rígidas master-slave entre nudos existentes |
+| `robot_create_node_compatibility` | Define compatibilidades nodales de GDL entre pares de nudos |
 
-Total: 54 herramientas (30 de solo lectura y 24 de escritura).
+Total: 62 herramientas (32 de solo lectura y 30 de escritura).
 
 Reglas de toda escritura:
 
@@ -173,7 +181,7 @@ Las listas largas están paginadas (`limit`, `offset`).
 |---|---|
 | `ROBOT_INTEROP_DLL` | Ruta de `Interop.RobotOM.dll` si no está en la instalación estándar |
 | `ROBOT_MCP_AUTOSTART=1` | El servidor arranca Robot si no está abierto (por defecto no lo hace) |
-| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 30) |
+| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 32) |
 | `ROBOT_MCP_BACKUP=0` | Desactiva las copias de seguridad automáticas `.rtd` antes de escribir/calcular |
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |

@@ -31,6 +31,7 @@ CALLS: list[tuple[str, dict]] = [
     ("robot_list_nodes", {"selection": "1to12By4 6", "limit": 10}),
     ("robot_list_nodes", {"selection": "todo"}),
     ("robot_list_bars", {"limit": 3}),
+    ("robot_list_rigid_links", {}),
     ("robot_list_bars", {"section": "V 30x50", "storey": "Piso 2"}),
     ("robot_list_bars", {"selection": "1to10", "storey": "Piso 1", "limit": 2}),
     ("robot_list_panels", {"limit": 5}),
