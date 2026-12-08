@@ -31,7 +31,7 @@ class FakeEnumType:
 class FakeOM:
     IRobotProjectSaveFormat = FakeEnumType({"I_PSF_RTD": 0})
     IRobotProjectType = FakeEnumType({"I_PT_FRAME_3D": "I_PT_FRAME_3D"})
-    IRobotObjectType = FakeEnumType({"I_OT_BAR": "I_OT_BAR", "I_OT_PANEL": "I_OT_PANEL"})
+    IRobotObjectType = FakeEnumType({"I_OT_NODE": "I_OT_NODE", "I_OT_BAR": "I_OT_BAR", "I_OT_PANEL": "I_OT_PANEL"})
     IRobotLabelType = FakeEnumType(
         {
             "I_LT_BAR_SECTION": "I_LT_BAR_SECTION",
@@ -315,7 +315,11 @@ def make_app(results_status: str = "I_RS_AVAILABLE") -> tuple[Any, FakeLabels]:
         used={("I_LT_BAR_SECTION", "V30x50")},
         catalog_materials=catalog_mats,
     )
-    st = type("St", (), {"Labels": labels, "Results": type("Res", (), {"Status": FakeEnumVal(results_status)})()})()
+    st = type(
+        "St",
+        (),
+        {"Labels": labels, "Results": type("Res", (), {"Status": FakeEnumVal(results_status), "Available": results_status == "I_RS_AVAILABLE"})()},
+    )()
     app = type("App", (), {"Visible": 1, "Interactive": 1, "Project": FakeProject(st)})()
     return app, labels
 
@@ -495,27 +499,58 @@ def test_materials_define_and_list() -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def test_project_properties_limits() -> None:
+def test_project_info_and_missing_api_member() -> None:
     tmp = Path(tempfile.mkdtemp(prefix="robot_mcp_props_"))
     try:
         app, _ = make_app("I_RS_AVAILABLE")
+        # Añade Selecciones/Cases/Storeys mínimos para robot_get_project_info
+        st = app.Project.Structure
+        st.Selections = type("Sels", (), {"CreateFull": staticmethod(lambda _t: FakeCol([1]))})()
+        st.Cases = type("Cases", (), {"GetAll": staticmethod(lambda: FakeCol([1]))})()
+        st.Storeys = FakeCol([1])
 
         def run() -> None:
-            props = call_tool("robot_get_project_properties", {})
-            assert props["project_name"] == "EdificioNorte"
-            assert props["file"] == r"C:\Temp\EdificioNorte.rtd"
-            assert props["structure_type"] == "FRAME_3D"
-            assert props["unique_id"] == "UID-1234"
-            assert props["is_active"] is True
-            assert props["author"] is None and props["address"] is None and props["comments"] is None
-            assert props["writable_fields"] == [] and "IRobotProject" in props["api_limitations"]
+            info = call_tool("robot_get_project_info", {})
+            assert info["project_name"] == "EdificioNorte"
+            assert "IRobotProject" in info["api_limitations"]
 
-            for dry in (True, False):
+            # Mock sin miembro no verificado en preferencias -> mensaje claro (no traceback .NET)
+            orig_get_code = app.Project.Preferences.GetActiveCode
+            delattr(FakePreferences, "GetActiveCode")
+            try:
                 try:
-                    call_tool("robot_set_project_properties", {"author": "Ing. Demo", "dry_run": dry})
-                    raise AssertionError("Debió reportar limitación COM en lugar de simular éxito")
+                    call_tool("robot_get_preferences", {})
+                    raise AssertionError("Debió fallar con ToolError claro")
                 except ToolError as exc:
-                    assert "RobotOM" in str(exc) or "IRobotProject" in str(exc)
+                    msg = str(exc)
+                    assert "Esta versión de Robot no expone IRobotProjectPreferences.GetActiveCode en la API." in msg
+                    assert "Traceback" not in msg
+            finally:
+                FakePreferences.GetActiveCode = orig_get_code
+
+            # Mock que lanza MissingMethodException simulada al acceder a LX
+            class MissingMethodException(Exception):
+                pass
+
+            orig_mat = app.Project.Structure.Labels.Get("I_LT_MATERIAL", "C25/30").Data
+            del orig_mat.LX
+            try:
+                try:
+                    call_tool("robot_list_materials", {"only_used": False})
+                    raise AssertionError("Debió fallar con ToolError claro por LX")
+                except ToolError as exc:
+                    assert "Esta versión de Robot no expone IRobotMaterialData.LX en la API." in str(exc)
+            finally:
+                orig_mat.LX = 1e-5
+
+            # Excepción .NET MissingMethodException traducida por core.api.unverified
+            from robot_structural_mcp.core.api import unverified
+
+            try:
+                unverified("IRobotDemo.Missing", lambda: (_ for _ in ()).throw(MissingMethodException("nope")), "Hazlo en Robot.")
+                raise AssertionError("Debió traducir MissingMethodException")
+            except ToolError as exc:
+                assert str(exc) == "Esta versión de Robot no expone IRobotDemo.Missing en la API. Hazlo en Robot."
 
         _with_mock(FakeOM, app, run, local_app_data=tmp)
     finally:
@@ -523,7 +558,7 @@ def test_project_properties_limits() -> None:
 
 
 def main() -> int:
-    tests = (test_preferences_read_and_write, test_materials_define_and_list, test_project_properties_limits)
+    tests = (test_preferences_read_and_write, test_materials_define_and_list, test_project_info_and_missing_api_member)
     for fn in tests:
         fn()
     print(f"offline_project_setup_test: {len(tests)}/{len(tests)} correctas")

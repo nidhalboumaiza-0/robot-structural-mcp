@@ -21,7 +21,7 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\write_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `31` read-only tools)
+- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `30` read-only tools)
 - [ ] `.venv\Scripts\python.exe tests\robot\design_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\deflection_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\panel_test.py`

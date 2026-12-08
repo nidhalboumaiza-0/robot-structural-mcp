@@ -71,6 +71,13 @@ async def robot_health() -> dict[str, Any]:
         return {"robot_running": True, "ready": False, "interop_dll": dll, "hint": str(exc)}
 
 
+_PROJECT_API_LIMITS = (
+    "IRobotProject solo expone en modo lectura: Name, FileName, Type, UniqueId e IsActive. "
+    "RobotOM no expone ni permite editar autor, dirección, comentarios ni renombrar Project.Name "
+    "directamente por COM (para cambiar el archivo en disco usa robot_save_project)."
+)
+
+
 def _project_info_work(s: Session) -> dict[str, Any]:
     results = s.structure.Results
     return {
@@ -80,6 +87,7 @@ def _project_info_work(s: Session) -> dict[str, Any]:
         "counts": _counts(s),
         "results_status": enum_name(results.Status),
         "results_available": bool(results.Available),
+        "api_limitations": _PROJECT_API_LIMITS,
     }
 
 
@@ -87,7 +95,7 @@ async def robot_get_project_info() -> dict[str, Any]:
     """Resumen del modelo activo: nombre, archivo, tipo de estructura, conteos y estado de resultados.
 
     Devuelve: project_name, file, structure_type (p. ej. FRAME_3D, SHELL, BUILDING),
-    counts {nodes, bars, panels, load_cases, storeys}, results_status y results_available.
+    counts {nodes, bars, panels, load_cases, storeys}, results_status, results_available y api_limitations.
     Úsala para dimensionar el modelo antes de listar elementos.
     """
     return await on_robot(_project_info_work)

@@ -55,8 +55,7 @@ y en `.mcp.json`, `"command": "C:/ruta/robot-mcp/.venv/Scripts/robot-structural-
 | Herramienta | Qué devuelve |
 |---|---|
 | `robot_health` | Si Robot está abierto, versión, proyecto activo, estado de resultados |
-| `robot_get_project_info` | Nombre, archivo, tipo de estructura y conteos |
-| `robot_get_project_properties` | Identificadores del proyecto (`project_name`, `file`, `type`, `unique_id`) y límites COM de metadatos |
+| `robot_get_project_info` | Nombre, archivo, tipo de estructura, conteos y `api_limitations` de `IRobotProject` |
 | `robot_get_preferences` | Unidades de pantalla, normas activas por categoría y bases de datos de materiales/perfiles |
 | `robot_list_nodes` | Nudos: coordenadas (m) y apoyo |
 | `robot_list_bars` | Barras: nudos, longitud, sección, material. Filtros: selección, sección, piso, columna o viga |
@@ -138,9 +137,8 @@ Escritura (`domains/*/write.py`):
 | `robot_restore_backup` | Restaura una copia de seguridad abriendo una copia de trabajo (sin tocar el respaldo) y, si `save_over_original=true`, guarda sobre la ruta original |
 | `robot_set_preferences` | Configura normas de diseño, bases de datos y unidades de pantalla (no invalida resultados FEM) |
 | `robot_define_material` | Crea o redefine un material desde catálogo (`from_database`) o con propiedades manuales (`E`, `nu`, `density`, `thermal_coeff`, `strength_mpa`) |
-| `robot_set_project_properties` | Informa explícitamente los límites de RobotOM COM sobre metadatos de proyecto (solo lectura vía COM) |
 
-Total: 56 herramientas (31 de solo lectura y 25 de escritura).
+Total: 54 herramientas (30 de solo lectura y 24 de escritura).
 
 Reglas de toda escritura:
 
@@ -175,7 +173,7 @@ Las listas largas están paginadas (`limit`, `offset`).
 |---|---|
 | `ROBOT_INTEROP_DLL` | Ruta de `Interop.RobotOM.dll` si no está en la instalación estándar |
 | `ROBOT_MCP_AUTOSTART=1` | El servidor arranca Robot si no está abierto (por defecto no lo hace) |
-| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 31) |
+| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 30) |
 | `ROBOT_MCP_BACKUP=0` | Desactiva las copias de seguridad automáticas `.rtd` antes de escribir/calcular |
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |

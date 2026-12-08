@@ -8,6 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from ...core.api import unverified
 from ...core.connection import on_robot
 from ...core.formatting import N_TO_KN, PA_TO_MPA, enum_name, num
 from ...core.guard import _execute
@@ -16,6 +17,7 @@ from ...core.schema import OVERWRITE, DiscardResults, DryRun
 from ...core.session import Session
 
 MaterialKind = Literal["concrete", "steel", "timber", "aluminium", "other"]
+_MAT_HINT = "Define o edita el material manualmente en Robot (Herramientas > Preferencias del proyecto > Materiales)."
 
 
 def material_usage(s: Session) -> dict[str, set[str]]:
@@ -35,18 +37,12 @@ def material_usage(s: Session) -> dict[str, set[str]]:
     return used_by
 
 
-def _opt_float(getter: Any) -> float | None:
-    try:
-        val = getter()
-    except AttributeError:
-        return None
-    return None if val is None else float(val)
-
-
 def material_item(s: Session, label: Any, used_by: dict[str, set[str]]) -> dict[str, Any]:
     """Serializa una etiqueta de material con sus propiedades mecánicas y térmicas."""
     name = str(label.Name)
     data = s.om.IRobotMaterialData(label.Data)
+    lx = unverified("IRobotMaterialData.LX", lambda: data.LX, _MAT_HINT)  # API: unverified
+    rt = unverified("IRobotMaterialData.RT", lambda: data.RT, _MAT_HINT)  # API: unverified
     item: dict[str, Any] = {
         "name": name,
         "used_by": sorted(used_by.get(name, ())),
@@ -56,10 +52,8 @@ def material_item(s: Session, label: Any, used_by: dict[str, set[str]]) -> dict[
         "unit_weight_kn_m3": num(data.RO * N_TO_KN, 3),
         "strength_mpa": num(data.RE * PA_TO_MPA, 2),
     }
-    lx = _opt_float(lambda: data.LX)  # API: unverified
     if lx is not None:
         item["thermal_coeff"] = num(lx, 8)
-    rt = _opt_float(lambda: data.RT)  # API: unverified
     if rt is not None:
         item["tensile_strength_mpa"] = num(rt * PA_TO_MPA, 2)
     return item
@@ -67,13 +61,15 @@ def material_item(s: Session, label: Any, used_by: dict[str, set[str]]) -> dict[
 
 def _material_type_enum(om: Any, kind: MaterialKind) -> Any:
     mt = om.IRobotMaterialType
-    return {
-        "concrete": mt.I_MT_CONCRETE,  # API: unverified
-        "steel": mt.I_MT_STEEL,  # API: unverified
-        "timber": mt.I_MT_TIMBER,  # API: unverified
-        "aluminium": mt.I_MT_ALUMINIUM,  # API: unverified
-        "other": mt.I_MT_OTHER,  # API: unverified
-    }[kind]
+    specs = {
+        "concrete": ("IRobotMaterialType.I_MT_CONCRETE", lambda: mt.I_MT_CONCRETE),  # API: unverified
+        "steel": ("IRobotMaterialType.I_MT_STEEL", lambda: mt.I_MT_STEEL),  # API: unverified
+        "timber": ("IRobotMaterialType.I_MT_TIMBER", lambda: mt.I_MT_TIMBER),  # API: unverified
+        "aluminium": ("IRobotMaterialType.I_MT_ALUMINIUM", lambda: mt.I_MT_ALUMINIUM),  # API: unverified
+        "other": ("IRobotMaterialType.I_MT_OTHER", lambda: mt.I_MT_OTHER),  # API: unverified
+    }
+    member, getter = specs[kind]
+    return unverified(member, getter, _MAT_HINT)
 
 
 def _copy_material_fields(om: Any, src_label: Any, dst_data: Any) -> None:
@@ -83,17 +79,13 @@ def _copy_material_fields(om: Any, src_label: Any, dst_data: Any) -> None:
     dst_data.NU = src.NU
     dst_data.RO = src.RO
     dst_data.RE = src.RE
-    for attr in ("LX", "RT", "Kirchoff"):
-        val = getattr(src, attr, None)
-        if val is not None and hasattr(dst_data, attr):
-            setattr(dst_data, attr, val)
+    dst_data.LX = unverified("IRobotMaterialData.LX", lambda: src.LX, _MAT_HINT)  # API: unverified
+    dst_data.RT = unverified("IRobotMaterialData.RT", lambda: src.RT, _MAT_HINT)  # API: unverified
+    dst_data.Kirchoff = unverified("IRobotMaterialData.Kirchoff", lambda: src.Kirchoff, _MAT_HINT)  # API: unverified
 
 
 def _load_from_catalog(s: Session, labels: Any, lt_mat: Any, data: Any, catalog_name: str) -> None:
-    loaded = False
-    load_fn = getattr(data, "LoadFromDBase", None)
-    if callable(load_fn):
-        loaded = bool(data.LoadFromDBase(catalog_name))  # API: unverified
+    loaded = bool(unverified("IRobotMaterialData.LoadFromDBase", lambda: data.LoadFromDBase(catalog_name), _MAT_HINT))  # API: unverified
     if loaded:
         return
     if labels.Exist(lt_mat, catalog_name) or labels.IsAvailable(lt_mat, catalog_name):
@@ -106,10 +98,7 @@ def _load_from_catalog(s: Session, labels: Any, lt_mat: Any, data: Any, catalog_
 
 
 def _verify_material_readback(
-    after: dict[str, Any],
-    e_mpa: float | None,
-    nu: float | None,
-    density: float | None,
+    after: dict[str, Any], e_mpa: float | None, nu: float | None, density: float | None
 ) -> None:
     if e_mpa is not None and abs(after["e_mpa"] - e_mpa) > max(0.5, 0.005 * e_mpa):
         raise ToolError(f"Robot guardó otro módulo E ({after['e_mpa']} MPa frente a {e_mpa} MPa).")
@@ -142,15 +131,21 @@ def _populate_material_data(
     if nu is not None:
         data.NU = nu
     if e_mpa is not None or nu is not None:
-        data.Kirchoff = data.E / (2.0 * (1.0 + data.NU))  # API: unverified
+        def _set_g() -> None:
+            data.Kirchoff = data.E / (2.0 * (1.0 + data.NU))  # API: unverified
+        unverified("IRobotMaterialData.Kirchoff", _set_g, _MAT_HINT)
     if density is not None:
         data.RO = density / N_TO_KN
     if thermal_coeff is not None:
-        data.LX = thermal_coeff  # API: unverified
+        def _set_lx() -> None:
+            data.LX = thermal_coeff  # API: unverified
+        unverified("IRobotMaterialData.LX", _set_lx, _MAT_HINT)
     if strength_mpa is not None:
         data.RE = strength_mpa / PA_TO_MPA
     if tensile_strength_mpa is not None:
-        data.RT = tensile_strength_mpa / PA_TO_MPA  # API: unverified
+        def _set_rt() -> None:
+            data.RT = tensile_strength_mpa / PA_TO_MPA  # API: unverified
+        unverified("IRobotMaterialData.RT", _set_rt, _MAT_HINT)
 
 
 def _work_define_material(
@@ -215,7 +210,7 @@ def _work_define_material(
 
     def rollback() -> list[str]:
         if not exists and labels.Exist(lt_mat, name):
-            labels.Delete(lt_mat, name)  # API: unverified
+            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_mat, name), _MAT_HINT)  # API: unverified
             if not labels.Exist(lt_mat, name):
                 return [name]
         return []
@@ -264,19 +259,7 @@ async def robot_define_material(
     """
     return await on_robot(
         lambda s: _work_define_material(
-            s,
-            name,
-            from_database,
-            type,
-            e_mpa,
-            nu,
-            density,
-            thermal_coeff,
-            strength_mpa,
-            tensile_strength_mpa,
-            overwrite,
-            dry_run,
-            discard_results,
+            s, name, from_database, type, e_mpa, nu, density, thermal_coeff, strength_mpa, tensile_strength_mpa, overwrite, dry_run, discard_results
         )
     )
 

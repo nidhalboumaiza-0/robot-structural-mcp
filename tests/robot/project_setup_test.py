@@ -118,11 +118,9 @@ async def main() -> int:
             )
             check(not ok and "discard_results=true" in str(err), "sobrescribir material en uso exige discard_results=true")
 
-        print("== 3. robot_get_project_properties y robot_set_project_properties")
-        ok, props = await call(client, "robot_get_project_properties")
-        check(ok and props["author"] is None and props["writable_fields"] == [], "propiedades reportan límites de RobotOM")
-        ok, err = await call(client, "robot_set_project_properties", {"author": "Tester", "dry_run": True})
-        check(not ok and "RobotOM" in str(err), "robot_set_project_properties rechaza sin inventar API")
+        print("== 3. robot_get_project_info incluye api_limitations")
+        ok, info = await call(client, "robot_get_project_info")
+        check(ok and "IRobotProject" in str(info.get("api_limitations")), "robot_get_project_info reporta límites de RobotOM")
 
     questions = watch.stop()
     quit_robot(app, om)
