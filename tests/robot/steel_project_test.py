@@ -1,6 +1,6 @@
 """Prueba de perfiles laminados y de proyectos: crear, nombrar, guardar y abrir.
 
-Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\steel_project_test.py
+Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\robot\\steel_project_test.py
 
 Abre su propio Robot, crea con las herramientas MCP un proyecto nombrado en una carpeta nueva,
 carga perfiles IPE y HEA del catálogo, los asigna a una barra, guarda, crea otro proyecto,
@@ -11,59 +11,36 @@ guardar y borra la carpeta temporal. Se niega a empezar si ya hay un Robot abier
 from __future__ import annotations
 
 import asyncio
-import json
-import os
 import shutil
 import sys
 import tempfile
-import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 import clr  # noqa: E402
-from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp import Client  # noqa: E402
 
-from robot_structural_mcp import robot_com as rc  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
 
-checks: list[tuple[bool, str]] = []
-
-
-def check(ok: bool, text: str) -> bool:
-    checks.append((bool(ok), text))
-    print(("   [OK] " if ok else "   [FALLO] ") + text)
-    return bool(ok)
-
-
-async def call(client: Client, name: str, args: dict | None = None) -> tuple[bool, object]:
-    result = await client.call_tool(name, args or {})
-    text = "".join(getattr(block, "text", "") for block in result.content)
-    try:
-        return not result.is_error, json.loads(text)
-    except ValueError:
-        return not result.is_error, text
+runner = CheckRecorder()
+check = runner.check
 
 
 async def main() -> int:  # noqa: C901
-    if rc.robot_process_count() != 0:
-        sys.exit("Hay un Robot abierto. Ciérralo: esta prueba abre el suyo y lo cierra sin guardar.")
-    app = rc.create_application(om)
-    app.Visible = 1
-    app.Interactive = 1
-    while rc.robot_starting():
-        time.sleep(2)
+    app = open_robot(om, interactive=1, wait_ready=True)
     folder = Path(tempfile.gettempdir()) / "robot_mcp_steel_test"
     shutil.rmtree(folder, ignore_errors=True)
     first = folder / "Nave" / "nave_acero.rtd"
     second = folder / "Nave" / "otro.rtd"
     third = folder / "Nave" / "tercero.rtd"
 
-    params = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT))
-    async with Client(params) as client:
+    async with Client(server_params()) as client:
         print("== proyecto nuevo con nombre")
         ok, out = await call(client, "robot_new_project", {"structure_type": "FRAME_3D", "path": str(first)})
         check(not ok and "create_folder" in str(out), "carpeta inexistente sin create_folder: rechazado")
@@ -109,15 +86,10 @@ async def main() -> int:  # noqa: C901
         check(ok and "ya es el proyecto activo" in str(out), "abrir el mismo archivo: no hace nada")
 
     print("== cierre")
-    app.Quit(om.IRobotQuitOption.I_QO_DISCARD_CHANGES)
+    quit_robot(app, om)
     app = None
-    time.sleep(6)
     shutil.rmtree(folder, ignore_errors=True)
-    failed = [text for ok, text in checks if not ok]
-    print(f"\n{len(checks) - len(failed)}/{len(checks)} comprobaciones correctas")
-    for text in failed:
-        print("   FALLO:", text)
-    return 1 if failed else 0
+    return runner.finish()
 
 
 if __name__ == "__main__":

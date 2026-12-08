@@ -71,7 +71,7 @@ y en `.mcp.json`, `"command": "C:/ruta/robot-mcp/.venv/Scripts/robot-structural-
 | `robot_list_catalog_sections` | Perfiles laminados de un catálogo: resumen por familia, o lista filtrada (IPE, HEA, '200'…) |
 | `robot_list_backups` | Copias de seguridad automáticas (`.rtd`), de la más reciente a la más antigua, con hora, herramienta y tamaño |
 
-Resultados (`results.py`; requieren el modelo calculado):
+Resultados (`domains/results/`; requieren el modelo calculado):
 
 | Herramienta | Qué devuelve |
 |---|---|
@@ -84,7 +84,7 @@ Resultados (`results.py`; requieren el modelo calculado):
 | `robot_get_bar_deflections` | Flecha máxima de cada barra (`reference='chord'` respecto a la cuerda, o `'absolute'` evaluando `Deflections.Value` en 11 estaciones + desplazamiento de extremos en eje local z con `bar.Gamma`, con `x_uz_absolute`), L/flecha y, si se pide, si cumple L/n |
 | `robot_get_panel_forces` | Máximo y mínimo de MXX, MYY, MXY, NXX… en paneles con elementos finitos, con su nudo |
 
-Verificaciones NEC-SE-DS 2015 (`checks.py`; solo lectura, también en modo `ROBOT_MCP_READ_ONLY`):
+Verificaciones NEC-SE-DS 2015 (`domains/checks/nec.py`; solo lectura, también en modo `ROBOT_MCP_READ_ONLY`):
 
 | Herramienta | Qué verifica |
 |---|---|
@@ -92,7 +92,7 @@ Verificaciones NEC-SE-DS 2015 (`checks.py`; solo lectura, también en modo `ROBO
 | `robot_check_p_delta` | Índice de estabilidad Qi = Pi·Δi/(Vi·hi) por piso (§6.3.8) |
 | `robot_check_base_shear` | Cortante dinámico ≥ 80 % u 85 % del estático, y factor de ajuste (§6.2.2) |
 | `robot_check_irregularities` | Irregularidad torsional, piso flexible y masa (§5.2) |
-| `robot_check_rc_members` | Cuantías ACI 318-19 de vigas y columnas rectangulares de hormigón (`design.py`): As superior e inferior, ρ de columna por flexocompresión biaxial y Av/s de estribos |
+| `robot_check_rc_members` | Cuantías ACI 318-19 de vigas y columnas rectangulares de hormigón (`domains/checks/aci318.py`): As superior e inferior, ρ de columna por flexocompresión biaxial y Av/s de estribos |
 
 En `robot_check_rc_members` se pasan las combinaciones últimas, y f'c y fy son datos del
 proyecto. Si una combinación contiene casos espectrales (`DYNAMIC_SPECTRAL`), se separa la parte
@@ -108,7 +108,7 @@ R, los factores de escala de cada caso sísmico y el cortante estático (o su co
 datos del proyecto que aporta quien llama: las herramientas aplican la fórmula, no eligen esos
 valores. No sustituyen la revisión de un ingeniero responsable.
 
-Escritura (`writes.py`):
+Escritura (`domains/*/write.py`):
 
 | Herramienta | Qué hace |
 |---|---|
@@ -175,17 +175,56 @@ Las listas largas están paginadas (`limit`, `offset`).
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |
 
-## Pruebas
+## Arquitectura
 
-```bash
-.venv\Scripts\python.exe tests\smoke_test.py
+```text
+robot_structural_mcp/
+  server.py          MCPServer, instrucciones y entrada main()
+  registry.py        Registro central (register_all) de lecturas y escrituras
+  core/              Infraestructura sin ingeniería: conexión COM (on_robot),
+                     modo no interactivo, sesión/selecciones, errores, formato,
+                     etiquetas, geometría básica, copias de seguridad y guarda (_execute)
+  engineering/       Cálculos puros sin COM ni MCP (aci318, nec, spectral, deflection)
+  domains/           Herramientas MCP agrupadas por capacidad:
+    project/         salud, info, nuevo, abrir, guardar, calcular, backups
+    geometry/        nudos, barras, paneles, pisos, ejes, tipo estructural y borrado
+    sections/        secciones, materiales, espesores y catálogos de perfiles
+    supports/        tipos de apoyo y asignación a nudos
+    loads/           casos de carga, cargas, combinaciones manuales y NEC
+    results/         reacciones, desplazamientos, barras, paneles, envolventes, modos, pisos
+    checks/          verificaciones NEC-SE-DS y diseño ACI 318-19
+scripts/             Utilidades de desarrollo (dump_robotom, check_api_names, snapshot_tools)
+tests/
+  offline/           Pruebas rápidas sin Robot (mocks, cuentas a mano y snapshot de herramientas)
+  robot/             Pruebas de extremo a extremo contra Robot real
 ```
 
-Con Robot cerrado comprueba el arranque y los errores; con un modelo abierto muestra datos reales
-(solo lectura).
+### Dónde va una herramienta nueva
+
+1. Pon las fórmulas o lógica pura (sin `om` ni `ToolError`) en `robot_structural_mcp/engineering/`.
+2. Elige el dominio en `robot_structural_mcp/domains/<dominio>/`: añade la herramienta en `read.py` (solo lectura) o `write.py` (escritura con `dry_run=true` y `_execute(..., tool=...)`), o en un submódulo importado por `register_read` / `register_write`.
+3. Toda llamada COM pasa por `core.connection.on_robot`; nunca importes `engineering` ni `domains` desde `core/`.
+4. Si la herramienta aparece o cambia de esquema, regenera la foto esperada con `.venv\Scripts\python.exe scripts\snapshot_tools.py --update`.
+
+## Pruebas
+
+Sin Robot (tardan segundos):
 
 ```bash
-.venv\Scripts\python.exe tests\state_test.py
+.venv\Scripts\python.exe tests\offline\snapshot_test.py
+.venv\Scripts\python.exe tests\offline\offline_test.py
+.venv\Scripts\python.exe tests\offline\offline_design_test.py
+.venv\Scripts\python.exe tests\offline\offline_backup_test.py
+.venv\Scripts\python.exe tests\offline\offline_rollback_test.py
+.venv\Scripts\python.exe tests\offline\smoke_test.py
+```
+
+`smoke_test.py` con Robot cerrado comprueba el arranque y los mensajes de error; con un modelo abierto muestra datos reales (solo lectura). `offline_test.py` comprueba el marcador no interactivo, el hilo COM ocupado, casos estrictos, cargas generadas, combinaciones NEC, fórmulas ACI a mano, traducciones de selección, que toda llamada a `_execute` pase `tool=` y la separación de dependencias entre `core/` y `engineering/`.
+
+Contra Robot real (requiere Windows, Robot instalado y **cerrado** antes de empezar):
+
+```bash
+.venv\Scripts\python.exe tests\robot\state_test.py
 ```
 
 Prueba de estados, con Robot **cerrado**: abre su propio Robot, crea un pórtico de 2 pisos, lo
@@ -195,7 +234,7 @@ No requiere tocar nada: verifica que Robot no haga ninguna pregunta. Se niega a 
 un Robot abierto.
 
 ```bash
-.venv\Scripts\python.exe tests\write_test.py
+.venv\Scripts\python.exe tests\robot\write_test.py
 ```
 
 Prueba de escritura, también con Robot **cerrado**: construye el mismo pórtico solo con las
@@ -204,18 +243,18 @@ rechazos (duplicados, números existentes, resultados vigentes) y que Robot no p
 (58 comprobaciones, ~2 min).
 
 ```bash
-.venv\Scripts\python.exe tests\checks_test.py
+.venv\Scripts\python.exe tests\robot\checks_test.py
 ```
 
 Prueba de las verificaciones NEC, con Robot **cerrado**: añade al pórtico dos casos laterales
 de valor conocido (uno asimétrico, que provoca torsión) y compara cada verificación con la
 misma cuenta hecha a partir de las herramientas de lectura (26 comprobaciones, ~1 min).
 
-`tests\make_fixture.py` crea ese pórtico en el Robot abierto, pero **reemplaza el proyecto
+`tests\robot\make_fixture.py` crea ese pórtico en el Robot abierto, pero **reemplaza el proyecto
 activo**: no lo ejecutes con un modelo real sin guardar.
 
 ```bash
-.venv\Scripts\python.exe tests\steel_project_test.py
+.venv\Scripts\python.exe tests\robot\steel_project_test.py
 ```
 
 Prueba de perfiles y proyectos, con Robot **cerrado**: crea un proyecto con nombre en una carpeta
@@ -223,16 +262,7 @@ nueva, carga un IPE y un HEA del catálogo, los usa en una barra, guarda, crea o
 reabre el primero y comprueba que el perfil sigue ahí. Sin verificar todavía contra Robot.
 
 ```bash
-.venv\Scripts\python.exe tests\offline_test.py
-```
-
-Prueba sin Robot del marcador de modo no interactivo (incluida la escritura simultánea desde
-otro chat), del hilo COM ocupado tras un plazo vencido, de la validación estricta de casos, del
-filtro de cargas generadas, del generador de combinaciones NEC y de las fórmulas ACI contra
-cálculos a mano (6 pruebas, segundos).
-
-```bash
-.venv\Scripts\python.exe tests\panel_test.py
+.venv\Scripts\python.exe tests\robot\panel_test.py
 ```
 
 Prueba de paneles, con Robot **cerrado**: convierte la losa del pórtico en panel de reparto,
@@ -241,7 +271,7 @@ superficial, las 4 cargas trapezoidales que Robot genera en las vigas (suman los
 losa) y la reacción total de 400 kN (8 comprobaciones, ~1 min).
 
 ```bash
-.venv\Scripts\python.exe tests\design_test.py
+.venv\Scripts\python.exe tests\robot\design_test.py
 ```
 
 Prueba de las herramientas añadidas el 2026-11-12, con Robot **cerrado**, sobre el pórtico con
@@ -255,15 +285,12 @@ su losa de elementos finitos. Crea las combinaciones NEC y las relee. Comprueba:
 - Cada borrado y cada rechazo funcionan (33 comprobaciones, ~2 min).
 
 ```bash
-.venv\Scripts\python.exe tests\backup_test.py
-.venv\Scripts\python.exe tests\deflection_test.py
+.venv\Scripts\python.exe tests\robot\backup_test.py
+.venv\Scripts\python.exe tests\robot\deflection_test.py
 ```
 
 Pruebas reales de copias de seguridad/restauración (`backup_test.py`) y de flecha absoluta en
 voladizo y viga biapoyada (`deflection_test.py`), ambas con Robot **cerrado**.
-
-Sin Robot (con objetos simulados y cuentas a mano): `tests\offline_design_test.py`,
-`tests\offline_backup_test.py` y `tests\offline_rollback_test.py`.
 
 ## Evaluación
 
@@ -324,13 +351,13 @@ valían; si se quiere repetir, hay que generar preguntas nuevas sobre el estado 
   responde. Con `Interactive = 0` no pregunta y devuelve al instante. Por eso toda escritura y
   el cálculo pasan por `non_interactive()`, que lo restaura al salir y deja un archivo marcador
   en la carpeta temporal para repararlo si el servidor muere a mitad. Cerrar con
-  `Quit(I_QO_DISCARD_CHANGES)` no pregunta. `tests\dialog_watch.py` registra estos diálogos.
+  `Quit(I_QO_DISCARD_CHANGES)` no pregunta. `tests\robot\dialog_watch.py` registra estos diálogos.
 - **La API de Robot no valida.** Medido: `Nodes.Create` con un número existente **cambia las
   coordenadas** de ese nudo; `Bars.Create` admite barras duplicadas e ignora en silencio las que
   usan nudos inexistentes; `CaseFactors.New` acepta casos que no existen. `Bars.FindWithNodes` y
   `Nodes.GetConnectedBars` devuelven vacío, así que tanto los duplicados (`robot_create_bars`) como
   las barras conectadas antes de borrar nudos (`robot_delete_elements`) se detectan recorriendo
-  todas las barras. Toda validación está en `writes.py`, antes de escribir.
+  todas las barras. Toda validación está en `domains/*/write.py`, antes de escribir.
 - **Qué invalida resultados.** Nudos, barras, secciones o apoyos en uso, casos y cargas dejan el
   estado en `OUT_OF_DATE`; también el tipo estructural, los pisos y hasta una malla de ejes,
   aunque no cambien el análisis. Las combinaciones y las etiquetas sin usar no. Tras calcular, Robot

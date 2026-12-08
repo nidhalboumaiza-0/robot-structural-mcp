@@ -1,12 +1,10 @@
 """Pruebas sin Robot para copias de seguridad automáticas y restauración (tarea 0.4).
 
-Uso:  .venv\\Scripts\\python.exe tests\\offline_backup_test.py
+Uso:  .venv\\Scripts\\python.exe tests\\offline\\offline_backup_test.py
 """
 
 from __future__ import annotations
 
-import asyncio
-import json
 import os
 import shutil
 import sys
@@ -14,24 +12,15 @@ import tempfile
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
 from robot_structural_mcp import server  # noqa: E402
-from robot_structural_mcp.core import connection as rc  # noqa: E402
-
-
-class FakeEnumVal:
-    def __init__(self, name: str) -> None:
-        self._name = name
-
-    def ToString(self) -> str:
-        return self._name
-
-    def __str__(self) -> str:
-        return self._name
+from tests._harness import FakeEnumVal  # noqa: E402
+from tests._harness import call_tool as _call_tool  # noqa: E402
+from tests._harness import with_mock as _with_mock  # noqa: E402
 
 
 class FakeEnumType:
@@ -183,31 +172,11 @@ class FakeApp:
 
 
 def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
-    async def _run() -> dict[str, Any]:
-        res = await server.mcp.call_tool(name, args)
-        if hasattr(res, "structured_content") and res.structured_content is not None:
-            return res.structured_content
-        content = res.content if hasattr(res, "content") else res
-        return json.loads("".join(getattr(b, "text", "") for b in content))
-
-    return asyncio.run(_run())
+    return _call_tool(server.mcp, name, args)
 
 
 def with_mock(app: FakeApp, local_app_data: Path, fn: Any) -> None:
-    old_load, old_conn = rc._load_om, rc._connect
-    old_env = os.environ.get("LOCALAPPDATA")
-    os.environ["LOCALAPPDATA"] = str(local_app_data)
-    rc._load_om = lambda: FakeOM  # type: ignore[assignment]
-    rc._connect = lambda: app  # type: ignore[assignment]
-    try:
-        fn(app)
-    finally:
-        rc._load_om = old_load
-        rc._connect = old_conn
-        if old_env is None:
-            os.environ.pop("LOCALAPPDATA", None)
-        else:
-            os.environ["LOCALAPPDATA"] = old_env
+    _with_mock(FakeOM, app, lambda: fn(app), local_app_data=local_app_data)
 
 
 def test_backup_creation_limit_and_disable() -> None:

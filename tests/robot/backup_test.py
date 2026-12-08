@@ -1,6 +1,6 @@
 """Prueba real de copias de seguridad automáticas y restauración contra Robot.
 
-Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\backup_test.py
+Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\robot\\backup_test.py
 
 Abre su propio Robot, crea y guarda un pórtico en carpeta temporal, aplica dos cambios
 comprobando las copias de seguridad y que Project.FileName no cambia, restaura la copia
@@ -11,51 +11,30 @@ y al final cierra Robot sin guardar.
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import shutil
 import sys
 import tempfile
-import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 import clr  # noqa: E402
-from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp import Client  # noqa: E402
 
-from robot_structural_mcp import robot_com as rc  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
 
-checks: list[tuple[bool, str]] = []
-
-
-def check(ok: bool, text: str) -> bool:
-    checks.append((bool(ok), text))
-    print(("   [OK] " if ok else "   [FALLO] ") + text)
-    return bool(ok)
-
-
-async def call(client: Client, name: str, args: dict | None = None) -> tuple[bool, object]:
-    result = await client.call_tool(name, args or {})
-    text = "".join(getattr(block, "text", "") for block in result.content)
-    try:
-        return not result.is_error, json.loads(text)
-    except ValueError:
-        return not result.is_error, text
+runner = CheckRecorder()
+check = runner.check
 
 
 async def main() -> int:  # noqa: C901
-    if rc.robot_process_count() != 0:
-        sys.exit("Hay un Robot abierto. Ciérralo: esta prueba abre el suyo y lo cierra sin guardar.")
-    app = rc.create_application(om)
-    app.Visible = 1
-    app.Interactive = 1
-    while rc.robot_starting():
-        time.sleep(2)
+    app = open_robot(om, interactive=1, wait_ready=True)
 
     tmp = Path(tempfile.mkdtemp(prefix="robot_mcp_real_backup_"))
     project_file = tmp / "portico_respaldo.rtd"
@@ -63,8 +42,7 @@ async def main() -> int:  # noqa: C901
     env = {**os.environ, "LOCALAPPDATA": str(local_app)}
 
     try:
-        params = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT), env=env)
-        async with Client(params) as client:
+        async with Client(server_params(env)) as client:
             ok, out = await call(
                 client,
                 "robot_new_project",
@@ -113,23 +91,17 @@ async def main() -> int:  # noqa: C901
 
         # Con ROBOT_MCP_BACKUP=0 no se crean copias nuevas
         env_off = {**env, "ROBOT_MCP_BACKUP": "0"}
-        params_off = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT), env=env_off)
-        async with Client(params_off) as client:
+        async with Client(server_params(env_off)) as client:
             ok, before_list = await call(client, "robot_list_backups", {"limit": 50})
             ok, no_bk = await call(client, "robot_create_nodes", {"nodes": [{"x": 9, "y": 9, "z": 0}], "dry_run": False})
             ok, after_list = await call(client, "robot_list_backups", {"limit": 50})
             check(ok and "backup" not in no_bk and after_list["total"] == before_list["total"], "ROBOT_MCP_BACKUP=0 no crea copias")
     finally:
-        app.Quit(om.IRobotQuitOption.I_QO_DISCARD_CHANGES)
+        quit_robot(app, om)
         app = None
-        time.sleep(6)
         shutil.rmtree(tmp, ignore_errors=True)
 
-    failed = [text for ok, text in checks if not ok]
-    print(f"\n{len(checks) - len(failed)}/{len(checks)} comprobaciones correctas")
-    for text in failed:
-        print("   FALLO:", text)
-    return 1 if failed else 0
+    return runner.finish()
 
 
 if __name__ == "__main__":

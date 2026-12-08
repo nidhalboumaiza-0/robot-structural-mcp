@@ -1,6 +1,6 @@
 """Prueba de humo: arranca el servidor por stdio, lista las herramientas y llama a cada una.
 
-Uso:  .venv\\Scripts\\python.exe tests\\smoke_test.py [--full]
+Uso:  .venv\\Scripts\\python.exe tests\\offline\\smoke_test.py [--full]
 Con Robot cerrado comprueba el arranque y los mensajes de error; con un modelo
 abierto muestra los datos reales. --full imprime las respuestas completas.
 """
@@ -12,9 +12,13 @@ import json
 import sys
 from pathlib import Path
 
-from mcp import Client, StdioServerParameters
+ROOT = Path(__file__).resolve().parent.parent.parent
+sys.path.insert(0, str(ROOT))
 
-ROOT = Path(__file__).resolve().parent.parent
+from mcp import Client  # noqa: E402
+
+from tests._harness import server_params  # noqa: E402
+
 FULL = "--full" in sys.argv
 
 CALLS: list[tuple[str, dict]] = [
@@ -58,7 +62,7 @@ CALLS: list[tuple[str, dict]] = [
 
 
 async def main() -> int:
-    params = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT))
+    params = server_params()
     failures = 0
     async with Client(params) as client:
         tools = (await client.list_tools()).tools

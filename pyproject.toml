@@ -29,3 +29,11 @@ robot-structural-mcp = "robot_structural_mcp.server:main"
 
 [tool.hatch.build.targets.sdist]
 include = ["robot_structural_mcp", "tests", "README.md", "LICENSE", "server.json"]
+
+[tool.ruff]
+line-length = 130
+target-version = "py312"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I"]
+ignore = ["E501"]

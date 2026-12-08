@@ -1,6 +1,6 @@
 """Crea en el Robot ABIERTO un pórtico 3D de prueba (2 pisos, 1 vano) en un proyecto nuevo sin guardar.
 
-Uso:  .venv\\Scripts\\python.exe tests\\make_fixture.py
+Uso:  .venv\\Scripts\\python.exe tests\\robot\\make_fixture.py
 ATENCIÓN: reemplaza el proyecto activo de Robot por uno nuevo. No lo ejecutes con un
 modelo real abierto sin guardar.
 """
@@ -11,11 +11,11 @@ import sys
 import time
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent.parent))
 
 import clr  # noqa: E402
 
-from robot_structural_mcp import robot_com as rc  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402

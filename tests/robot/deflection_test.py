@@ -1,6 +1,6 @@
 """Prueba real de flecha absoluta (11 estaciones) contra Robot: voladizo y viga biapoyada.
 
-Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\deflection_test.py
+Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\robot\\deflection_test.py
 
 Abre su propio Robot, crea un voladizo de 3 m con carga puntual en la punta y una viga
 biapoyada de 6 m con carga uniforme, calcula y verifica:
@@ -12,52 +12,29 @@ Al final cierra Robot sin guardar.
 from __future__ import annotations
 
 import asyncio
-import json
 import sys
-import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 import clr  # noqa: E402
-from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp import Client  # noqa: E402
 
-from robot_structural_mcp import robot_com as rc  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
 
-checks: list[tuple[bool, str]] = []
-
-
-def check(ok: bool, text: str) -> bool:
-    checks.append((bool(ok), text))
-    print(("   [OK] " if ok else "   [FALLO] ") + text)
-    return bool(ok)
-
-
-async def call(client: Client, name: str, args: dict | None = None) -> tuple[bool, object]:
-    result = await client.call_tool(name, args or {})
-    text = "".join(getattr(block, "text", "") for block in result.content)
-    try:
-        return not result.is_error, json.loads(text)
-    except ValueError:
-        return not result.is_error, text
+runner = CheckRecorder()
+check = runner.check
 
 
 async def main() -> int:  # noqa: C901
-    if rc.robot_process_count() != 0:
-        sys.exit("Hay un Robot abierto. Ciérralo: esta prueba abre el suyo y lo cierra sin guardar.")
-    app = rc.create_application(om)
-    app.Visible = 1
-    app.Interactive = 1
-    while rc.robot_starting():
-        time.sleep(2)
-
-    params = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT))
+    app = open_robot(om, interactive=1, wait_ready=True)
     try:
-        async with Client(params) as client:
+        async with Client(server_params()) as client:
             ok, out = await call(client, "robot_new_project", {"structure_type": "FRAME_3D", "dry_run": False, "discard_current": True})
             check(ok, "proyecto FRAME_3D creado")
 
@@ -138,15 +115,10 @@ async def main() -> int:  # noqa: C901
             beam_a = by_bar_a.get(2, {}).get("uz_mm", -2.0)
             check(abs(beam_a - beam_c) <= 0.02 * max(beam_c, 1e-6), f"viga biapoyada: absolute ({beam_a} mm) = chord ({beam_c} mm)")
     finally:
-        app.Quit(om.IRobotQuitOption.I_QO_DISCARD_CHANGES)
+        quit_robot(app, om)
         app = None
-        time.sleep(6)
 
-    failed = [text for ok, text in checks if not ok]
-    print(f"\n{len(checks) - len(failed)}/{len(checks)} comprobaciones correctas")
-    for text in failed:
-        print("   FALLO:", text)
-    return 1 if failed else 0
+    return runner.finish()
 
 
 if __name__ == "__main__":

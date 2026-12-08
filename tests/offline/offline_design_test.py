@@ -1,40 +1,28 @@
 """Pruebas sin Robot para los arreglos de la tarea 0.6 (objetos Robot simulados y cuentas a mano).
 
-Uso:  .venv\\Scripts\\python.exe tests\\offline_design_test.py
+Uso:  .venv\\Scripts\\python.exe tests\\offline\\offline_design_test.py
 """
 
 from __future__ import annotations
 
-import asyncio
-import json
 import math
-import os
 import shutil
 import sys
 import tempfile
 from pathlib import Path
 from typing import Any
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402
 
 from robot_structural_mcp import server  # noqa: E402
-from robot_structural_mcp.core import connection as rc  # noqa: E402
 from robot_structural_mcp.core import geometry as cg  # noqa: E402
 from robot_structural_mcp.engineering import aci318  # noqa: E402
-
-
-class FakeEnumVal:
-    def __init__(self, name: str) -> None:
-        self._name = name
-
-    def ToString(self) -> str:
-        return self._name
-
-    def __str__(self) -> str:
-        return self._name
+from tests._harness import FakeEnumVal  # noqa: E402
+from tests._harness import call_tool as _call_tool  # noqa: E402
+from tests._harness import with_mock as _with_mock  # noqa: E402
 
 
 class FakeEnumType:
@@ -435,34 +423,15 @@ class FakeApp:
 
 
 def call_tool(name: str, args: dict[str, Any]) -> dict[str, Any]:
-    async def _run() -> dict[str, Any]:
-        res = await server.mcp.call_tool(name, args)
-        if hasattr(res, "structured_content") and res.structured_content is not None:
-            return res.structured_content
-        content = res.content if hasattr(res, "content") else res
-        text = "".join(getattr(b, "text", "") for b in content)
-        return json.loads(text)
-
-    return asyncio.run(_run())
+    return _call_tool(server.mcp, name, args)
 
 
 def with_mock(structure: FakeStructure, fn: Any) -> None:
     app = FakeApp(structure)
-    old_load, old_conn = rc._load_om, rc._connect
-    old_env = os.environ.get("LOCALAPPDATA")
     tmp_local = Path(tempfile.mkdtemp(prefix="robot_mcp_design_bk_"))
-    os.environ["LOCALAPPDATA"] = str(tmp_local)
-    rc._load_om = lambda: FakeOM  # type: ignore[assignment]
-    rc._connect = lambda: app  # type: ignore[assignment]
     try:
-        fn(structure)
+        _with_mock(FakeOM, app, lambda: fn(structure), local_app_data=tmp_local)
     finally:
-        rc._load_om = old_load
-        rc._connect = old_conn
-        if old_env is None:
-            os.environ.pop("LOCALAPPDATA", None)
-        else:
-            os.environ["LOCALAPPDATA"] = old_env
         shutil.rmtree(tmp_local, ignore_errors=True)
 
 

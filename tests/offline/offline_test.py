@@ -1,6 +1,6 @@
 """Prueba sin Robot: marcador no interactivo, hilo COM ocupado, casos estrictos, combinaciones NEC y ACI.
 
-Uso:  .venv\\Scripts\\python.exe tests\\offline_test.py   (no abre Robot; no la ejecutes mientras
+Uso:  .venv\\Scripts\\python.exe tests\\offline\\offline_test.py   (no abre Robot; no la ejecutes mientras
 un servidor esté escribiendo en Robot, porque usa el mismo archivo marcador)
 """
 
@@ -12,7 +12,7 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 from mcp.server.mcpserver.exceptions import ToolError  # noqa: E402

@@ -1,7 +1,7 @@
 """Prueba de estados con UN solo proceso de servidor:
 sin resultados -> calculado -> desactualizado -> Robot cerrado -> Robot reabierto.
 
-Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\state_test.py
+Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\robot\\state_test.py
 
 La prueba abre su propio Robot, crea el pórtico de make_fixture.py, lo calcula, lo modifica,
 cierra y reabre Robot, y al final lo cierra SIN GUARDAR. Se niega a empezar si ya hay un Robot
@@ -18,35 +18,23 @@ import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 import clr  # noqa: E402
-from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp import Client  # noqa: E402
 
-from robot_structural_mcp import robot_com as rc  # noqa: E402
-from dialog_watch import DialogWatch  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, server_params  # noqa: E402
+from tests.robot.dialog_watch import DialogWatch  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
 
 CONCRETE_M3 = 8 * 0.4 * 0.4 * 3.0 + (2 * (5.0 + 4.0) * 2) * 0.3 * 0.5  # columnas + vigas = 9.24 m³
 BEAM_LENGTH_M = 2 * (5.0 + 4.0) * 2  # 36 m con 10 kN/m en el caso CV
-checks: list[tuple[bool, str]] = []
-
-
-def check(ok: bool, text: str) -> None:
-    checks.append((ok, text))
-    print(("   [OK] " if ok else "   [FALLO] ") + text)
-
-
-async def call(client: Client, name: str, args: dict | None = None) -> tuple[bool, object]:
-    result = await client.call_tool(name, args or {})
-    text = "".join(getattr(block, "text", "") for block in result.content)
-    try:
-        return not result.is_error, json.loads(text)
-    except ValueError:
-        return not result.is_error, text
+runner = CheckRecorder()
+check = runner.check
 
 
 def wait_for(condition, seconds: float) -> bool:
@@ -59,20 +47,14 @@ def wait_for(condition, seconds: float) -> bool:
 
 
 async def main() -> int:
-    if rc.robot_process_count() != 0:
-        sys.exit("Hay un Robot abierto. Ciérralo: esta prueba abre el suyo y lo cierra sin guardar.")
     print("== 0. abrir Robot por COM (una sola instancia) y crear el pórtico")
     watch = DialogWatch(rc.robot_pids)
     watch.__enter__()
-    app = rc.create_application(om)
-    app.Visible = 1
     # Interactive = 0: Robot no pregunta. Con 1, modificar un modelo calculado abre el diálogo
     # "Los resultados de cálculos pueden desactualizarse. ¿Desea continuar?" y la llamada COM
     # queda bloqueada hasta que alguien responde.
-    app.Interactive = 0
-    fixture = subprocess.run(
-        [sys.executable, str(ROOT / "tests" / "make_fixture.py"), "--no-panel"], capture_output=True, text=True
-    )
+    app = open_robot(om, interactive=0, wait_ready=False)
+    fixture = subprocess.run([sys.executable, str(FIXTURE_SCRIPT), "--no-panel"], capture_output=True, text=True)
     print("   " + (fixture.stdout.strip().splitlines() or [fixture.stderr.strip()[-200:]])[-1])
     project = app.Project
     if rc.robot_process_count() != 1 or project.FileName or project.Structure.Nodes.GetAll().Count != 12:
@@ -81,8 +63,7 @@ async def main() -> int:
     while rc.robot_starting():  # el servidor no conecta con un Robot recién abierto
         time.sleep(2)
 
-    params = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT))
-    async with Client(params) as client:
+    async with Client(server_params()) as client:
         print("== 1. sin resultados")
         ok, health = await call(client, "robot_health")
         print("   health:", health)
@@ -206,11 +187,7 @@ async def main() -> int:
     watch.__exit__()
     questions = [item for item in watch.seen if "&Sí" in item[3] or "&No" in item[3]]
     check(not questions, f"Robot no hizo ninguna pregunta durante la prueba ({len(watch.seen)} ventanas informativas)")
-    failed = [text for ok, text in checks if not ok]
-    print(f"\n{len(checks) - len(failed)}/{len(checks)} comprobaciones correctas")
-    for text in failed:
-        print("   FALLO:", text)
-    return 1 if failed else 0
+    return runner.finish()
 
 
 if __name__ == "__main__":

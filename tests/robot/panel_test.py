@@ -1,6 +1,6 @@
 """Prueba de paneles y cargas superficiales: modelo de cálculo, robot_list_loads y reparto a vigas.
 
-Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\panel_test.py
+Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\robot\\panel_test.py
 
 Abre su propio Robot, crea el pórtico de make_fixture.py CON su losa (panel 100, 5 x 4 m a 3 m),
 la convierte en panel de reparto de cargas (sin rigidez, como las losas de un edificio de
@@ -11,47 +11,30 @@ Al final cierra Robot SIN GUARDAR. Se niega a empezar si ya hay un Robot abierto
 from __future__ import annotations
 
 import asyncio
-import json
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 import clr  # noqa: E402
-from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp import Client  # noqa: E402
 
-from robot_structural_mcp import robot_com as rc  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
 
-checks: list[tuple[bool, str]] = []
-
-
-def check(ok: bool, text: str) -> None:
-    checks.append((bool(ok), text))
-    print(("   [OK] " if ok else "   [FALLO] ") + text)
-
-
-async def call(client: Client, name: str, args: dict) -> tuple[bool, object]:
-    result = await client.call_tool(name, args)
-    text = "".join(getattr(block, "text", "") for block in result.content)
-    try:
-        return not result.is_error, json.loads(text)
-    except ValueError:
-        return not result.is_error, text
+runner = CheckRecorder()
+check = runner.check
 
 
 async def main() -> int:
-    if rc.robot_process_count() != 0:
-        sys.exit("Hay un Robot abierto. Ciérralo: esta prueba abre el suyo y lo cierra sin guardar.")
-    app = rc.create_application(om)
-    app.Visible = 1
-    app.Interactive = 0
-    fixture = subprocess.run([sys.executable, str(ROOT / "tests" / "make_fixture.py")], capture_output=True, text=True)
+    app = open_robot(om, interactive=0, wait_ready=False)
+    fixture = subprocess.run([sys.executable, str(FIXTURE_SCRIPT)], capture_output=True, text=True)
     print("   " + " | ".join(fixture.stdout.strip().splitlines()[-2:]))
     st = app.Project.Structure
     lt = om.IRobotLabelType
@@ -74,8 +57,7 @@ async def main() -> int:
     while rc.robot_starting():
         time.sleep(2)
 
-    params = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT), env={"ROBOT_MCP_READ_ONLY": "1"})
-    async with Client(params) as client:
+    async with Client(server_params({"ROBOT_MCP_READ_ONLY": "1"})) as client:
         ok, out = await call(client, "robot_list_panels", {})
         calc = out["items"][0].get("calc_model") if ok and out["items"] else out
         check(
@@ -108,20 +90,16 @@ async def main() -> int:
         check(ok and abs(total - 400.0) < 0.5, f"reacción vertical del caso 2 = {total} kN (esperado 400: la losa reparte su carga a las vigas)")
 
     # Escritura sobre un caso con cargas generadas: la cuenta de comprobación ignora las de Robot
-    writer = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT), env={})
-    async with Client(writer) as client:
+    async with Client(server_params({})) as client:
         load = {"case": 2, "loads": [{"type": "node_force", "nodes": "9", "fz_kn": -1}], "dry_run": False, "discard_results": True}
         ok, out = await call(client, "robot_add_loads", load)
         check(ok and out.get("records_before") == 2 and out.get("records_after") == 3, f"carga añadida a un caso con cargas generadas: {str(out)[:200]}")
         ok, out = await call(client, "robot_list_loads", {"case": 2})
         print("   tras escribir:", out.get("total") if ok else out, "propias |", out.get("generated_count") if ok else "", "generadas")
 
-    app.Quit(om.IRobotQuitOption.I_QO_DISCARD_CHANGES)
+    quit_robot(app, om)
     app = st = None
-    time.sleep(6)
-    failed = [text for ok, text in checks if not ok]
-    print(f"\n{len(checks) - len(failed)}/{len(checks)} comprobaciones correctas | procesos de Robot: {rc.robot_process_count()}")
-    return 1 if failed else 0
+    return runner.finish(f" | procesos de Robot: {rc.robot_process_count()}")
 
 
 if __name__ == "__main__":

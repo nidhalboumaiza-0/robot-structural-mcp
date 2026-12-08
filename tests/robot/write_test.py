@@ -1,7 +1,7 @@
 """Prueba de escritura de extremo a extremo, solo con las herramientas MCP:
 construir un pórtico de 2 pisos, cargarlo, combinarlo, calcularlo y contrastarlo a mano.
 
-Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\write_test.py
+Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\robot\\write_test.py
 
 Abre su propio Robot en modo INTERACTIVO (como el de un usuario) para comprobar que el
 servidor escribe sin que Robot pregunte nada, y al final lo cierra SIN GUARDAR. Se niega a
@@ -11,43 +11,30 @@ empezar si ya hay un Robot abierto.
 from __future__ import annotations
 
 import asyncio
-import json
 import os
 import sys
 import tempfile
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 import clr  # noqa: E402
-from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp import Client  # noqa: E402
 
-from robot_structural_mcp import robot_com as rc  # noqa: E402
-from dialog_watch import DialogWatch  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
+from robot_structural_mcp.core import interactive as ri  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests.robot.dialog_watch import DialogWatch  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
 
 PLAN = [(0.0, 0.0), (5.0, 0.0), (5.0, 4.0), (0.0, 4.0)]
 CONCRETE_M3 = 8 * 0.4 * 0.4 * 3.0 + 36.0 * 0.3 * 0.5  # 8 columnas de 3 m + 36 m de viga = 9.24 m³
-checks: list[tuple[bool, str]] = []
-
-
-def check(ok: bool, text: str) -> bool:
-    checks.append((bool(ok), text))
-    print(("   [OK] " if ok else "   [FALLO] ") + text)
-    return bool(ok)
-
-
-async def call(client: Client, name: str, args: dict | None = None) -> tuple[bool, object]:
-    result = await client.call_tool(name, args or {})
-    text = "".join(getattr(block, "text", "") for block in result.content)
-    try:
-        return not result.is_error, json.loads(text)
-    except ValueError:
-        return not result.is_error, text
+runner = CheckRecorder()
+check = runner.check
 
 
 async def main() -> int:  # noqa: C901
@@ -55,9 +42,7 @@ async def main() -> int:  # noqa: C901
         sys.exit("Hay un Robot abierto. Ciérralo: esta prueba abre el suyo y lo cierra sin guardar.")
     watch = DialogWatch(rc.robot_pids)
     watch.__enter__()
-    app = rc.create_application(om)
-    app.Visible = 1
-    app.Interactive = 1  # como el Robot de un usuario: si el servidor no lo gestiona, Robot preguntará
+    app = open_robot(om, interactive=1, wait_ready=False)  # como el Robot de un usuario: si el servidor no lo gestiona, Robot preguntará
     app.Project.New(om.IRobotProjectType.I_PT_FRAME_3D)
     while rc.robot_starting():
         time.sleep(2)
@@ -66,8 +51,7 @@ async def main() -> int:  # noqa: C901
         if os.path.exists(leftover):
             os.remove(leftover)
 
-    params = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT))
-    async with Client(params) as client:
+    async with Client(server_params()) as client:
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
         writers = [n for n, t in tools.items() if not getattr(t.annotations, "read_only_hint", True)]
         print(f"== {len(tools)} herramientas, {len(writers)} de escritura")
@@ -227,21 +211,16 @@ async def main() -> int:  # noqa: C901
         os.remove(other)
 
     print("== cierre")
-    app.Quit(om.IRobotQuitOption.I_QO_DISCARD_CHANGES)
+    quit_robot(app, om)
     app = None
-    time.sleep(6)
     for leftover in (saved, saved + ".bak"):
         if os.path.exists(leftover):
             os.remove(leftover)
     watch.__exit__()
     questions = [item for item in watch.seen if "&Sí" in item[3] or "&No" in item[3]]
     check(not questions, f"Robot no hizo ninguna pregunta ({len(watch.seen)} ventanas informativas)")
-    check(not os.path.exists(rc._INTERACTIVE_MARKER), "no queda marcador de modo no interactivo")
-    failed = [text for ok, text in checks if not ok]
-    print(f"\n{len(checks) - len(failed)}/{len(checks)} comprobaciones correctas")
-    for text in failed:
-        print("   FALLO:", text)
-    return 1 if failed else 0
+    check(not os.path.exists(ri._INTERACTIVE_MARKER), "no queda marcador de modo no interactivo")
+    return runner.finish()
 
 
 if __name__ == "__main__":

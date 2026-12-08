@@ -4,7 +4,7 @@ Gracias por querer ayudar. Este servidor conecta Claude con Autodesk Robot Struc
 por COM, así que casi todo cambio necesita Robot instalado (Windows) para probarlo.
 
 *English:* Issues and pull requests in English are welcome too. You need Windows and a licensed
-Robot Structural Analysis to run most tests; `tests/offline_test.py` runs without Robot.
+Robot Structural Analysis to run most tests; `tests/offline/` runs without Robot.
 Code checks are limited to standards used in the Americas (NEC, ACI, ASCE, NSR…).
 
 ## Alcance
@@ -21,18 +21,20 @@ git clone https://github.com/brdz4/robot-mcp.git
 cd robot-mcp
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -e .
-.venv\Scripts\python.exe tests\offline_test.py
+.venv\Scripts\python.exe tests\offline\snapshot_test.py
+.venv\Scripts\python.exe tests\offline\offline_test.py
 ```
 
-Las demás pruebas (`tests\*_test.py`) abren su propio Robot, crean un pórtico de prueba y lo
+Las demás pruebas (`tests\robot\*_test.py`) abren su propio Robot, crean un pórtico de prueba y lo
 cierran sin guardar: **cierra Robot antes de ejecutarlas** y no las lances con un modelo tuyo
 abierto. El README explica cada una.
 
 ## Reglas del código
 
 - **Nombres de la API de Robot verificados**, no de memoria: compruébalos por reflexión sobre
-  `Interop.RobotOM.dll`. Lee antes la sección «Cosas que no son obvias» del README.
-- **Un solo hilo COM**: todo acceso a Robot pasa por `on_robot` en `robot_com.py`.
+  `Interop.RobotOM.dll` (`scripts\dump_robotom.py` y `scripts\check_api_names.py`). Lee antes la sección «Cosas que no son obvias» del README.
+- **Un solo hilo COM**: todo acceso a Robot pasa por `on_robot` en `core/connection.py`.
+- **Capas separadas**: `engineering/` es Python puro sin COM ni MCP; `core/` no importa ni `engineering/` ni `domains/`; las herramientas van por dominio en `domains/` y se registran en `registry.py` (ver «Dónde va una herramienta nueva» en el README).
 - **Escritura segura**: toda herramienta que modifica el modelo tiene `dry_run=true` por
   defecto y, si invalida resultados vigentes, exige `discard_results=true`. Después de aplicar,
   relee de Robot lo que escribió y compáralo.
@@ -56,8 +58,7 @@ Abre un issue antes de un cambio grande para acordar el enfoque.
 ## Pull requests
 
 1. Una rama por cambio, con su prueba.
-2. `tests\offline_test.py` debe pasar; si tocas lógica que habla con Robot, ejecuta también la
-   prueba correspondiente e indica el resultado y la versión de Robot en el PR.
+2. Las pruebas de `tests\offline\*.py` y `.venv\Scripts\python.exe -m ruff check` deben pasar; si tocas lógica que habla con Robot, ejecuta también la prueba correspondiente en `tests\robot\` e indica el resultado y la versión de Robot en el PR.
 3. Actualiza la tabla de herramientas del README si añades o cambias una.
 
 Al contribuir aceptas que tu aporte se publique con la licencia Apache-2.0 del proyecto.

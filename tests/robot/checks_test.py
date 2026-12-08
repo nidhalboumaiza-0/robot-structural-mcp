@@ -1,6 +1,6 @@
 """Prueba de las verificaciones NEC (robot_check_*) contra cuentas hechas aparte.
 
-Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\checks_test.py
+Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\robot\\checks_test.py
 
 Abre su propio Robot, crea el pórtico de make_fixture.py, le añade dos casos laterales de
 valor conocido (uno asimétrico en X, que provoca torsión, y uno simétrico en Y), lo calcula y
@@ -11,19 +11,20 @@ Al final cierra Robot SIN GUARDAR. Se niega a empezar si ya hay un Robot abierto
 from __future__ import annotations
 
 import asyncio
-import json
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 import clr  # noqa: E402
-from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp import Client  # noqa: E402
 
-from robot_structural_mcp import robot_com as rc  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
+from robot_structural_mcp.engineering import nec  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -31,43 +32,23 @@ import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
 # Cargas laterales (kN por nudo). Borde y=0: nudos 5,6 y 9,10; borde y=4: nudos 7,8 y 11,12.
 SX = {5: 20, 6: 20, 7: 10, 8: 10, 9: 40, 10: 40, 11: 20, 12: 20}  # total 180 kN, asimétrica
 SY = {n: 15 for n in range(5, 13)}  # total 120 kN, simétrica
-checks: list[tuple[bool, str]] = []
-
-
-def check(ok: bool, text: str) -> bool:
-    checks.append((bool(ok), text))
-    print(("   [OK] " if ok else "   [FALLO] ") + text)
-    return bool(ok)
+runner = CheckRecorder()
+check = runner.check
 
 
 def close(a: float, b: float, tolerance: float = 0.01) -> bool:
     return abs(a - b) <= tolerance * max(abs(a), abs(b), 1e-9)
 
 
-async def call(client: Client, name: str, args: dict | None = None) -> tuple[bool, object]:
-    result = await client.call_tool(name, args or {})
-    text = "".join(getattr(block, "text", "") for block in result.content)
-    try:
-        return not result.is_error, json.loads(text)
-    except ValueError:
-        return not result.is_error, text
-
-
 async def main() -> int:  # noqa: C901
-    from robot_structural_mcp import checks as nec
-
     print("== funciones puras")
     check(nec.interior_deviation([(0, 10.0), (5, 15.0), (10, 20.0)]) < 1e-9, "variación lineal entre bordes: desviación 0 (diafragma rígido)")
     measured = nec.interior_deviation([(0, 20.0), (8.0, 32.0), (16.0, 44.0), (24.0, 40.0)])
     check(measured > nec.DIAPHRAGM_TOLERANCE, f"pórticos independientes (sin diafragma): desviación {measured:.2f}")
     check(nec.interior_deviation([(0, 1.0), (4, 2.0)]) is None, "solo dos líneas: no se puede juzgar")
     check([nec.p_delta_class(q) for q in (0.05, 0.10, 0.30, 0.31)] == ["DESPRECIABLE", "AMPLIFICAR", "AMPLIFICAR", "INESTABLE"], "clases de P-Δ en los umbrales 0.10 y 0.30")
-    if rc.robot_process_count() != 0:
-        sys.exit("Hay un Robot abierto. Ciérralo: esta prueba abre el suyo y lo cierra sin guardar.")
-    app = rc.create_application(om)
-    app.Visible = 1
-    app.Interactive = 0
-    fixture = subprocess.run([sys.executable, str(ROOT / "tests" / "make_fixture.py"), "--no-panel"], capture_output=True, text=True)
+    app = open_robot(om, interactive=0, wait_ready=False)
+    fixture = subprocess.run([sys.executable, str(FIXTURE_SCRIPT), "--no-panel"], capture_output=True, text=True)
     print("   " + (fixture.stdout.strip().splitlines() or [fixture.stderr.strip()[-200:]])[-1])
     st = app.Project.Structure
     if rc.robot_process_count() != 1 or st.Nodes.GetAll().Count != 12:
@@ -89,10 +70,7 @@ async def main() -> int:  # noqa: C901
     while rc.robot_starting():
         time.sleep(2)
 
-    params = StdioServerParameters(
-        command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT), env={"ROBOT_MCP_READ_ONLY": "1"}
-    )
-    async with Client(params) as client:
+    async with Client(server_params({"ROBOT_MCP_READ_ONLY": "1"})) as client:
         tools = [t.name for t in (await client.list_tools()).tools]
         check(len(tools) == 29 and sum(t.startswith("robot_check_") for t in tools) == 5, f"modo solo lectura: {len(tools)} herramientas (29), 5 de verificación")
 
@@ -204,14 +182,9 @@ async def main() -> int:  # noqa: C901
         check(ok and close(soft[4]["storeys"][0]["ratio_to_above"], k[0] / k[1], 0.01), f"rigidez K1/K2 = {k[0] / k[1]:.3f}")
         print("   resumen:", out.get("summary") if ok else out)
 
-    app.Quit(om.IRobotQuitOption.I_QO_DISCARD_CHANGES)
+    quit_robot(app, om)
     app = st = None
-    time.sleep(6)
-    failed = [text for ok, text in checks if not ok]
-    print(f"\n{len(checks) - len(failed)}/{len(checks)} comprobaciones correctas | procesos de Robot: {rc.robot_process_count()}")
-    for text in failed:
-        print("   FALLO:", text)
-    return 1 if failed else 0
+    return runner.finish(f" | procesos de Robot: {rc.robot_process_count()}")
 
 
 if __name__ == "__main__":

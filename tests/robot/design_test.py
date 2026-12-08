@@ -1,6 +1,6 @@
 """Prueba de combinaciones NEC, flechas, paneles, cuantías ACI, tipo estructural, pisos, ejes y borrado.
 
-Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\design_test.py
+Uso (con Robot CERRADO):  .venv\\Scripts\\python.exe tests\\robot\\design_test.py
 
 Abre su propio Robot, crea el pórtico de make_fixture.py con su losa (panel 100, elementos
 finitos), calcula y usa el servidor (con escritura) como lo haría un chat. Cada resultado se
@@ -10,56 +10,38 @@ contrasta con otra herramienta o con la cuenta a mano. Al final cierra Robot SIN
 from __future__ import annotations
 
 import asyncio
-import json
 import subprocess
 import sys
 import time
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parent.parent
+ROOT = Path(__file__).resolve().parent.parent.parent
 sys.path.insert(0, str(ROOT))
 
 import clr  # noqa: E402
-from mcp import Client, StdioServerParameters  # noqa: E402
+from mcp import Client  # noqa: E402
 
-from robot_structural_mcp import design  # noqa: E402
-from robot_structural_mcp import robot_com as rc  # noqa: E402
+from robot_structural_mcp.core import connection as rc  # noqa: E402
+from robot_structural_mcp.engineering import aci318 as design  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
 
-checks: list[tuple[bool, str]] = []
-
-
-def check(ok: bool, text: str) -> None:
-    checks.append((bool(ok), text))
-    print(("   [OK] " if ok else "   [FALLO] ") + text)
-
-
-async def call(client: Client, name: str, args: dict) -> tuple[bool, object]:
-    result = await client.call_tool(name, args)
-    text = "".join(getattr(block, "text", "") for block in result.content)
-    try:
-        return not result.is_error, json.loads(text)
-    except ValueError:
-        return not result.is_error, text
+runner = CheckRecorder()
+check = runner.check
 
 
 async def main() -> int:  # noqa: C901
-    if rc.robot_process_count() != 0:
-        sys.exit("Hay un Robot abierto. Ciérralo: esta prueba abre el suyo y lo cierra sin guardar.")
-    app = rc.create_application(om)
-    app.Visible = 1
-    app.Interactive = 0
-    fixture = subprocess.run([sys.executable, str(ROOT / "tests" / "make_fixture.py")], capture_output=True, text=True)
+    app = open_robot(om, interactive=0, wait_ready=False)
+    fixture = subprocess.run([sys.executable, str(FIXTURE_SCRIPT)], capture_output=True, text=True)
     print("   " + " | ".join(fixture.stdout.strip().splitlines()[-2:]))
     if rc.robot_process_count() != 1 or not app.Project.Structure.Objects.Exist(100):
         sys.exit("No quedó una única instancia con el pórtico y su losa; se aborta.")
     while rc.robot_starting():
         time.sleep(2)
 
-    params = StdioServerParameters(command=sys.executable, args=["-m", "robot_structural_mcp.server"], cwd=str(ROOT), env={})
-    async with Client(params) as client:
+    async with Client(server_params({})) as client:
         ok, out = await call(client, "robot_run_calculation", {})
         check(ok and out["calculation"] == "COMPLETED", f"cálculo del pórtico con losa: {out}")
 
@@ -179,12 +161,9 @@ async def main() -> int:  # noqa: C901
         ok2, info = await call(client, "robot_get_project_info", {})
         check(ok and out.get("deleted") == 1 and info["counts"]["bars"] == 15, "barra 16 borrada; quedan 15")
 
-    app.Quit(om.IRobotQuitOption.I_QO_DISCARD_CHANGES)
+    quit_robot(app, om)
     app = None
-    time.sleep(6)
-    failed = [text for ok, text in checks if not ok]
-    print(f"\n{len(checks) - len(failed)}/{len(checks)} comprobaciones correctas | procesos de Robot: {rc.robot_process_count()}")
-    return 1 if failed else 0
+    return runner.finish(f" | procesos de Robot: {rc.robot_process_count()}")
 
 
 if __name__ == "__main__":
