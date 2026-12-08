@@ -49,7 +49,8 @@ async def robot_list_sections(
     """Lista las secciones de barra del proyecto con sus propiedades y cuántas barras las usan.
 
     Devuelve {total, items:[{name, shape, material, is_concrete, bars_count, b_cm?, h_cm?,
-    area_cm2, ix_cm4, iy_cm4, iz_cm4, inertia_reduction?:{ix, iy, iz},
+    dimensions_mm?, area_cm2, ix_cm4, iy_cm4, iz_cm4, it_cm4?, wel_y_cm3?, wel_z_cm3?,
+    wpl_y_cm3?, wpl_z_cm3?, mass_kg_m?, inertia_reduction?:{ix, iy, iz},
     iy_stored_over_gross?, iz_stored_over_gross?}]}.
     b_cm/h_cm solo en secciones de hormigón. inertia_reduction son los coeficientes de
     inercia agrietada definidos en la sección (p. ej. 0.5 vigas / 0.8 columnas en NEC);

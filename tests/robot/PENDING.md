@@ -37,6 +37,13 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotPanelCalcModelFinElemType.{I_PCMFET_SHELL, I_PCMFET_PLATE, I_PCMFET_MEMBRANE}`, `IRobotPanelCalcModelLoadTransfer.{I_PCMLT_FEM, I_PCMLT_SIMPLIFIED_ONE_WAY}`, `IRobotPanelCalcModelDiaphragm.{I_PCMD_RIGID, I_PCMD_FLEXIBLE}`
     - `IRobotObjectStructuralType.{I_OST_WALL, I_OST_SLAB, I_OST_COLUMN, I_OST_BEAM}`
     - `IRobotBarTrapezoidaleRecordValues.I_BTRV_RELATIVE`
+  - Confirm Phase 3 `# API: unverified` members against the real RobotOM assembly:
+    - `IRobotBarSectionType.{I_BST_NS_I, I_BST_NS_BOX, I_BST_NS_TUBE, I_BST_NS_C, I_BST_NS_L, I_BST_NS_RECT}`
+    - `IRobotBarSectionShapeType.{I_BSST_USER_I_BISYM, I_BSST_USER_BOX, I_BSST_USER_TUBE, I_BSST_USER_C_SHAPE, I_BSST_USER_L, I_BSST_RECT_FILLED, I_BSST_CONCR_BEAM_T, I_BSST_CONCR_BEAM_L, I_BSST_CONCR_COL_C, I_BSST_WOOD_RECT}`
+    - `IRobotBarSectionData.CreateNonstd(0)`, `IRobotBarSectionData.CreateNonstd(1)`
+    - `IRobotBarSectionNonstdDataValue.{I_BSNDV_I_*, I_BSNDV_BOX_*, I_BSNDV_TUBE_*, I_BSNDV_C_*, I_BSNDV_L_*, I_BSNDV_RECT_B, I_BSNDV_RECT_H}`
+    - `IRobotBarSectionConcreteDataValue.{I_BSCDV_BEAM_BF, I_BSCDV_BEAM_HF, I_BSCDV_COL_DE}`
+    - Optional read-back enrichment members in `IRobotBarSectionDataValue`: `I_BSDV_D, I_BSDV_BF, I_BSDV_TW, I_BSDV_TF, I_BSDV_VY, I_BSDV_VPY, I_BSDV_VZ, I_BSDV_VPZ, I_BSDV_WPLY, I_BSDV_WPLZ, I_BSDV_WEIGHT`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
@@ -51,3 +58,4 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 - [ ] `.venv\Scripts\python.exe tests\robot\geometry_edit_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\geometry_ops_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\generate_import_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\sections_test.py`

@@ -133,7 +133,11 @@ Escritura (`domains/*/write.py`):
 | `robot_create_axis_grid` | Traza y activa una malla de ejes (p. ej. 1, 2, 3… en X y A, B, C… en Y); en Z, los pisos |
 | `robot_run_calculation` | Lanza el cálculo y espera |
 | `robot_save_project` | Guarda o «guarda como»; `create_folder` crea la carpeta |
-| `robot_add_steel_sections` | Carga perfiles laminados del catálogo (IPE 200, HEA 300…) como secciones del proyecto, con material opcional; puede activar otra base |
+| `robot_add_steel_sections` | Carga perfiles laminados del catálogo (lista o `range='HEA 100..HEA 400'`) como secciones del proyecto, con material opcional |
+| `robot_define_steel_section` | Crea o redefine una sección metálica paramétrica (`i`, `box`, `tube`, `angle`, `channel`) en mm y compara con cálculo analítico |
+| `robot_define_concrete_shape` | Define secciones de hormigón en T, L, circular o rectangular manteniendo factores de inercia agrietada |
+| `robot_define_timber_section` | Define una sección rectangular de madera con material opcional y verificación geométrica |
+| `robot_define_tapered_section` | Define secciones variables/acarteladas en I o rectangular mediante extremos inicio/fin |
 | `robot_new_project` | Crea un proyecto nuevo del tipo indicado y, con `path`, lo guarda con ese nombre (crea la carpeta si se pide) |
 | `robot_open_project` | Abre un `.rtd` existente |
 | `robot_restore_backup` | Restaura una copia de seguridad abriendo una copia de trabajo (sin tocar el respaldo) y, si `save_over_original=true`, guarda sobre la ruta original |
@@ -156,7 +160,7 @@ Escritura (`domains/*/write.py`):
 | `robot_generate_structure` | Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote |
 | `robot_import_geometry` | Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia |
 
-Total: 72 herramientas (32 de solo lectura y 40 de escritura).
+Total: 76 herramientas (32 de solo lectura y 44 de escritura).
 
 Reglas de toda escritura:
 

@@ -58,3 +58,30 @@ def _pick_databases(s: Session, database: str | None) -> list[tuple[str, Any]]:
     if not chosen:
         raise ToolError(f"La base '{database}' no está activa. Bases activas: {[n for n, _ in dbs]}.")
     return chosen
+
+
+def resolve_catalog_range(range_expr: str, dbs: list[tuple[str, Any]]) -> list[str]:
+    """Expande un rango tipo 'HEA 100..HEA 400' o 'HEA 100..400' según el orden del catálogo."""
+    if ".." not in range_expr:
+        raise ToolError("Formato de range inválido. Usa '<perfil inicio>..<perfil fin>', p. ej. 'HEA 100..HEA 400'.")
+    start_raw, end_raw = (part.strip() for part in range_expr.split("..", 1))
+    if not start_raw or not end_raw:
+        raise ToolError("Indica ambos extremos en range, p. ej. 'HEA 100..HEA 400'.")
+    fam_a = family(start_raw)
+    if not any(ch.isalpha() for ch in end_raw):
+        end_raw = f"{fam_a} {end_raw}"
+    fam_b = family(end_raw)
+    if fam_a != fam_b:
+        raise ToolError(f"Los extremos del rango pertenecen a familias distintas ('{fam_a}' y '{fam_b}').")
+    key_a, key_b = _key(start_raw), _key(end_raw)
+    for db_name, db in dbs:
+        names = database_names(db_name, db)
+        keys = [_key(n) for n in names]
+        if key_a in keys and key_b in keys:
+            ia, ib = keys.index(key_a), keys.index(key_b)
+            lo, hi = min(ia, ib), max(ia, ib)
+            return [names[i] for i in range(lo, hi + 1) if family(names[i]) == fam_a]
+    raise ToolError(
+        f"No se encontraron ambos extremos '{start_raw}' y '{end_raw}' en una misma base activa. "
+        "Consulta robot_list_catalog_sections."
+    )

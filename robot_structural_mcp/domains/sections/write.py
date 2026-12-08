@@ -13,7 +13,7 @@ from ...core.guard import _execute, _resolve, _usage
 from ...core.labels import section_item
 from ...core.schema import OVERWRITE, WRITE, DiscardResults, DryRun
 from ...core.session import Session
-from .catalog import _key, _names_cache, _pick_databases, active_databases, database_names, family
+from .catalog import _key, _names_cache, _pick_databases, active_databases, database_names, family, resolve_catalog_range
 
 
 def _resolve_reduction(
@@ -221,10 +221,18 @@ def _load_one_steel_section(s: Session, labels: Any, lt: Any, name: str, materia
 
 
 def _work_add_steel_sections(
-    s: Session, sections: list[str], database: str | None, activate_database: bool, material: str | None, dry_run: bool
+    s: Session,
+    sections: list[str] | None,
+    range_expr: str | None,
+    database: str | None,
+    activate_database: bool,
+    material: str | None,
+    dry_run: bool,
 ) -> dict[str, Any]:
     om, labels = s.om, s.structure.Labels
     lt, material_type = om.IRobotLabelType.I_LT_BAR_SECTION, om.IRobotLabelType.I_LT_MATERIAL
+    if not sections and not range_expr:
+        raise ToolError("Indica 'sections' o 'range' (p. ej. 'HEA 100..HEA 400').")
     active_names = [n for n, _ in active_databases(s)]
     needs_activation = bool(database) and database.strip().upper() not in [n.upper() for n in active_names]
     if needs_activation and not activate_database:
@@ -234,14 +242,22 @@ def _work_add_steel_sections(
         )
     if material and not (labels.Exist(material_type, material) or labels.IsAvailable(material_type, material)):
         raise ToolError(f"No existe el material '{material}'. Consulta robot_list_materials con only_used=false.")
-    requested = list(dict.fromkeys(name.strip() for name in sections if name.strip()))
-    if not requested:
+    raw_list: list[str] = list(sections or [])
+    if range_expr and not needs_activation:
+        raw_list.extend(resolve_catalog_range(range_expr, _pick_databases(s, database)))
+    requested = list(dict.fromkeys(name.strip() for name in raw_list if name.strip()))
+    if not requested and not (range_expr and needs_activation):
         raise ToolError("La lista de perfiles está vacía.")
     plan: dict[str, Any] = {"database": database or "primera base activa que lo tenga", "material": material}
+    if range_expr:
+        plan["range"] = range_expr
     if needs_activation:
         plan["activates_database"] = database
         plan["to_load"] = [{"name": name, "database": database} for name in requested]
-        plan["note"] = "La base aún no está activa: los nombres se comprobarán al aplicar."
+        plan["added"] = list(requested)
+        plan["skipped"] = []
+        plan["not_found"] = []
+        plan["note"] = "La base aún no está activa: los perfiles/rango se resolverán al aplicar."
     else:
         found, existing, missing = _resolve_catalog_requests(labels, lt, requested, _pick_databases(s, database))
         if missing:
@@ -249,6 +265,9 @@ def _work_add_steel_sections(
             raise ToolError(f"No están en el catálogo: {detail}. Consulta robot_list_catalog_sections.")
         plan["to_load"] = found
         plan["already_in_project"] = existing
+        plan["added"] = [x["name"] for x in found]
+        plan["skipped"] = existing
+        plan["not_found"] = []
     created_sections: list[str] = []
 
     def apply() -> dict[str, Any]:
@@ -258,10 +277,15 @@ def _work_add_steel_sections(
             _names_cache.pop(database, None)
             if database.strip().upper() not in [n.upper() for n, _ in active_databases(s)]:
                 raise ToolError(f"Robot no activó la base '{database}'. Comprueba el nombre en Preferencias del proyecto.")
-            todo, existing_now, missing_now = _resolve_catalog_requests(labels, lt, requested, _pick_databases(s, database))
+            dbs_now = _pick_databases(s, database)
+            req_now = list(requested)
+            if range_expr:
+                req_now = list(dict.fromkeys([*req_now, *resolve_catalog_range(range_expr, dbs_now)]))
+            todo, existing_now, missing_now = _resolve_catalog_requests(labels, lt, req_now, dbs_now)
             if missing_now:
                 raise ToolError(f"La base '{database}' quedó activa, pero no tiene: {sorted(missing_now)}. No se cargó ningún perfil.")
             plan["to_load"], plan["already_in_project"] = todo, existing_now
+            plan["skipped"] = existing_now
         else:
             todo = plan["to_load"]
         if database:  # LoadFromDBase busca por orden de prioridad: se da prioridad a la base pedida
@@ -271,7 +295,12 @@ def _work_add_steel_sections(
             entry = _load_one_steel_section(s, labels, lt, item["name"], material, [x["name"] for x in loaded])
             created_sections.append(item["name"])
             loaded.append(entry)
-        return {"loaded": loaded}
+        return {
+            "loaded": loaded,
+            "added": [x["name"] for x in loaded],
+            "skipped": list(plan.get("already_in_project", [])),
+            "not_found": [],
+        }
 
     def rollback() -> list[str]:
         deleted = []
@@ -289,9 +318,9 @@ def _work_add_steel_sections(
 
 async def robot_add_steel_sections(
     sections: Annotated[
-        list[str],
+        list[str] | None,
         Field(min_length=1, max_length=100, description="Perfiles del catálogo, p. ej. ['IPE 200', 'HEA 300', 'UPN 160']. Se aceptan sin espacio ('IPE200')."),
-    ],
+    ] = None,
     database: Annotated[
         str | None, Field(description="Base de la que cargarlos (EURO, ARCLR, AISC…). Omitir = la primera base activa que tenga cada perfil.")
     ] = None,
@@ -303,16 +332,19 @@ async def robot_add_steel_sections(
         Field(description="Material de acero existente para estas secciones, p. ej. 'S275' o 'S355' (robot_list_materials con only_used=false). Omitir = el que trae el catálogo."),
     ] = None,
     dry_run: DryRun = True,
+    range: Annotated[
+        str | None, Field(description="Rango en orden de catálogo, p. ej. 'HEA 100..HEA 400' o 'HEA 100..400'. Omitir los ya cargados.")
+    ] = None,
 ) -> dict[str, Any]:
     """Carga perfiles laminados del catálogo de Robot como secciones del proyecto (como «Nueva sección > Estándar»).
 
     No asigna los perfiles a ninguna barra: hazlo luego con robot_assign_section o al crear barras.
-    No invalida resultados. Los que ya son secciones del proyecto no se tocan (already_in_project).
-    Falla sin cargar nada si algún nombre no está en el catálogo; el error sugiere nombres parecidos.
-    Devuelve {dry_run, applied, …, database, to_load:[{name, database}], already_in_project,
+    No invalida resultados. Los que ya son secciones del proyecto no se tocan (already_in_project / skipped).
+    Falla sin cargar nada si algún nombre o extremo de range no está en el catálogo; el error sugiere nombres parecidos.
+    Devuelve {dry_run, applied, …, database, to_load:[{name, database}], already_in_project, added, skipped, not_found,
     next_step? | loaded:[{name, area_cm2, iy_cm4, iz_cm4, material}]}.
     """
-    return await on_robot(lambda s: _work_add_steel_sections(s, sections, database, activate_database, material, dry_run))
+    return await on_robot(lambda s: _work_add_steel_sections(s, sections, range, database, activate_database, material, dry_run))
 
 
 def register_write(mcp: MCPServer) -> None:

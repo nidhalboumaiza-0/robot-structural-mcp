@@ -11,6 +11,7 @@ NM_TO_KNM = 1e-3
 M_TO_MM = 1e3
 M_TO_CM = 100.0
 M2_TO_CM2 = 1e4
+M3_TO_CM3 = 1e6
 M4_TO_CM4 = 1e8
 PA_TO_MPA = 1e-6
 KG_M3_TO_KN_M3 = 1e-3
