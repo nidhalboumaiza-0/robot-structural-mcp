@@ -27,7 +27,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Resumen del modelo activo: nombre, archivo, tipo de estructura, conteos y estado de resultados.\n\nDevuelve: project_name, file, structure_type (p. ej. FRAME_3D, SHELL, BUILDING),\ncounts {nodes, bars, panels, load_cases, storeys}, results_status y results_available.\nÚsala para dimensionar el modelo antes de listar elementos.\n",
+      "description": "Resumen del modelo activo: nombre, archivo, tipo de estructura, conteos y estado de resultados.\n\nDevuelve: project_name, file, structure_type (p. ej. FRAME_3D, SHELL, BUILDING),\ncounts {nodes, bars, panels, load_cases, storeys}, results_status, results_available y api_limitations.\nÚsala para dimensionar el modelo antes de listar elementos.\n",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -90,28 +90,11 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lee las preferencias del proyecto: unidades de visualización, normas activas y bases de datos.\n\nDevuelve {display_units, api_units_note, codes:{steel, steel_connections, timber, rc_real,\nrc_theoretical, foundations, snow_wind, seismic, moving_loads, combinations},\nmaterials_database, sections_databases_active, sections_databases_available?}.\nLas preferencias de visualización no cambian las unidades SI internas del servidor.\n",
+      "description": "Lee las preferencias del proyecto: unidades de visualización, normas activas y bases de datos.\n\nDevuelve {display_units, api_units_note, codes:{steel, steel_connections, timber, rc_real,\nrc_theoretical, foundations, snow_wind, seismic, moving_loads, combinations},\nmaterials_database, sections_databases_active, sections_databases_available}.\nLas preferencias de visualización no cambian las unidades SI internas del servidor.\n",
       "inputSchema": {
         "type": "object",
         "properties": {},
         "title": "robot_get_preferencesArguments"
-      }
-    },
-    {
-      "name": "robot_get_project_properties",
-      "title": "Leer propiedades del proyecto",
-      "annotations": {
-        "title": null,
-        "read_only_hint": true,
-        "destructive_hint": false,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Lee las propiedades administrativas e identificadores del proyecto abierto en Robot.\n\nDevuelve {project_name, file, structure_type, unique_id, is_active, author, address, comments,\nwritable_fields, api_limitations}. En RobotOM, author/address/comments siempre son null y todos\nlos campos expuestos por IRobotProject son de solo lectura.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "title": "robot_get_project_propertiesArguments"
       }
     },
     {
@@ -1882,7 +1865,7 @@
                   }
                 ],
                 "default": null,
-                "description": "Segunda unidad para magnitudes compuestas (solo momentos/tensiones complejas, p. ej. 'm' en kN*m).",
+                "description": "Segunda unidad para magnitudes compuestas (p. ej. 'm' en momento kN*m).",
                 "title": "Unit2"
               },
               "precision": {
@@ -1988,82 +1971,6 @@
           }
         },
         "title": "robot_set_preferencesArguments"
-      }
-    },
-    {
-      "name": "robot_set_project_properties",
-      "title": "Editar propiedades del proyecto",
-      "annotations": {
-        "title": null,
-        "read_only_hint": false,
-        "destructive_hint": true,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Informa de que RobotOM no permite modificar propiedades administrativas del proyecto por COM.\n\nNo modifica el modelo ni simula cambios inexistentes: RobotOM (IRobotProject) tiene Name, FileName,\nType, UniqueId e IsActive como solo lectura y no expone autor, dirección ni comentarios.\nSi necesitas cambiar el nombre de archivo en disco, usa robot_save_project.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {
-          "name": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Nombre del proyecto (no editable vía COM en RobotOM).",
-            "title": "Name"
-          },
-          "author": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Autor del proyecto (no expuesto en RobotOM).",
-            "title": "Author"
-          },
-          "address": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Dirección / emplazamiento (no expuesto en RobotOM).",
-            "title": "Address"
-          },
-          "comments": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "default": null,
-            "description": "Comentarios del proyecto (no expuestos en RobotOM).",
-            "title": "Comments"
-          },
-          "dry_run": {
-            "default": true,
-            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
-            "title": "Dry Run",
-            "type": "boolean"
-          }
-        },
-        "title": "robot_set_project_propertiesArguments"
       }
     },
     {
@@ -3777,7 +3684,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Resumen del modelo activo: nombre, archivo, tipo de estructura, conteos y estado de resultados.\n\nDevuelve: project_name, file, structure_type (p. ej. FRAME_3D, SHELL, BUILDING),\ncounts {nodes, bars, panels, load_cases, storeys}, results_status y results_available.\nÚsala para dimensionar el modelo antes de listar elementos.\n",
+      "description": "Resumen del modelo activo: nombre, archivo, tipo de estructura, conteos y estado de resultados.\n\nDevuelve: project_name, file, structure_type (p. ej. FRAME_3D, SHELL, BUILDING),\ncounts {nodes, bars, panels, load_cases, storeys}, results_status, results_available y api_limitations.\nÚsala para dimensionar el modelo antes de listar elementos.\n",
       "inputSchema": {
         "type": "object",
         "properties": {},
@@ -3840,28 +3747,11 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lee las preferencias del proyecto: unidades de visualización, normas activas y bases de datos.\n\nDevuelve {display_units, api_units_note, codes:{steel, steel_connections, timber, rc_real,\nrc_theoretical, foundations, snow_wind, seismic, moving_loads, combinations},\nmaterials_database, sections_databases_active, sections_databases_available?}.\nLas preferencias de visualización no cambian las unidades SI internas del servidor.\n",
+      "description": "Lee las preferencias del proyecto: unidades de visualización, normas activas y bases de datos.\n\nDevuelve {display_units, api_units_note, codes:{steel, steel_connections, timber, rc_real,\nrc_theoretical, foundations, snow_wind, seismic, moving_loads, combinations},\nmaterials_database, sections_databases_active, sections_databases_available}.\nLas preferencias de visualización no cambian las unidades SI internas del servidor.\n",
       "inputSchema": {
         "type": "object",
         "properties": {},
         "title": "robot_get_preferencesArguments"
-      }
-    },
-    {
-      "name": "robot_get_project_properties",
-      "title": "Leer propiedades del proyecto",
-      "annotations": {
-        "title": null,
-        "read_only_hint": true,
-        "destructive_hint": false,
-        "idempotent_hint": true,
-        "open_world_hint": false
-      },
-      "description": "Lee las propiedades administrativas e identificadores del proyecto abierto en Robot.\n\nDevuelve {project_name, file, structure_type, unique_id, is_active, author, address, comments,\nwritable_fields, api_limitations}. En RobotOM, author/address/comments siempre son null y todos\nlos campos expuestos por IRobotProject son de solo lectura.\n",
-      "inputSchema": {
-        "type": "object",
-        "properties": {},
-        "title": "robot_get_project_propertiesArguments"
       }
     },
     {
