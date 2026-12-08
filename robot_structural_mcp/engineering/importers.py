@@ -13,6 +13,7 @@ from ..core.geometry import GEO_TOL
 
 ImportFormat = Literal["auto", "csv", "xlsx", "dxf"]
 LengthUnit = Literal["m", "cm", "mm"]
+DxfPlane = Literal["xy", "xz", "yz"]
 
 _UNIT_SCALE = {"m": 1.0, "cm": 0.01, "mm": 0.001}
 _NODE_SHEETS = {"nodes", "nudos", "nodos", "noeuds"}
@@ -216,27 +217,34 @@ def _parse_xlsx(path: Path, scale: float, z_default: float) -> dict[str, Any]:
     return _finalize("xlsx", nodes, bars)
 
 
-def _dxf_segments(entity: Any, scale: float, z_default: float) -> tuple[str, str, list[tuple[tuple[float, float, float], tuple[float, float, float]]]]:
+def _map_dxf_point(dx: float, dy: float, dz: float, scale: float, offset: float, plane: DxfPlane) -> tuple[float, float, float]:
+    sx, sy, sz = float(dx) * scale, float(dy) * scale, float(dz) * scale + offset
+    if plane == "xz":
+        return (sx, sz, sy)
+    if plane == "yz":
+        return (sz, sx, sy)
+    return (sx, sy, sz)
+
+
+def _dxf_segments(
+    entity: Any, scale: float, z_default: float, plane: DxfPlane
+) -> tuple[str, str, list[tuple[tuple[float, float, float], tuple[float, float, float]]]]:
     etype = str(entity.dxftype())
     layer = str(getattr(entity.dxf, "layer", "0"))
     if etype == "LINE":
         p1, p2 = entity.dxf.start, entity.dxf.end
-        a = (float(p1[0]) * scale, float(p1[1]) * scale, (float(p1[2]) if len(p1) > 2 else 0.0) * scale + z_default)
-        b = (float(p2[0]) * scale, float(p2[1]) * scale, (float(p2[2]) if len(p2) > 2 else 0.0) * scale + z_default)
+        a = _map_dxf_point(p1[0], p1[1], p1[2] if len(p1) > 2 else 0.0, scale, z_default, plane)
+        b = _map_dxf_point(p2[0], p2[1], p2[2] if len(p2) > 2 else 0.0, scale, z_default, plane)
         return etype, layer, [(a, b)]
     if etype == "LWPOLYLINE":
-        elev = float(getattr(entity.dxf, "elevation", 0.0)) * scale + z_default
-        pts = [(float(pt[0]) * scale, float(pt[1]) * scale, elev) for pt in entity.get_points("xy")]
+        elev = float(getattr(entity.dxf, "elevation", 0.0))
+        pts = [_map_dxf_point(pt[0], pt[1], elev, scale, z_default, plane) for pt in entity.get_points("xy")]
         closed = bool(getattr(entity, "closed", False) or getattr(entity, "is_closed", False))
         segs = list(zip(pts, pts[1:])) + ([(pts[-1], pts[0])] if closed and len(pts) >= 2 else [])
         return etype, layer, segs
     if etype == "POLYLINE":
         pts = [
-            (
-                float(v.dxf.location[0]) * scale,
-                float(v.dxf.location[1]) * scale,
-                (float(v.dxf.location[2]) if len(v.dxf.location) > 2 else 0.0) * scale + z_default,
-            )
+            _map_dxf_point(v.dxf.location[0], v.dxf.location[1], v.dxf.location[2] if len(v.dxf.location) > 2 else 0.0, scale, z_default, plane)
             for v in entity.vertices
         ]
         segs = list(zip(pts, pts[1:])) + ([(pts[-1], pts[0])] if getattr(entity, "is_closed", False) and len(pts) >= 2 else [])
@@ -244,7 +252,7 @@ def _dxf_segments(entity: Any, scale: float, z_default: float) -> tuple[str, str
     return etype, layer, []
 
 
-def _parse_dxf(path: Path, scale: float, z_default: float, layer_map: dict[str, str] | None) -> dict[str, Any]:
+def _parse_dxf(path: Path, scale: float, z_default: float, layer_map: dict[str, str] | None, plane: DxfPlane = "xy") -> dict[str, Any]:
     try:
         import ezdxf
     except ImportError as exc:
@@ -267,7 +275,7 @@ def _parse_dxf(path: Path, scale: float, z_default: float, layer_map: dict[str, 
         return len(pts) - 1
 
     for ent in doc.modelspace():
-        etype, layer, segs = _dxf_segments(ent, scale, z_default)
+        etype, layer, segs = _dxf_segments(ent, scale, z_default, plane)
         if etype not in ("LINE", "LWPOLYLINE", "POLYLINE"):
             ignored[etype] = ignored.get(etype, 0) + 1
             continue
@@ -290,10 +298,12 @@ def _parse_dxf(path: Path, scale: float, z_default: float, layer_map: dict[str, 
             bars.append({"id": None, "start": ia, "end": ib, "section": section, "material": None, "gamma": None, "layer": layer})
 
     nodes = [{"id": i, "x": num(x), "y": num(y), "z": num(zv)} for i, (x, y, zv) in enumerate(pts)]
-    return _finalize(
+    out = _finalize(
         "dxf", nodes, bars, duplicates_merged=dups_merged, zero_length_skipped=zero_skipped,
         duplicate_bars_skipped=dup_bars_skipped, ignored_entities=ignored, unmapped_layers=sorted(unmapped),
     )
+    out["plane"] = plane
+    return out
 
 
 def _finalize(
@@ -331,6 +341,7 @@ def parse_geometry_file(
     units: LengthUnit = "m",
     z: float = 0.0,
     layer_map: dict[str, str] | None = None,
+    plane: DxfPlane = "xy",
 ) -> dict[str, Any]:
     """Lee un archivo CSV, XLSX o DXF y devuelve nudos, barras y resumen de depuración."""
     p = Path(path)
@@ -342,9 +353,11 @@ def parse_geometry_file(
     chosen = p.suffix.lower().lstrip(".") if fmt == "auto" else fmt
     if chosen not in ("csv", "xlsx", "dxf"):
         raise ValueError(f"Formato no soportado '{chosen}'. Usa 'csv', 'xlsx' o 'dxf'.")
+    if plane not in ("xy", "xz", "yz"):
+        raise ValueError(f"Plano DXF inválido '{plane}'. Usa 'xy', 'xz' o 'yz'.")
     scale = _UNIT_SCALE[units]
     if chosen == "csv":
         return _parse_csv(p, bp, scale, float(z))
     if chosen == "xlsx":
         return _parse_xlsx(p, scale, float(z))
-    return _parse_dxf(p, scale, float(z), layer_map)
+    return _parse_dxf(p, scale, float(z), layer_map, plane=plane)

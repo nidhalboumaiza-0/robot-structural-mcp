@@ -281,6 +281,7 @@ def test_xlsx_and_dxf_import() -> None:
                 )
                 assert dry_d["nodes_to_create"] == 3 and dry_d["bars_to_create"] == 2
                 assert dry_d["duplicates_merged"] == 1 and dry_d["zero_length_skipped"] == 1
+                assert dry_d["plane"] == "xy"
                 assert dry_d["ignored_entities"] == {"CIRCLE": 1}
                 assert dry_d["bounding_box"] == {"min": [0.0, 0.0, 3.0], "max": [5.0, 4.0, 3.0]}
                 app_d = call_tool(
@@ -291,7 +292,34 @@ def test_xlsx_and_dxf_import() -> None:
             finally:
                 sys.modules.pop("ezdxf", None)
 
-            # 4. Prueba real con ezdxf/openpyxl si estuvieran instalados en el entorno
+            # 4. Pórtico 6 m x 3 m dibujado en mm en alzado 'xz' (z=10.0 desplaza en Y) -> pilares a lo largo de Z
+            portal_ents = [
+                types.SimpleNamespace(
+                    dxftype=lambda: "LWPOLYLINE",
+                    closed=False,
+                    dxf=types.SimpleNamespace(layer="PORTAL", elevation=0.0),
+                    get_points=lambda _fmt="xy": [(0.0, 0.0), (0.0, 3000.0), (6000.0, 3000.0), (6000.0, 0.0)],
+                ),
+            ]
+            sys.modules["ezdxf"] = types.SimpleNamespace(readfile=lambda _p: types.SimpleNamespace(modelspace=lambda: portal_ents))  # type: ignore[assignment]
+            try:
+                xz_dry = call_tool(
+                    "robot_import_geometry",
+                    {"path": str(dxf_path), "units": "mm", "plane": "xz", "z": 10.0, "layer_map": {"PORTAL": "HEA 200"}},
+                )
+                assert xz_dry["plane"] == "xz" and xz_dry["nodes_to_create"] == 4 and xz_dry["bars_to_create"] == 3
+                assert xz_dry["bounding_box"] == {"min": [0.0, 10.0, 0.0], "max": [6.0, 10.0, 3.0]}
+                xz_app = call_tool(
+                    "robot_import_geometry",
+                    {"path": str(dxf_path), "units": "mm", "plane": "xz", "z": 10.0, "layer_map": {"PORTAL": "HEA 200"}, "dry_run": False},
+                )
+                assert xz_app["created_nodes"] == 4 and xz_app["created_bars"] == 3
+                col_bars = [b for b in list(env["bars"].values())[-3:] if abs(env["nodes"][b.StartNode].X - env["nodes"][b.EndNode].X) < 1e-6]
+                assert len(col_bars) == 2 and all(abs(env["nodes"][b.StartNode].Z - env["nodes"][b.EndNode].Z) == 3.0 for b in col_bars)
+            finally:
+                sys.modules.pop("ezdxf", None)
+
+            # 5. Prueba real con ezdxf/openpyxl si estuvieran instalados en el entorno
             if importlib.util.find_spec("ezdxf"):
                 import ezdxf
 
