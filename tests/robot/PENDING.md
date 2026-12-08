@@ -73,11 +73,16 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotModalAnalysisMassMatrixType.{I_MAMMT_CONSISTENT, I_MAMMT_LUMPED_WITH_ROTATIONS, I_MAMMT_LUMPED}` and `IRobotModalAnalysisParams.MassMatrix` / `IRobotModalAnalysisMode.I_MAM_MODAL`
     - `IRobotCaseAnalizeType.{I_CAT_COMB, I_CAT_COMB_NONLINEAR}` for nonlinear combination cases
     - `IRobotBarBucklingServer.{CriticalCoef, EigenValue, Value}` and `IRobotBarBucklingData.{BuckLengthY, BuckLengthZ, SlendY, SlendZ}`
+  - Confirm Phase 7A `# API: unverified` members against the real RobotOM assembly:
+    - `IRobotComponentType.{I_CT_RESULT_QUERY_PARAMS, I_CT_RESULT_ROW_SET}` (or `RobotResultRowSet()` fallback)
+    - `IRobotResultQueryParams`, `IRobotResultRowSet.{MoveFirst, MoveNext, CurrentRow}`, `IRobotResultRow.{GetParam, GetValue}`
+    - `IRobotResultParamType.{I_RPT_BAR, I_RPT_NODE, I_RPT_POSITION, I_RPT_CASE, I_RPT_LOAD_CASE, I_RPT_BAR_ELEMENT_DIV_COUNT}`
+    - `IRobotExtremeValueType.{I_EVT_DISPLACEMENT_NODE_*, I_EVT_REACTION_*, I_EVT_FORCE_BAR_*, I_EVT_STRESS_BAR_*}`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\write_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `36` read-only tools)
+- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `38` read-only tools)
 - [ ] `.venv\Scripts\python.exe tests\robot\design_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\deflection_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\panel_test.py`
@@ -92,3 +97,4 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 - [ ] `.venv\Scripts\python.exe tests\robot\loads_a_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\loads_b_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\analysis_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\results_bulk_test.py`

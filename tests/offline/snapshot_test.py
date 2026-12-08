@@ -37,8 +37,8 @@ def _diff_mode(expected: list[dict], actual: list[dict], mode: str) -> list[str]
 def main() -> int:
     expected = json.loads(SNAPSHOT_PATH.read_text(encoding="utf-8"))
     actual = asyncio.run(collect_snapshot())
-    assert len(actual["normal"]) == 94, f"Se esperaban 94 herramientas en normal, hay {len(actual['normal'])}"
-    assert len(actual["read_only"]) == 36, f"Se esperaban 36 herramientas en read_only, hay {len(actual['read_only'])}"
+    assert len(actual["normal"]) == 97, f"Se esperaban 97 herramientas en normal, hay {len(actual['normal'])}"
+    assert len(actual["read_only"]) == 38, f"Se esperaban 38 herramientas en read_only, hay {len(actual['read_only'])}"
     errors = _diff_mode(expected["normal"], actual["normal"], "normal") + _diff_mode(expected["read_only"], actual["read_only"], "read_only")
     if errors:
         print("\n".join(errors), file=sys.stderr)

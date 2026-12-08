@@ -12,5 +12,5 @@ def register_all(mcp: MCPServer, *, read_only: bool) -> None:
     for domain in (project, geometry, sections, supports, loads, analysis, results, checks):
         domain.register_read(mcp)
     if not read_only:
-        for domain in (project, geometry, sections, supports, loads, analysis):
+        for domain in (project, geometry, sections, supports, loads, analysis, results):
             domain.register_write(mcp)

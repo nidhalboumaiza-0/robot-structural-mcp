@@ -6,14 +6,49 @@ import math
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import MCPServer
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from ...core.connection import on_robot
 from ...core.formatting import num, page, window
+from ...core.results_query import query_results
 from ...core.schema import READ_ONLY, Cases, Limit, Offset, SectionFilter, Selection, StoreyFilter, StructuralTypeFilter
 from ...core.session import Session, bar_selection
 from ...engineering.deflection import DEFLECTION_STATIONS, max_absolute_deflection_z
-from .common import _cases, _check_budget, _displacement_dict, _force_dict, _results, _supported_nodes
+from .common import MAX_READS, _cases, _check_budget, _displacement_dict, _force_dict, _results, _supported_nodes
+
+
+def _force_from_row(vals: dict[str, Any], prefix: str = "") -> dict[str, float]:
+    return {
+        f"{name.lower()}_{'kn' if name[0] == 'F' else 'knm'}": vals[f"{prefix}{name}"]
+        for name in ("FX", "FY", "FZ", "MX", "MY", "MZ")
+    }
+
+
+def _disp_from_row(vals: dict[str, Any]) -> dict[str, float]:
+    return {
+        f"{name.lower()}_{'mm' if name[0] == 'U' else 'rad'}": vals[name]
+        for name in ("UX", "UY", "UZ", "RX", "RY", "RZ")
+    }
+
+
+def _try_elements_bulk(
+    s: Session,
+    object_type: Literal["reactions", "nodes", "bars"],
+    elem_ids: list[int],
+    case_ids: list[int],
+    *,
+    points: int = 3,
+) -> list[dict[str, Any]] | None:
+    ot = s.om.IRobotObjectType
+    sel = s.structure.Selections.Create(ot.I_OT_BAR if object_type == "bars" else ot.I_OT_NODE)
+    for oid in elem_ids:
+        sel.AddOne(int(oid))
+    try:
+        rows, _ = query_results(s, object_type, sel, case_ids, None, points=points, allow_fallback=False)
+        return rows
+    except ToolError:
+        return None
 
 
 def _work_reactions(s: Session, cases: str, selection: Selection, limit: Limit, offset: Offset) -> dict[str, Any]:
@@ -22,13 +57,23 @@ def _work_reactions(s: Session, cases: str, selection: Selection, limit: Limit, 
     col = s.structure.Nodes.GetMany(_supported_nodes(s, selection))
     total = col.Count
     indexes = window(total, offset, limit)
-    _check_budget(len(indexes), len(case_list), "nudos apoyados")
+    node_ids = [int(s.om.IRobotNode(col.Get(i)).Number) for i in indexes]
+    case_ids = [c["number"] for c in case_list]
     reactions = res.Nodes.Reactions
-    items = []
-    for i in indexes:
-        node = s.om.IRobotNode(col.Get(i)).Number
-        by_case = [{"case": c["number"], **_force_dict(reactions.Value(node, c["number"]))} for c in case_list]
-        items.append({"node": node, "by_case": by_case})
+    items: list[dict[str, Any]] = []
+    method = "direct"
+    if len(indexes) * len(case_list) > MAX_READS:
+        rows = _try_elements_bulk(s, "reactions", node_ids, case_ids)
+        if rows is None:
+            _check_budget(len(indexes), len(case_list), "nudos apoyados")
+        method = "robot_query"
+        by_pair = {(int(r["object"]), int(r["case"])): _force_from_row(r["values"], "REAC_") for r in rows}  # type: ignore[union-attr]
+        for node in node_ids:
+            items.append({"node": node, "by_case": [{"case": cid, **by_pair[(node, cid)]} for cid in case_ids if (node, cid) in by_pair]})
+    else:
+        for node in node_ids:
+            by_case = [{"case": c["number"], **_force_dict(reactions.Value(node, c["number"]))} for c in case_list]
+            items.append({"node": node, "by_case": by_case})
     totals = []
     for c in case_list:
         total_reaction = reactions.Sum(c["number"])
@@ -40,7 +85,7 @@ def _work_reactions(s: Session, cases: str, selection: Selection, limit: Limit, 
                 "sum_fz_kn": num(total_reaction.FZ / 1e3, 3),
             }
         )
-    return {"results_status": status, "cases": case_list, "totals": totals, **page(total, offset, limit, items)}
+    return {"results_status": status, "method": method, "cases": case_list, "totals": totals, **page(total, offset, limit, items)}
 
 
 async def robot_get_reactions(
@@ -69,14 +114,24 @@ def _work_node_displacements(s: Session, cases: str, selection: Selection, limit
     col = s.structure.Nodes.GetMany(s.select(s.om.IRobotObjectType.I_OT_NODE, selection))
     total = col.Count
     indexes = window(total, offset, limit)
-    _check_budget(len(indexes), len(case_list), "nudos")
-    displacements = res.Nodes.Displacements
-    items = []
-    for i in indexes:
-        node = s.om.IRobotNode(col.Get(i)).Number
-        by_case = [{"case": c["number"], **_displacement_dict(displacements.Value(node, c["number"]))} for c in case_list]
-        items.append({"node": node, "by_case": by_case})
-    return {"results_status": status, "cases": case_list, **page(total, offset, limit, items)}
+    node_ids = [int(s.om.IRobotNode(col.Get(i)).Number) for i in indexes]
+    case_ids = [c["number"] for c in case_list]
+    items: list[dict[str, Any]] = []
+    method = "direct"
+    if len(indexes) * len(case_list) > MAX_READS:
+        rows = _try_elements_bulk(s, "nodes", node_ids, case_ids)
+        if rows is None:
+            _check_budget(len(indexes), len(case_list), "nudos")
+        method = "robot_query"
+        by_pair = {(int(r["object"]), int(r["case"])): _disp_from_row(r["values"]) for r in rows}  # type: ignore[union-attr]
+        for node in node_ids:
+            items.append({"node": node, "by_case": [{"case": cid, **by_pair[(node, cid)]} for cid in case_ids if (node, cid) in by_pair]})
+    else:
+        displacements = res.Nodes.Displacements
+        for node in node_ids:
+            by_case = [{"case": c["number"], **_displacement_dict(displacements.Value(node, c["number"]))} for c in case_list]
+            items.append({"node": node, "by_case": by_case})
+    return {"results_status": status, "method": method, "cases": case_list, **page(total, offset, limit, items)}
 
 
 async def robot_get_node_displacements(
@@ -111,18 +166,32 @@ def _work_bar_forces(
     col = s.structure.Bars.GetMany(bar_selection(s, selection, section, storey, structural_type))
     total = col.Count
     indexes = window(total, offset, limit)
-    _check_budget(len(indexes), len(case_list) * points, "barras")
-    forces = res.Bars.Forces
-    stations = [k / (points - 1) for k in range(points)]
-    items = []
-    for i in indexes:
-        bar = s.om.IRobotBar(col.Get(i)).Number
-        by_case = [
-            {"case": c["number"], "stations": [{"x": num(x, 3), **_force_dict(forces.Value(bar, c["number"], x))} for x in stations]}
-            for c in case_list
-        ]
-        items.append({"bar": bar, "by_case": by_case})
-    return {"results_status": status, "cases": case_list, **page(total, offset, limit, items)}
+    bar_ids = [int(s.om.IRobotBar(col.Get(i)).Number) for i in indexes]
+    case_ids = [c["number"] for c in case_list]
+    items: list[dict[str, Any]] = []
+    method = "direct"
+    if len(indexes) * len(case_list) * points > MAX_READS:
+        rows = _try_elements_bulk(s, "bars", bar_ids, case_ids, points=points)
+        if rows is None:
+            _check_budget(len(indexes), len(case_list) * points, "barras")
+        method = "robot_query"
+        grouped: dict[tuple[int, int], list[dict[str, Any]]] = {}
+        for r in rows:  # type: ignore[union-attr]
+            key = (int(r["object"]), int(r["case"]))
+            grouped.setdefault(key, []).append({"x": num(float(r["position"] or 0.0), 3), **_force_from_row(r["values"])})
+        for bar in bar_ids:
+            by_case = [{"case": cid, "stations": sorted(grouped.get((bar, cid), []), key=lambda st: st["x"])} for cid in case_ids]
+            items.append({"bar": bar, "by_case": by_case})
+    else:
+        forces = res.Bars.Forces
+        stations = [k / (points - 1) for k in range(points)]
+        for bar in bar_ids:
+            by_case = [
+                {"case": c["number"], "stations": [{"x": num(x, 3), **_force_dict(forces.Value(bar, c["number"], x))} for x in stations]}
+                for c in case_list
+            ]
+            items.append({"bar": bar, "by_case": by_case})
+    return {"results_status": status, "method": method, "cases": case_list, **page(total, offset, limit, items)}
 
 
 async def robot_get_bar_forces(
