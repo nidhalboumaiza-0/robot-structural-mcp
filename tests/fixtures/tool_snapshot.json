@@ -507,13 +507,13 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista los tipos de apoyo y a qué nudos están asignados.\n\nDevuelve {total, items:[{name, fixed:{UX,UY,UZ,RX,RY,RZ}, nodes_count, nodes}]}.\n'fixed' indica los grados de libertad restringidos; 'nodes' es una selección de Robot\n(p. ej. '1to12') reutilizable en robot_list_nodes.\n",
+      "description": "Lista los apoyos nodales/lineales (con resortes, ángulos y unidireccionales) y losas sobre terreno elástico.\n\nDevuelve {total, items:[{name, fixed:{UX..RZ}, springs?, angles_deg?, one_way?, nodes_count, nodes, edges?}],\nelastic_grounds?:[{thickness, kz_kn_m3, uplift?, panels_count, panels}]}.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
           "only_used": {
             "default": true,
-            "description": "true = solo los tipos de apoyo asignados a algún nudo.",
+            "description": "true = solo los tipos de apoyo asignados a algún nudo o borde.",
             "title": "Only Used",
             "type": "boolean"
           }
@@ -5462,7 +5462,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Crea (o redefine, con overwrite) un tipo de apoyo rígido indicando qué grados de libertad restringe.\n\nPor defecto, empotramiento (los seis restringidos); articulado = rx, ry, rz en false.\nDevuelve {dry_run, applied, results_status_before, invalidates_results, action, support:{name,\nfixed}, nodes_affected, next_step? | results_status_after}. Definirlo no lo coloca en\nningún nudo: usa robot_assign_support.\n",
+      "description": "Crea o redefine un apoyo nodal rígido, elástico (resortes kN/m o kN·m/rad), inclinado (alpha/beta/gamma) o unidireccional.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -5526,6 +5526,155 @@
             "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
             "title": "Discard Results",
             "type": "boolean"
+          },
+          "kx_kn_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Resorte traslacional X en kN/m (exige ux=false).",
+            "title": "Kx Kn M"
+          },
+          "ky_kn_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Resorte traslacional Y en kN/m (exige uy=false).",
+            "title": "Ky Kn M"
+          },
+          "kz_kn_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Resorte traslacional Z en kN/m (exige uz=false).",
+            "title": "Kz Kn M"
+          },
+          "hx_knm_rad": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Resorte rotacional X en kN·m/rad (exige rx=false).",
+            "title": "Hx Knm Rad"
+          },
+          "hy_knm_rad": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Resorte rotacional Y en kN·m/rad (exige ry=false).",
+            "title": "Hy Knm Rad"
+          },
+          "hz_knm_rad": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Resorte rotacional Z en kN·m/rad (exige rz=false).",
+            "title": "Hz Knm Rad"
+          },
+          "alpha_deg": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": -360,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Giro local Alpha del apoyo en grados.",
+            "title": "Alpha Deg"
+          },
+          "beta_deg": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": -360,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Giro local Beta del apoyo en grados (p. ej. 30°).",
+            "title": "Beta Deg"
+          },
+          "gamma_deg": {
+            "anyOf": [
+              {
+                "maximum": 360,
+                "minimum": -360,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Giro local Gamma del apoyo en grados.",
+            "title": "Gamma Deg"
+          },
+          "one_way": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "enum": [
+                    "plus",
+                    "minus"
+                  ],
+                  "type": "string"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Bloqueo unidireccional por dirección, p. ej. {'UZ':'minus'} para sin tracción.",
+            "title": "One Way"
           }
         },
         "required": [
@@ -5544,7 +5693,7 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Asigna un tipo de apoyo existente a los nudos indicados, reemplazando el que tuvieran.\n\nDevuelve {dry_run, applied, results_status_before, invalidates_results, support, nodes_count,\nnot_found, current_supports:{nombre: nº de nudos}, nodes_changing, next_step? | assigned,\nresults_status_after}.\n",
+      "description": "Asigna un tipo de apoyo existente a los nudos indicados, reemplazando el que tuvieran.",
       "inputSchema": {
         "type": "object",
         "properties": {
@@ -5576,6 +5725,479 @@
           "support"
         ],
         "title": "robot_assign_supportArguments"
+      }
+    },
+    {
+      "name": "robot_assign_line_support",
+      "title": "Asignar apoyo lineal o lecho en barra",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Asigna apoyos lineales a bordes de panel (I_LT_EDGE_SUPPORT) o terreno elástico a barras (I_LT_BAR_ELASTIC_GROUND).",
+      "inputSchema": {
+        "type": "object",
+        "$defs": {
+          "Point3D": {
+            "additionalProperties": false,
+            "properties": {
+              "x": {
+                "description": "Coordenada X en m.",
+                "title": "X",
+                "type": "number"
+              },
+              "y": {
+                "description": "Coordenada Y en m.",
+                "title": "Y",
+                "type": "number"
+              },
+              "z": {
+                "description": "Coordenada Z en m.",
+                "title": "Z",
+                "type": "number"
+              }
+            },
+            "required": [
+              "x",
+              "y",
+              "z"
+            ],
+            "title": "Point3D",
+            "type": "object"
+          }
+        },
+        "properties": {
+          "support": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre del apoyo a asignar (existente o creado con robot_define_support).",
+            "title": "Support"
+          },
+          "panel_number": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número de panel cuyo borde se apoya.",
+            "title": "Panel Number"
+          },
+          "edge_index": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Índice 1-based del borde; omitir en dry_run=true para listar todos los bordes.",
+            "title": "Edge Index"
+          },
+          "edge_nodes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Alternativa: dos números de nudo del borde [n1, n2].",
+            "title": "Edge Nodes"
+          },
+          "edge_points": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/$defs/Point3D"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Alternativa: dos coordenadas extremas del borde [{x,y,z}, ...].",
+            "title": "Edge Points"
+          },
+          "bars_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Alternativa/adicional: barras sobre lecho elástico (I_LT_BAR_ELASTIC_GROUND).",
+            "title": "Bars Selection"
+          },
+          "bar_ky_kn_m2": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Rigidez lateral Y para barras en kN/m² (kN/m por m).",
+            "title": "Bar Ky Kn M2"
+          },
+          "bar_kz_kn_m2": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Rigidez vertical Z para barras en kN/m² (kN/m por m).",
+            "title": "Bar Kz Kn M2"
+          },
+          "bar_hx_knm_rad_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Rigidez torsional X para barras en kN·m/rad/m.",
+            "title": "Bar Hx Knm Rad M"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_assign_line_supportArguments"
+      }
+    },
+    {
+      "name": "robot_define_elastic_ground",
+      "title": "Definir terreno elástico (Winkler)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Define un lecho elástico de Winkler (Kz en kN/m³) sobre etiqueta de espesor de panel (IRobotThicknessData.ElasticFoundation).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Nombre del espesor con terreno elástico de Winkler.",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "kz_kn_m3": {
+            "description": "Módulo de balasto vertical Kz en kN/m³ (p. ej. 30000).",
+            "exclusiveMinimum": 0,
+            "title": "Kz Kn M3",
+            "type": "number"
+          },
+          "thickness_cm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "maximum": 500,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Espesor de losa en cm (si se crea nuevo).",
+            "title": "Thickness Cm"
+          },
+          "base_thickness": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Alternativa: espesor existente del que copiar canto y material.",
+            "title": "Base Thickness"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Material existente (robot_list_materials).",
+            "title": "Material"
+          },
+          "uplift": {
+            "default": "none",
+            "description": "Despegue sin tracción en terreno elástico: none | plus | minus.",
+            "enum": [
+              "none",
+              "plus",
+              "minus"
+            ],
+            "title": "Uplift",
+            "type": "string"
+          },
+          "kx_kn_m3": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "No soportado en espesores de panel Robot (rechazado explícitamente).",
+            "title": "Kx Kn M3"
+          },
+          "ky_kn_m3": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "No soportado en espesores de panel Robot (rechazado explícitamente).",
+            "title": "Ky Kn M3"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite actualizar un espesor existente.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name",
+          "kz_kn_m3"
+        ],
+        "title": "robot_define_elastic_groundArguments"
+      }
+    },
+    {
+      "name": "robot_assign_planar_support",
+      "title": "Asignar terreno elástico a paneles",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Asigna una definición de terreno elástico de Winkler a los paneles indicados (losa de cimentación).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "selection": {
+            "description": "Paneles de losa/cimentación a apoyar en terreno elástico, p. ej. '100' o '1to4'.",
+            "title": "Selection",
+            "type": "string"
+          },
+          "support": {
+            "description": "Nombre del terreno elástico definido con robot_define_elastic_ground.",
+            "title": "Support",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "selection",
+          "support"
+        ],
+        "title": "robot_assign_planar_supportArguments"
+      }
+    },
+    {
+      "name": "robot_remove_support",
+      "title": "Quitar apoyos de elementos",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": true,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Retira apoyos de nudos, bordes de panel, losas con terreno elástico o barras protegiendo frente a mecanismos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "nodes_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nudos explícitos a los que quitar el apoyo nodal.",
+            "title": "Nodes Selection"
+          },
+          "panel_number": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Panel al que quitar apoyos lineales de borde.",
+            "title": "Panel Number"
+          },
+          "edge_index": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Índice 1-based del borde en panel_number. Omitir = todos los bordes con apoyo.",
+            "title": "Edge Index"
+          },
+          "panels_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Paneles a los que retirar terreno elástico superficial (clona espesor sin balasto).",
+            "title": "Panels Selection"
+          },
+          "bars_selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Barras explícitas a las que quitar el terreno elástico (I_LT_BAR_ELASTIC_GROUND).",
+            "title": "Bars Selection"
+          },
+          "allow_unsupported": {
+            "default": false,
+            "description": "true = permite dejar la estructura sin ningún apoyo.",
+            "title": "Allow Unsupported",
+            "type": "boolean"
+          },
+          "delete_unused_label": {
+            "default": false,
+            "description": "true = elimina del proyecto las etiquetas de apoyo que queden sin uso.",
+            "title": "Delete Unused Label",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_remove_supportArguments"
       }
     },
     {
@@ -6704,13 +7326,13 @@
         "idempotent_hint": true,
         "open_world_hint": false
       },
-      "description": "Lista los tipos de apoyo y a qué nudos están asignados.\n\nDevuelve {total, items:[{name, fixed:{UX,UY,UZ,RX,RY,RZ}, nodes_count, nodes}]}.\n'fixed' indica los grados de libertad restringidos; 'nodes' es una selección de Robot\n(p. ej. '1to12') reutilizable en robot_list_nodes.\n",
+      "description": "Lista los apoyos nodales/lineales (con resortes, ángulos y unidireccionales) y losas sobre terreno elástico.\n\nDevuelve {total, items:[{name, fixed:{UX..RZ}, springs?, angles_deg?, one_way?, nodes_count, nodes, edges?}],\nelastic_grounds?:[{thickness, kz_kn_m3, uplift?, panels_count, panels}]}.\n",
       "inputSchema": {
         "type": "object",
         "properties": {
           "only_used": {
             "default": true,
-            "description": "true = solo los tipos de apoyo asignados a algún nudo.",
+            "description": "true = solo los tipos de apoyo asignados a algún nudo o borde.",
             "title": "Only Used",
             "type": "boolean"
           }
