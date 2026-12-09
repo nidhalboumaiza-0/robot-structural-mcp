@@ -1706,6 +1706,394 @@
       }
     },
     {
+      "name": "robot_get_bar_stresses",
+      "title": "Tensiones normales y cortantes en barras",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Tensiones normales (axial N, flexión My/Mz, fibra extrema Smax/Smin) y cortantes en barras (MPa).\n\nCombina la consulta masiva de esfuerzos con el cálculo analítico elástico de la sección y los valores\nnativos de Robot (Results.Bars.Stresses / I_EVT_STRESS_BAR_* cuando la API los expone).\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Casos o combinaciones (p. ej. '1', '101to150'). Omitir = usa case_filter.",
+            "title": "Cases"
+          },
+          "case_filter": {
+            "default": "ALL",
+            "description": "Filtro si se omite 'cases'.",
+            "enum": [
+              "ALL",
+              "SIMPLE",
+              "COMBINATION",
+              "ULS",
+              "SLS",
+              "ALS"
+            ],
+            "title": "Case Filter",
+            "type": "string"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre exacto de una sección (ver robot_list_sections) para filtrar barras.",
+            "title": "Section"
+          },
+          "storey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre exacto de un piso (ver robot_list_storeys). Incluye las columnas que nacen en ese piso y las vigas de su nivel superior; las vigas de cubierta son las del último piso.",
+            "title": "Storey"
+          },
+          "structural_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "COLUMN",
+                  "BEAM"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filtra por tipo estructural de la barra: COLUMN (columnas) o BEAM (vigas).",
+            "title": "Structural Type"
+          },
+          "points": {
+            "default": 3,
+            "description": "Estaciones por barra (2 = extremos, 3 = extremos + centro).",
+            "maximum": 11,
+            "minimum": 2,
+            "title": "Points",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_get_bar_stressesArguments"
+      }
+    },
+    {
+      "name": "robot_get_panel_results",
+      "title": "Resultados EF detallados en paneles",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Resultados EF completos en paneles (momentos, axiles, cortantes, desplazamientos, tensiones top/bottom y diseño) con ubicación por panel y puntos concretos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+            "title": "Cases",
+            "type": "string"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Paneles: '100', '1to10'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Puntos 3D [x, y, z] sobre el panel donde interpolar resultados EF.",
+            "title": "Points"
+          },
+          "layer": {
+            "default": "middle",
+            "description": "Capa EF de evaluación.",
+            "enum": [
+              "middle",
+              "upper",
+              "lower",
+              "abs_max"
+            ],
+            "title": "Layer",
+            "type": "string"
+          },
+          "local_dir_x": {
+            "anyOf": [
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Vector opcional para eje local x del resultado FE.",
+            "title": "Local Dir X"
+          },
+          "include_stresses": {
+            "default": true,
+            "description": "true = incluye tensiones en caras superior (upper) e inferior (lower).",
+            "title": "Include Stresses",
+            "type": "boolean"
+          },
+          "include_reinforcement": {
+            "default": false,
+            "description": "true = intenta leer armadura teórica FE si fue calculada.",
+            "title": "Include Reinforcement",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 20,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cases"
+        ],
+        "title": "robot_get_panel_resultsArguments"
+      }
+    },
+    {
+      "name": "robot_get_cut_forces",
+      "title": "Esfuerzos reducidos integrados en corte de panel",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Integra esfuerzos FE (N, V en el plano, V transversal, M fuera del plano, M torsor y M en el plano) a lo largo de una línea de corte.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "panel": {
+            "description": "Número de panel o muro donde realizar el corte.",
+            "minimum": 1,
+            "title": "Panel",
+            "type": "integer"
+          },
+          "start": {
+            "description": "Punto inicial [x, y, z] del corte sobre el panel (m).",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Start",
+            "type": "array"
+          },
+          "end": {
+            "description": "Punto final [x, y, z] del corte sobre el panel (m).",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "End",
+            "type": "array"
+          },
+          "cases": {
+            "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+            "title": "Cases",
+            "type": "string"
+          },
+          "samples": {
+            "default": 21,
+            "description": "Puntos de integración por trapecios a lo largo del corte.",
+            "maximum": 101,
+            "minimum": 5,
+            "title": "Samples",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "panel",
+          "start",
+          "end",
+          "cases"
+        ],
+        "title": "robot_get_cut_forcesArguments"
+      }
+    },
+    {
+      "name": "robot_get_mode_shapes",
+      "title": "Formas modales por nudo",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Desplazamientos modales por nudo (formas modales normalizadas y vector propio bruto) paginados.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Caso modal. Omitir = primer caso modal.",
+            "title": "Case"
+          },
+          "modes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de modo a leer (p. ej. [1, 2]). Omitir = primeros 3.",
+            "title": "Modes"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_get_mode_shapesArguments"
+      }
+    },
+    {
       "name": "robot_check_drifts",
       "title": "Verificar derivas inelásticas (NEC §6.3.9)",
       "annotations": {
@@ -9301,9 +9689,297 @@
         "idempotent_hint": false,
         "open_world_hint": false
       },
-      "description": "Exporta tablas de resultados a disco en CSV (UTF-8 con BOM) o XLSX (una hoja por tabla); no modifica el modelo.",
+      "description": "Exporta tablas de resultados a disco en CSV (UTF-8 BOM) o XLSX (transmite query/envelope sin pasar filas por la IA).",
       "inputSchema": {
         "type": "object",
+        "$defs": {
+          "ExportEnvelopeSpec": {
+            "description": "Especificación de envolvente directa para exportar todas las filas sin pasarlas por la IA.",
+            "properties": {
+              "object_type": {
+                "description": "Tipo de resultado a consultar.",
+                "enum": [
+                  "nodes",
+                  "reactions",
+                  "bars",
+                  "panels"
+                ],
+                "title": "Object Type",
+                "type": "string"
+              },
+              "cases": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Casos o combinaciones (p. ej. '101to250').",
+                "title": "Cases"
+              },
+              "case_filter": {
+                "default": "ULS",
+                "description": "Filtro por defecto 'ULS'.",
+                "enum": [
+                  "ALL",
+                  "SIMPLE",
+                  "COMBINATION",
+                  "ULS",
+                  "SLS",
+                  "ALS"
+                ],
+                "title": "Case Filter",
+                "type": "string"
+              },
+              "selection": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+                "title": "Selection"
+              },
+              "section": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Nombre exacto de una sección (ver robot_list_sections) para filtrar barras.",
+                "title": "Section"
+              },
+              "storey": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Nombre exacto de un piso (ver robot_list_storeys). Incluye las columnas que nacen en ese piso y las vigas de su nivel superior; las vigas de cubierta son las del último piso.",
+                "title": "Storey"
+              },
+              "structural_type": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "COLUMN",
+                      "BEAM"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Filtra por tipo estructural de la barra: COLUMN (columnas) o BEAM (vigas).",
+                "title": "Structural Type"
+              },
+              "quantities": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Magnitudes concretas a exportar.",
+                "title": "Quantities"
+              },
+              "points": {
+                "default": 3,
+                "description": "Estaciones por barra (2..11).",
+                "maximum": 11,
+                "minimum": 2,
+                "title": "Points",
+                "type": "integer"
+              },
+              "positions": {
+                "anyOf": [
+                  {
+                    "maximum": 11,
+                    "minimum": 2,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Alias de 'points' (estaciones por barra).",
+                "title": "Positions"
+              }
+            },
+            "required": [
+              "object_type"
+            ],
+            "title": "ExportEnvelopeSpec",
+            "type": "object"
+          },
+          "ExportQuerySpec": {
+            "description": "Especificación de consulta directa para exportar sin pasar filas al modelo de IA.",
+            "properties": {
+              "object_type": {
+                "description": "Tipo de resultado a consultar.",
+                "enum": [
+                  "nodes",
+                  "reactions",
+                  "bars",
+                  "panels"
+                ],
+                "title": "Object Type",
+                "type": "string"
+              },
+              "cases": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Casos o combinaciones (p. ej. '101to250').",
+                "title": "Cases"
+              },
+              "case_filter": {
+                "default": "ALL",
+                "description": "Filtro si se omite 'cases'.",
+                "enum": [
+                  "ALL",
+                  "SIMPLE",
+                  "COMBINATION",
+                  "ULS",
+                  "SLS",
+                  "ALS"
+                ],
+                "title": "Case Filter",
+                "type": "string"
+              },
+              "selection": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+                "title": "Selection"
+              },
+              "section": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Nombre exacto de una sección (ver robot_list_sections) para filtrar barras.",
+                "title": "Section"
+              },
+              "storey": {
+                "anyOf": [
+                  {
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Nombre exacto de un piso (ver robot_list_storeys). Incluye las columnas que nacen en ese piso y las vigas de su nivel superior; las vigas de cubierta son las del último piso.",
+                "title": "Storey"
+              },
+              "structural_type": {
+                "anyOf": [
+                  {
+                    "enum": [
+                      "COLUMN",
+                      "BEAM"
+                    ],
+                    "type": "string"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Filtra por tipo estructural de la barra: COLUMN (columnas) o BEAM (vigas).",
+                "title": "Structural Type"
+              },
+              "quantities": {
+                "anyOf": [
+                  {
+                    "items": {
+                      "type": "string"
+                    },
+                    "type": "array"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Magnitudes concretas a exportar.",
+                "title": "Quantities"
+              },
+              "points": {
+                "default": 3,
+                "description": "Estaciones por barra (2..11).",
+                "maximum": 11,
+                "minimum": 2,
+                "title": "Points",
+                "type": "integer"
+              },
+              "positions": {
+                "anyOf": [
+                  {
+                    "maximum": 11,
+                    "minimum": 2,
+                    "type": "integer"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "default": null,
+                "description": "Alias de 'points' (estaciones por barra).",
+                "title": "Positions"
+              }
+            },
+            "required": [
+              "object_type"
+            ],
+            "title": "ExportQuerySpec",
+            "type": "object"
+          }
+        },
         "properties": {
           "filename": {
             "description": "Nombre del archivo de salida (p. ej. 'esfuerzos_uls.csv').",
@@ -9323,7 +9999,7 @@
               }
             ],
             "default": null,
-            "description": "Salida JSON de robot_query_results, robot_get_envelope u otra herramienta de resultados.",
+            "description": "Salida JSON pequeña ya obtenida de una herramienta de resultados.",
             "title": "Data"
           },
           "tables": {
@@ -9342,6 +10018,30 @@
             "default": null,
             "description": "Opcional para XLSX multihoja: mapa {nombre_hoja: salida_de_resultados}.",
             "title": "Tables"
+          },
+          "query": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ExportQuerySpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Consulta directa a Robot (todas las páginas) transmitida al archivo sin devolver filas."
+          },
+          "envelope": {
+            "anyOf": [
+              {
+                "$ref": "#/$defs/ExportEnvelopeSpec"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Envolvente directa sobre Robot (todas las combinaciones) transmitida al archivo."
           },
           "format": {
             "default": "csv",
@@ -11094,6 +11794,394 @@
           "object_type"
         ],
         "title": "robot_get_envelopeArguments"
+      }
+    },
+    {
+      "name": "robot_get_bar_stresses",
+      "title": "Tensiones normales y cortantes en barras",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Tensiones normales (axial N, flexión My/Mz, fibra extrema Smax/Smin) y cortantes en barras (MPa).\n\nCombina la consulta masiva de esfuerzos con el cálculo analítico elástico de la sección y los valores\nnativos de Robot (Results.Bars.Stresses / I_EVT_STRESS_BAR_* cuando la API los expone).\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Casos o combinaciones (p. ej. '1', '101to150'). Omitir = usa case_filter.",
+            "title": "Cases"
+          },
+          "case_filter": {
+            "default": "ALL",
+            "description": "Filtro si se omite 'cases'.",
+            "enum": [
+              "ALL",
+              "SIMPLE",
+              "COMBINATION",
+              "ULS",
+              "SLS",
+              "ALS"
+            ],
+            "title": "Case Filter",
+            "type": "string"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre exacto de una sección (ver robot_list_sections) para filtrar barras.",
+            "title": "Section"
+          },
+          "storey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre exacto de un piso (ver robot_list_storeys). Incluye las columnas que nacen en ese piso y las vigas de su nivel superior; las vigas de cubierta son las del último piso.",
+            "title": "Storey"
+          },
+          "structural_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "COLUMN",
+                  "BEAM"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filtra por tipo estructural de la barra: COLUMN (columnas) o BEAM (vigas).",
+            "title": "Structural Type"
+          },
+          "points": {
+            "default": 3,
+            "description": "Estaciones por barra (2 = extremos, 3 = extremos + centro).",
+            "maximum": 11,
+            "minimum": 2,
+            "title": "Points",
+            "type": "integer"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_get_bar_stressesArguments"
+      }
+    },
+    {
+      "name": "robot_get_panel_results",
+      "title": "Resultados EF detallados en paneles",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Resultados EF completos en paneles (momentos, axiles, cortantes, desplazamientos, tensiones top/bottom y diseño) con ubicación por panel y puntos concretos.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+            "title": "Cases",
+            "type": "string"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Paneles: '100', '1to10'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "points": {
+            "anyOf": [
+              {
+                "items": {
+                  "items": {
+                    "type": "number"
+                  },
+                  "maxItems": 3,
+                  "minItems": 3,
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Puntos 3D [x, y, z] sobre el panel donde interpolar resultados EF.",
+            "title": "Points"
+          },
+          "layer": {
+            "default": "middle",
+            "description": "Capa EF de evaluación.",
+            "enum": [
+              "middle",
+              "upper",
+              "lower",
+              "abs_max"
+            ],
+            "title": "Layer",
+            "type": "string"
+          },
+          "local_dir_x": {
+            "anyOf": [
+              {
+                "maxItems": 3,
+                "minItems": 3,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Vector opcional para eje local x del resultado FE.",
+            "title": "Local Dir X"
+          },
+          "include_stresses": {
+            "default": true,
+            "description": "true = incluye tensiones en caras superior (upper) e inferior (lower).",
+            "title": "Include Stresses",
+            "type": "boolean"
+          },
+          "include_reinforcement": {
+            "default": false,
+            "description": "true = intenta leer armadura teórica FE si fue calculada.",
+            "title": "Include Reinforcement",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 20,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cases"
+        ],
+        "title": "robot_get_panel_resultsArguments"
+      }
+    },
+    {
+      "name": "robot_get_cut_forces",
+      "title": "Esfuerzos reducidos integrados en corte de panel",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Integra esfuerzos FE (N, V en el plano, V transversal, M fuera del plano, M torsor y M en el plano) a lo largo de una línea de corte.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "panel": {
+            "description": "Número de panel o muro donde realizar el corte.",
+            "minimum": 1,
+            "title": "Panel",
+            "type": "integer"
+          },
+          "start": {
+            "description": "Punto inicial [x, y, z] del corte sobre el panel (m).",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "Start",
+            "type": "array"
+          },
+          "end": {
+            "description": "Punto final [x, y, z] del corte sobre el panel (m).",
+            "items": {
+              "type": "number"
+            },
+            "maxItems": 3,
+            "minItems": 3,
+            "title": "End",
+            "type": "array"
+          },
+          "cases": {
+            "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+            "title": "Cases",
+            "type": "string"
+          },
+          "samples": {
+            "default": 21,
+            "description": "Puntos de integración por trapecios a lo largo del corte.",
+            "maximum": 101,
+            "minimum": 5,
+            "title": "Samples",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "panel",
+          "start",
+          "end",
+          "cases"
+        ],
+        "title": "robot_get_cut_forcesArguments"
+      }
+    },
+    {
+      "name": "robot_get_mode_shapes",
+      "title": "Formas modales por nudo",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Desplazamientos modales por nudo (formas modales normalizadas y vector propio bruto) paginados.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "case": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Caso modal. Omitir = primer caso modal.",
+            "title": "Case"
+          },
+          "modes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "integer"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de modo a leer (p. ej. [1, 2]). Omitir = primeros 3.",
+            "title": "Modes"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "limit": {
+            "default": 100,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_get_mode_shapesArguments"
       }
     },
     {
