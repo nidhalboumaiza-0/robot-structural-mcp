@@ -10088,6 +10088,590 @@
         ],
         "title": "robot_export_resultsArguments"
       }
+    },
+    {
+      "name": "robot_set_view",
+      "title": "Configurar vista gráfica de Robot",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Configura proyección, diagramas, casos visibles y atributos gráficos sin modificar el modelo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "projection": {
+            "anyOf": [
+              {
+                "enum": [
+                  "3d_xyz",
+                  "xy",
+                  "xz",
+                  "yz",
+                  "plan_storey"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Proyección de cámara.",
+            "title": "Projection"
+          },
+          "storey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Piso a filtrar (útil con 'plan_storey').",
+            "title": "Storey"
+          },
+          "zoom_fit": {
+            "default": true,
+            "description": "true = encuadra toda la estructura al redibujar.",
+            "title": "Zoom Fit",
+            "type": "boolean"
+          },
+          "diagrams": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "FX",
+                    "FY",
+                    "FZ",
+                    "MX",
+                    "MY",
+                    "MZ",
+                    "DEFORMED",
+                    "REACTIONS",
+                    "PANEL_MAPS"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Diagramas a mostrar ([] = apagar todos; null = no tocar).",
+            "title": "Diagrams"
+          },
+          "diagram_scale": {
+            "anyOf": [
+              {
+                "maximum": 500,
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Amplificación de diagramas (%).",
+            "title": "Diagram Scale"
+          },
+          "normalize_diagrams": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Diferenciación uniforme/signo de diagramas.",
+            "title": "Normalize Diagrams"
+          },
+          "cases": {
+            "anyOf": [
+              {
+                "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cases"
+          },
+          "show_node_numbers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mostrar números de nudos.",
+            "title": "Show Node Numbers"
+          },
+          "show_bar_numbers": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mostrar números de barras.",
+            "title": "Show Bar Numbers"
+          },
+          "show_sections": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mostrar forma real de secciones.",
+            "title": "Show Sections"
+          },
+          "show_supports": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mostrar símbolos de apoyos.",
+            "title": "Show Supports"
+          },
+          "show_loads": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mostrar símbolos y valores de cargas.",
+            "title": "Show Loads"
+          }
+        },
+        "title": "robot_set_viewArguments"
+      }
+    },
+    {
+      "name": "robot_reset_view",
+      "title": "Restablecer vista 3D limpia",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Devuelve Robot a una vista 3D XYZ limpia de la estructura, sin diagramas, encuadrada y en diseño estándar.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "title": "robot_reset_viewArguments"
+      }
+    },
+    {
+      "name": "robot_capture_view",
+      "title": "Capturar vista de Robot a PNG",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Captura la vista activa de Robot en PNG (redimensionada a ≤ 1600 px), la guarda en disco y devuelve la imagen al cliente MCP.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre del PNG de salida (omitir = autogenerado con marca temporal).",
+            "title": "Filename"
+          },
+          "projection": {
+            "anyOf": [
+              {
+                "enum": [
+                  "3d_xyz",
+                  "xy",
+                  "xz",
+                  "yz",
+                  "plan_storey"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Opcional: fija la proyección antes de capturar.",
+            "title": "Projection"
+          },
+          "diagrams": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "FX",
+                    "FY",
+                    "FZ",
+                    "MX",
+                    "MY",
+                    "MZ",
+                    "DEFORMED",
+                    "REACTIONS",
+                    "PANEL_MAPS"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Opcional: diagramas a mostrar antes de capturar.",
+            "title": "Diagrams"
+          },
+          "cases": {
+            "anyOf": [
+              {
+                "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "title": "Cases"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Título de la captura / vista.",
+            "title": "Title"
+          },
+          "show_supports": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mostrar símbolos de apoyos.",
+            "title": "Show Supports"
+          },
+          "show_loads": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Mostrar símbolos/valores de cargas.",
+            "title": "Show Loads"
+          },
+          "resolution": {
+            "default": "high",
+            "description": "Resolución de captura en Robot.",
+            "enum": [
+              "normal",
+              "high",
+              "ultra"
+            ],
+            "title": "Resolution",
+            "type": "string"
+          },
+          "output_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Carpeta destino (omitir = junto al .rtd abierto).",
+            "title": "Output Dir"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = permite sobrescribir el PNG si ya existe.",
+            "title": "Overwrite",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_capture_viewArguments"
+      }
+    },
+    {
+      "name": "robot_export_calc_note",
+      "title": "Exportar nota de cálculo nativa de Robot",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Genera la nota de cálculo nativa de Autodesk Robot mediante IRobotPrintEngine en RTF, HTML o texto.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "default": "note_de_calcul",
+            "description": "Nombre del archivo de salida.",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "format": {
+            "default": "rtf",
+            "description": "Formato nativo de PrintEngine: 'rtf', 'html' o 'text'.",
+            "enum": [
+              "rtf",
+              "html",
+              "text"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "templates": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Plantillas estándar de Robot (omitir = juego completo estándar).",
+            "title": "Templates"
+          },
+          "capture_names": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombres de capturas ya registradas en PrintEngine.ScreenCaptures (omitir = todas).",
+            "title": "Capture Names"
+          },
+          "reset_first": {
+            "default": true,
+            "description": "true = limpia la composición de impresión previa antes de armar la nota.",
+            "title": "Reset First",
+            "type": "boolean"
+          },
+          "output_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Carpeta destino (omitir = junto al .rtd abierto).",
+            "title": "Output Dir"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = sobrescribe si el archivo ya existe.",
+            "title": "Overwrite",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_export_calc_noteArguments"
+      }
+    },
+    {
+      "name": "robot_generate_report",
+      "title": "Generar informe de síntesis DOCX/HTML",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Genera un informe completo (DOCX o HTML de respaldo) en francés o español con modelo, cargas, resultados, verificaciones PASS/FAIL e imágenes.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "filename": {
+            "default": "rapport_calcul",
+            "description": "Nombre base del informe (sin extensión).",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Filename",
+            "type": "string"
+          },
+          "language": {
+            "default": "fr",
+            "description": "Idioma del informe: 'fr' (francés, por defecto) o 'es' (español).",
+            "enum": [
+              "fr",
+              "es"
+            ],
+            "title": "Language",
+            "type": "string"
+          },
+          "format": {
+            "default": "docx",
+            "description": "Formato deseado: 'docx' (requiere python-docx; si falta pasa a 'html').",
+            "enum": [
+              "docx",
+              "html"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "capture_views": {
+            "anyOf": [
+              {
+                "items": {
+                  "enum": [
+                    "3d_xyz",
+                    "xy",
+                    "xz",
+                    "yz"
+                  ],
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Vistas de Robot a capturar automáticamente e incrustar.",
+            "title": "Capture Views"
+          },
+          "image_paths": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Rutas locales de imágenes PNG adicionales a incrustar.",
+            "title": "Image Paths"
+          },
+          "checks_data": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Resultados opcionales de verificaciones previas (p. ej. robot_check_*) para la tabla resumen.",
+            "title": "Checks Data"
+          },
+          "export_pdf": {
+            "default": false,
+            "description": "true = intenta convertir DOCX a PDF con docx2pdf (requiere Word).",
+            "title": "Export Pdf",
+            "type": "boolean"
+          },
+          "output_dir": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Carpeta destino (omitir = junto al .rtd abierto).",
+            "title": "Output Dir"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = sobrescribe si el archivo ya existe.",
+            "title": "Overwrite",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_generate_reportArguments"
+      }
     }
   ],
   "read_only": [
