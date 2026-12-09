@@ -3,11 +3,13 @@
 from __future__ import annotations
 
 import asyncio
+import ctypes
 import glob
 import logging
 import os
 import time
 from concurrent.futures import ThreadPoolExecutor
+from ctypes import wintypes
 from typing import Any, Callable, TypeVar
 
 from mcp.server.mcpserver.exceptions import ToolError
@@ -50,9 +52,9 @@ def interop_path() -> str:
 def _load_om() -> Any:
     global _om
     if _om is None:
+        path = interop_path()
         import clr  # pythonnet
 
-        path = interop_path()
         clr.AddReference(path)
         import RobotOM  # type: ignore[import-not-found]
 
@@ -61,18 +63,53 @@ def _load_om() -> Any:
     return _om
 
 
-def robot_process_count() -> int:
-    import clr  # noqa: F401
-    from System.Diagnostics import Process  # type: ignore[import-not-found]
+def _win_robot_pids() -> set[int]:
+    """Enumera PIDs de `robot.exe` vía Win32 Toolhelp sin inicializar pythonnet/CLR."""
 
-    return len(Process.GetProcessesByName("robot"))
+    class _PROCESSENTRY32W(ctypes.Structure):
+        _fields_ = [
+            ("dwSize", wintypes.DWORD),
+            ("cntUsage", wintypes.DWORD),
+            ("th32ProcessID", wintypes.DWORD),
+            ("th32DefaultHeapID", ctypes.c_void_p),
+            ("th32ModuleID", wintypes.DWORD),
+            ("cntThreads", wintypes.DWORD),
+            ("th32ParentProcessID", wintypes.DWORD),
+            ("pcPriClassBase", ctypes.c_long),
+            ("dwFlags", wintypes.DWORD),
+            ("szExeFile", ctypes.c_wchar * 260),
+        ]
+
+    k32 = ctypes.windll.kernel32
+    snap = k32.CreateToolhelp32Snapshot(0x00000002, 0)
+    if snap in (0, ctypes.c_void_p(-1).value, -1):
+        return set()
+    pids: set[int] = set()
+    try:
+        entry = _PROCESSENTRY32W()
+        entry.dwSize = ctypes.sizeof(_PROCESSENTRY32W)
+        if k32.Process32FirstW(snap, ctypes.byref(entry)):
+            while True:
+                if entry.szExeFile.lower() in ("robot.exe", "robot"):
+                    pids.add(int(entry.th32ProcessID))
+                if not k32.Process32NextW(snap, ctypes.byref(entry)):
+                    break
+    finally:
+        k32.CloseHandle(snap)
+    return pids
 
 
 def robot_pids() -> set[int]:
+    if os.name == "nt":
+        return _win_robot_pids()
     import clr  # noqa: F401
     from System.Diagnostics import Process  # type: ignore[import-not-found]
 
     return {int(process.Id) for process in Process.GetProcessesByName("robot")}
+
+
+def robot_process_count() -> int:
+    return len(robot_pids())
 
 
 def robot_starting() -> bool:
@@ -130,16 +167,17 @@ def create_application(om: Any) -> Any:
 def _connect() -> Any:
     """Devuelve RobotApplication enganchado al Robot abierto (o lo arranca si AUTOSTART)."""
     global _app
-    om = _load_om()
     before = robot_pids()
     running = bool(before)
     if not running:
         _app = None
         if not AUTOSTART:
+            interop_path()
             raise ToolError(
                 "Robot Structural Analysis no está abierto. Ábrelo, carga un modelo y vuelve a llamar. "
                 "(Con ROBOT_MCP_AUTOSTART=1 el servidor lo arranca solo.)"
             )
+    om = _load_om()
     if _app is not None:
         try:
             _ = _app.Visible  # ping: falla si Robot se cerró y se volvió a abrir
@@ -170,7 +208,8 @@ def _connect() -> Any:
 
 def _run(fn: Callable[[Session], T], need_project: bool) -> T:
     try:
-        session = Session(_load_om(), _connect())
+        app = _connect()
+        session = Session(_load_om(), app)
         if need_project:
             session.require_project()
         return fn(session)
