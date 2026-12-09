@@ -2498,6 +2498,243 @@
       }
     },
     {
+      "name": "robot_check_ec2_members",
+      "title": "Verificar vigas y pilares (Eurocódigo 2)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Comprueba vigas (rectangulares/T) y pilares rectangulares de hormigón según Eurocódigo 2 (solo lectura).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+            "title": "Cases",
+            "type": "string"
+          },
+          "fck_mpa": {
+            "default": 25.0,
+            "description": "Resistencia característica fck del hormigón en MPa.",
+            "maximum": 90,
+            "minimum": 12,
+            "title": "Fck Mpa",
+            "type": "number"
+          },
+          "fy_mpa": {
+            "default": 500.0,
+            "description": "Límite elástico fyk del acero en MPa.",
+            "maximum": 600,
+            "minimum": 240,
+            "title": "Fy Mpa",
+            "type": "number"
+          },
+          "fyt_mpa": {
+            "anyOf": [
+              {
+                "maximum": 600,
+                "minimum": 240,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Límite elástico de los estribos (MPa). Omitir = fy.",
+            "title": "Fyt Mpa"
+          },
+          "cover_mm": {
+            "default": 40.0,
+            "description": "Recubrimiento mecánico d' al centro de barras (mm).",
+            "maximum": 120,
+            "minimum": 15,
+            "title": "Cover Mm",
+            "type": "number"
+          },
+          "alpha_cc": {
+            "default": 1.0,
+            "description": "Coeficiente αcc para resistencia a compresión (1.0 por defecto).",
+            "exclusiveMinimum": 0,
+            "maximum": 1.0,
+            "title": "Alpha Cc",
+            "type": "number"
+          },
+          "provided_steel": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Acero dispuesto opcional por sección o número de barra ({'V30x50': {'as_bottom_cm2': 10.1, 'as_top_cm2': 6.0, 'asw_s_cm2_m': 5.0}} o {'as_total_cm2': 16.0}).",
+            "title": "Provided Steel"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre exacto de una sección (ver robot_list_sections) para filtrar barras.",
+            "title": "Section"
+          },
+          "storey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre exacto de un piso (ver robot_list_storeys). Incluye las columnas que nacen en ese piso y las vigas de su nivel superior; las vigas de cubierta son las del último piso.",
+            "title": "Storey"
+          },
+          "structural_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "COLUMN",
+                  "BEAM"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filtra por tipo estructural de la barra: COLUMN (columnas) o BEAM (vigas).",
+            "title": "Structural Type"
+          },
+          "limit": {
+            "default": 20,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cases"
+        ],
+        "title": "robot_check_ec2_membersArguments"
+      }
+    },
+    {
+      "name": "robot_check_ec8_drifts",
+      "title": "Verificar derivas y P-Δ (Eurocódigo 8)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Verifica derivas de entrepiso y sensibilidad P-Δ según Eurocódigo 8 EN 1998-1 §4.4 (solo lectura).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+            "title": "Cases",
+            "type": "string"
+          },
+          "q_d": {
+            "default": 3.0,
+            "description": "Factor de comportamiento/desplazamiento qd para dr = qd·de.",
+            "exclusiveMinimum": 0,
+            "maximum": 12,
+            "title": "Q D",
+            "type": "number"
+          },
+          "nu": {
+            "default": 0.5,
+            "description": "Factor de reducción ν del estado límite de limitación de daño (0.5 o 0.4).",
+            "exclusiveMinimum": 0,
+            "maximum": 1.0,
+            "title": "Nu",
+            "type": "number"
+          },
+          "damage_class": {
+            "default": "brittle",
+            "description": "brittle = 0.005h, ductile = 0.0075h, fixed = 0.010h.",
+            "enum": [
+              "brittle",
+              "ductile",
+              "fixed"
+            ],
+            "title": "Damage Class",
+            "type": "string"
+          },
+          "gravity_case": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Caso/combinación de gravedad (sin mayorar) para evaluar sensibilidad P-Δ θ = Ptot·dr/(Vtot·h).",
+            "title": "Gravity Case"
+          },
+          "scale": {
+            "default": 1.0,
+            "description": "Factor de escala aplicado a las derivas sísmicas de Robot.",
+            "exclusiveMinimum": 0,
+            "title": "Scale",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cases"
+        ],
+        "title": "robot_check_ec8_driftsArguments"
+      }
+    },
+    {
       "name": "robot_get_rc_reinforcement",
       "title": "Leer armaduras teóricas de hormigón",
       "annotations": {
@@ -2565,6 +2802,146 @@
           }
         },
         "title": "robot_get_rc_reinforcementArguments"
+      }
+    },
+    {
+      "name": "robot_design_footings",
+      "title": "Dimensionar zapatas aisladas (EC7/EC2)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Dimensiona zapatas aisladas rectangulares desde las reacciones en apoyos (solo lectura; exportable con robot_export_results).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sls_cases": {
+            "description": "Combinaciones de servicio (ELS) para verificar presiones sobre el terreno.",
+            "title": "Sls Cases",
+            "type": "string"
+          },
+          "uls_cases": {
+            "description": "Combinaciones últimas (ELU) para flexión y punzonamiento EC2.",
+            "title": "Uls Cases",
+            "type": "string"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "bearing_mode": {
+            "default": "allowable",
+            "description": "Criterio portante: allowable (q_adm), ec7_drained o ec7_undrained (Anexo D).",
+            "enum": [
+              "allowable",
+              "ec7_drained",
+              "ec7_undrained"
+            ],
+            "title": "Bearing Mode",
+            "type": "string"
+          },
+          "q_adm_kpa": {
+            "default": 200.0,
+            "description": "Presión admisible del terreno q_adm en kPa (si bearing_mode='allowable').",
+            "exclusiveMinimum": 0,
+            "title": "Q Adm Kpa",
+            "type": "number"
+          },
+          "soil_params": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Parámetros EC7 opcionales: phi_deg, c_kpa, cu_kpa, gamma_soil_kn_m3, df_m, gamma_rv.",
+            "title": "Soil Params"
+          },
+          "fck_mpa": {
+            "default": 25.0,
+            "description": "fck del hormigón de la zapata (MPa).",
+            "maximum": 90,
+            "minimum": 12,
+            "title": "Fck Mpa",
+            "type": "number"
+          },
+          "fyk_mpa": {
+            "default": 500.0,
+            "description": "fyk del acero de la zapata (MPa).",
+            "maximum": 600,
+            "minimum": 240,
+            "title": "Fyk Mpa",
+            "type": "number"
+          },
+          "cover_mm": {
+            "default": 75.0,
+            "description": "Recubrimiento mecánico d' inferior en mm.",
+            "maximum": 120,
+            "minimum": 30,
+            "title": "Cover Mm",
+            "type": "number"
+          },
+          "column_width_m": {
+            "default": 0.4,
+            "description": "Ancho por defecto del pilar cx (m).",
+            "exclusiveMinimum": 0.1,
+            "maximum": 3.0,
+            "title": "Column Width M",
+            "type": "number"
+          },
+          "column_depth_m": {
+            "default": 0.4,
+            "description": "Canto por defecto del pilar cy (m).",
+            "exclusiveMinimum": 0.1,
+            "maximum": 3.0,
+            "title": "Column Depth M",
+            "type": "number"
+          },
+          "infer_column_from_bars": {
+            "default": true,
+            "description": "true = deduce dimensiones del pilar conectado al nudo si tiene sección rectangular.",
+            "title": "Infer Column From Bars",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sls_cases",
+          "uls_cases"
+        ],
+        "title": "robot_design_footingsArguments"
       }
     },
     {
@@ -13971,6 +14348,243 @@
       }
     },
     {
+      "name": "robot_check_ec2_members",
+      "title": "Verificar vigas y pilares (Eurocódigo 2)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Comprueba vigas (rectangulares/T) y pilares rectangulares de hormigón según Eurocódigo 2 (solo lectura).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+            "title": "Cases",
+            "type": "string"
+          },
+          "fck_mpa": {
+            "default": 25.0,
+            "description": "Resistencia característica fck del hormigón en MPa.",
+            "maximum": 90,
+            "minimum": 12,
+            "title": "Fck Mpa",
+            "type": "number"
+          },
+          "fy_mpa": {
+            "default": 500.0,
+            "description": "Límite elástico fyk del acero en MPa.",
+            "maximum": 600,
+            "minimum": 240,
+            "title": "Fy Mpa",
+            "type": "number"
+          },
+          "fyt_mpa": {
+            "anyOf": [
+              {
+                "maximum": 600,
+                "minimum": 240,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Límite elástico de los estribos (MPa). Omitir = fy.",
+            "title": "Fyt Mpa"
+          },
+          "cover_mm": {
+            "default": 40.0,
+            "description": "Recubrimiento mecánico d' al centro de barras (mm).",
+            "maximum": 120,
+            "minimum": 15,
+            "title": "Cover Mm",
+            "type": "number"
+          },
+          "alpha_cc": {
+            "default": 1.0,
+            "description": "Coeficiente αcc para resistencia a compresión (1.0 por defecto).",
+            "exclusiveMinimum": 0,
+            "maximum": 1.0,
+            "title": "Alpha Cc",
+            "type": "number"
+          },
+          "provided_steel": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "additionalProperties": {
+                    "type": "number"
+                  },
+                  "type": "object"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Acero dispuesto opcional por sección o número de barra ({'V30x50': {'as_bottom_cm2': 10.1, 'as_top_cm2': 6.0, 'asw_s_cm2_m': 5.0}} o {'as_total_cm2': 16.0}).",
+            "title": "Provided Steel"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "section": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre exacto de una sección (ver robot_list_sections) para filtrar barras.",
+            "title": "Section"
+          },
+          "storey": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre exacto de un piso (ver robot_list_storeys). Incluye las columnas que nacen en ese piso y las vigas de su nivel superior; las vigas de cubierta son las del último piso.",
+            "title": "Storey"
+          },
+          "structural_type": {
+            "anyOf": [
+              {
+                "enum": [
+                  "COLUMN",
+                  "BEAM"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Filtra por tipo estructural de la barra: COLUMN (columnas) o BEAM (vigas).",
+            "title": "Structural Type"
+          },
+          "limit": {
+            "default": 20,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "cases"
+        ],
+        "title": "robot_check_ec2_membersArguments"
+      }
+    },
+    {
+      "name": "robot_check_ec8_drifts",
+      "title": "Verificar derivas y P-Δ (Eurocódigo 8)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Verifica derivas de entrepiso y sensibilidad P-Δ según Eurocódigo 8 EN 1998-1 §4.4 (solo lectura).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "cases": {
+            "description": "Números de caso o combinación: '5', '1 2 3', '101to108' (ver robot_list_load_cases). Al leer resultados se ignoran los que no existan; en las verificaciones robot_check_* es un error.",
+            "title": "Cases",
+            "type": "string"
+          },
+          "q_d": {
+            "default": 3.0,
+            "description": "Factor de comportamiento/desplazamiento qd para dr = qd·de.",
+            "exclusiveMinimum": 0,
+            "maximum": 12,
+            "title": "Q D",
+            "type": "number"
+          },
+          "nu": {
+            "default": 0.5,
+            "description": "Factor de reducción ν del estado límite de limitación de daño (0.5 o 0.4).",
+            "exclusiveMinimum": 0,
+            "maximum": 1.0,
+            "title": "Nu",
+            "type": "number"
+          },
+          "damage_class": {
+            "default": "brittle",
+            "description": "brittle = 0.005h, ductile = 0.0075h, fixed = 0.010h.",
+            "enum": [
+              "brittle",
+              "ductile",
+              "fixed"
+            ],
+            "title": "Damage Class",
+            "type": "string"
+          },
+          "gravity_case": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Caso/combinación de gravedad (sin mayorar) para evaluar sensibilidad P-Δ θ = Ptot·dr/(Vtot·h).",
+            "title": "Gravity Case"
+          },
+          "scale": {
+            "default": 1.0,
+            "description": "Factor de escala aplicado a las derivas sísmicas de Robot.",
+            "exclusiveMinimum": 0,
+            "title": "Scale",
+            "type": "number"
+          }
+        },
+        "required": [
+          "cases"
+        ],
+        "title": "robot_check_ec8_driftsArguments"
+      }
+    },
+    {
       "name": "robot_get_rc_reinforcement",
       "title": "Leer armaduras teóricas de hormigón",
       "annotations": {
@@ -14038,6 +14652,146 @@
           }
         },
         "title": "robot_get_rc_reinforcementArguments"
+      }
+    },
+    {
+      "name": "robot_design_footings",
+      "title": "Dimensionar zapatas aisladas (EC7/EC2)",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Dimensiona zapatas aisladas rectangulares desde las reacciones en apoyos (solo lectura; exportable con robot_export_results).",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sls_cases": {
+            "description": "Combinaciones de servicio (ELS) para verificar presiones sobre el terreno.",
+            "title": "Sls Cases",
+            "type": "string"
+          },
+          "uls_cases": {
+            "description": "Combinaciones últimas (ELU) para flexión y punzonamiento EC2.",
+            "title": "Uls Cases",
+            "type": "string"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "bearing_mode": {
+            "default": "allowable",
+            "description": "Criterio portante: allowable (q_adm), ec7_drained o ec7_undrained (Anexo D).",
+            "enum": [
+              "allowable",
+              "ec7_drained",
+              "ec7_undrained"
+            ],
+            "title": "Bearing Mode",
+            "type": "string"
+          },
+          "q_adm_kpa": {
+            "default": 200.0,
+            "description": "Presión admisible del terreno q_adm en kPa (si bearing_mode='allowable').",
+            "exclusiveMinimum": 0,
+            "title": "Q Adm Kpa",
+            "type": "number"
+          },
+          "soil_params": {
+            "anyOf": [
+              {
+                "additionalProperties": {
+                  "type": "number"
+                },
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Parámetros EC7 opcionales: phi_deg, c_kpa, cu_kpa, gamma_soil_kn_m3, df_m, gamma_rv.",
+            "title": "Soil Params"
+          },
+          "fck_mpa": {
+            "default": 25.0,
+            "description": "fck del hormigón de la zapata (MPa).",
+            "maximum": 90,
+            "minimum": 12,
+            "title": "Fck Mpa",
+            "type": "number"
+          },
+          "fyk_mpa": {
+            "default": 500.0,
+            "description": "fyk del acero de la zapata (MPa).",
+            "maximum": 600,
+            "minimum": 240,
+            "title": "Fyk Mpa",
+            "type": "number"
+          },
+          "cover_mm": {
+            "default": 75.0,
+            "description": "Recubrimiento mecánico d' inferior en mm.",
+            "maximum": 120,
+            "minimum": 30,
+            "title": "Cover Mm",
+            "type": "number"
+          },
+          "column_width_m": {
+            "default": 0.4,
+            "description": "Ancho por defecto del pilar cx (m).",
+            "exclusiveMinimum": 0.1,
+            "maximum": 3.0,
+            "title": "Column Width M",
+            "type": "number"
+          },
+          "column_depth_m": {
+            "default": 0.4,
+            "description": "Canto por defecto del pilar cy (m).",
+            "exclusiveMinimum": 0.1,
+            "maximum": 3.0,
+            "title": "Column Depth M",
+            "type": "number"
+          },
+          "infer_column_from_bars": {
+            "default": true,
+            "description": "true = deduce dimensiones del pilar conectado al nudo si tiene sección rectangular.",
+            "title": "Infer Column From Bars",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "sls_cases",
+          "uls_cases"
+        ],
+        "title": "robot_design_footingsArguments"
       }
     }
   ]
