@@ -2498,6 +2498,76 @@
       }
     },
     {
+      "name": "robot_get_rc_reinforcement",
+      "title": "Leer armaduras teóricas de hormigón",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lee resultados existentes de armado teórico en paneles (cm²/m con ubicación máxima y mapa) y barras.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "default": "both",
+            "description": "Armadura a leer: 'bars', 'panels' o 'both'.",
+            "enum": [
+              "bars",
+              "panels",
+              "both"
+            ],
+            "title": "Targets",
+            "type": "string"
+          },
+          "bars": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Bars"
+          },
+          "panels": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Panels"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_get_rc_reinforcementArguments"
+      }
+    },
+    {
       "name": "robot_new_project",
       "title": "Crear un proyecto nuevo",
       "annotations": {
@@ -10672,6 +10742,528 @@
         },
         "title": "robot_generate_reportArguments"
       }
+    },
+    {
+      "name": "robot_define_steel_member_type",
+      "title": "Definir tipo de barra de acero",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Define parámetros de barra metálica (pandeo, vuelco lateral, flecha límite) y opcionalmente los asigna a barras.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "description": "Nombre del tipo de barra de acero.",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name",
+            "type": "string"
+          },
+          "buckling_coef_y": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Coeficiente de longitud de pandeo Ky (eje fuerte).",
+            "title": "Buckling Coef Y"
+          },
+          "buckling_coef_z": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Coeficiente de longitud de pandeo Kz (eje débil).",
+            "title": "Buckling Coef Z"
+          },
+          "buckling_length_y_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Longitud de pandeo absoluta Lcr,y (m).",
+            "title": "Buckling Length Y M"
+          },
+          "buckling_length_z_m": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Longitud de pandeo absoluta Lcr,z (m).",
+            "title": "Buckling Length Z M"
+          },
+          "ltb_enabled": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Habilitar comprobación de pandeo lateral (vuelco).",
+            "title": "Ltb Enabled"
+          },
+          "ltb_length_upper_coef": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Coeficiente de pandeo lateral ala superior.",
+            "title": "Ltb Length Upper Coef"
+          },
+          "ltb_length_lower_coef": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Coeficiente de pandeo lateral ala inferior.",
+            "title": "Ltb Length Lower Coef"
+          },
+          "deflection_limit_y_ratio": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Flecha admisible L/n en y (p. ej. 250).",
+            "title": "Deflection Limit Y Ratio"
+          },
+          "deflection_limit_z_ratio": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Flecha admisible L/n en z (p. ej. 300).",
+            "title": "Deflection Limit Z Ratio"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = sobrescribe si la etiqueta ya existe.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "name"
+        ],
+        "title": "robot_define_steel_member_typeArguments"
+      }
+    },
+    {
+      "name": "robot_create_steel_design_group",
+      "title": "Crear grupo de dimensionamiento metálico",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Crea o actualiza un grupo de barras metálicas con su familia de perfiles candidatos para dimensionamiento óptimo.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "group_no": {
+            "default": 1,
+            "description": "Número de grupo de dimensionamiento.",
+            "minimum": 1,
+            "title": "Group No",
+            "type": "integer"
+          },
+          "bars": {
+            "default": "",
+            "description": "Selección explícita de barras del grupo (p. ej. '1to6').",
+            "title": "Bars",
+            "type": "string"
+          },
+          "sections_family": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              }
+            ],
+            "default": "IPE",
+            "description": "Familia o lista de perfiles candidatos (p. ej. 'IPE' o ['IPE 240', 'IPE 270', 'IPE 300']).",
+            "title": "Sections Family"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Nombre descriptivo del grupo.",
+            "title": "Name"
+          },
+          "material": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Material opcional del grupo.",
+            "title": "Material"
+          },
+          "overwrite": {
+            "default": false,
+            "description": "true = sobrescribe si el grupo ya existe.",
+            "title": "Overwrite",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_create_steel_design_groupArguments"
+      }
+    },
+    {
+      "name": "robot_run_steel_design",
+      "title": "Verificar o dimensionar acero en Robot",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Ejecuta verificación o dimensionamiento óptimo en Robot (RDimServer) según la norma activa en preferencias.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mode": {
+            "default": "verify",
+            "description": "'verify' = comprobar perfiles actuales; 'size' = proponer perfil más ligero válido.",
+            "enum": [
+              "verify",
+              "size"
+            ],
+            "title": "Mode",
+            "type": "string"
+          },
+          "targets": {
+            "default": "members",
+            "description": "Evaluar barras individuales o grupos de dimensionamiento.",
+            "enum": [
+              "members",
+              "groups"
+            ],
+            "title": "Targets",
+            "type": "string"
+          },
+          "selection": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Selection"
+          },
+          "uls_cases": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Combinaciones ELU para resistencia/pandeo (p. ej. '101to120').",
+            "title": "Uls Cases"
+          },
+          "sls_cases": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Combinaciones ELS para flechas (p. ej. '201to210').",
+            "title": "Sls Cases"
+          },
+          "limit_state": {
+            "default": "BOTH",
+            "description": "Estados límite a verificar.",
+            "enum": [
+              "ULS",
+              "SLS",
+              "BOTH"
+            ],
+            "title": "Limit State",
+            "type": "string"
+          },
+          "apply_sizing": {
+            "default": false,
+            "description": "Si mode='size' y true, aplica las secciones propuestas (exige dry_run=false y discard_results).",
+            "title": "Apply Sizing",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_run_steel_designArguments"
+      }
+    },
+    {
+      "name": "robot_run_rc_design",
+      "title": "Calcular armado teórico de hormigón",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Calcula armaduras teóricas de hormigón en Robot (ConcrReinfEngine) para paneles y barras, con respaldo ACI 318.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "default": "both",
+            "description": "Elementos a dimensionar: 'bars', 'panels' o 'both'.",
+            "enum": [
+              "bars",
+              "panels",
+              "both"
+            ],
+            "title": "Targets",
+            "type": "string"
+          },
+          "bars": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Bars"
+          },
+          "panels": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Panels"
+          },
+          "uls_cases": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Casos/combinaciones ELU (p. ej. '101to120').",
+            "title": "Uls Cases"
+          },
+          "sls_cases": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Casos/combinaciones ELS.",
+            "title": "Sls Cases"
+          },
+          "cover_mm": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Recubrimiento nominal de cálculo (mm) para el respaldo ACI.",
+            "title": "Cover Mm"
+          },
+          "fc_mpa": {
+            "default": 25.0,
+            "description": "Resistencia f'c del hormigón (MPa) para respaldo ACI.",
+            "exclusiveMinimum": 0,
+            "title": "Fc Mpa",
+            "type": "number"
+          },
+          "fy_mpa": {
+            "default": 420.0,
+            "description": "Límite elástico fy del acero (MPa) para respaldo ACI.",
+            "exclusiveMinimum": 0,
+            "title": "Fy Mpa",
+            "type": "number"
+          },
+          "panel_method": {
+            "default": "wood_armer",
+            "description": "Método de cálculo teórico en losas/muros.",
+            "enum": [
+              "wood_armer",
+              "analytical",
+              "nen"
+            ],
+            "title": "Panel Method",
+            "type": "string"
+          },
+          "allow_aci_fallback": {
+            "default": true,
+            "description": "true = si RobotOM no devuelve As en barras, calcula respaldo ACI 318.",
+            "title": "Allow Aci Fallback",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_run_rc_designArguments"
+      }
     }
   ],
   "read_only": [
@@ -13170,6 +13762,76 @@
           "fy_mpa"
         ],
         "title": "robot_check_rc_membersArguments"
+      }
+    },
+    {
+      "name": "robot_get_rc_reinforcement",
+      "title": "Leer armaduras teóricas de hormigón",
+      "annotations": {
+        "title": null,
+        "read_only_hint": true,
+        "destructive_hint": false,
+        "idempotent_hint": true,
+        "open_world_hint": false
+      },
+      "description": "Lee resultados existentes de armado teórico en paneles (cm²/m con ubicación máxima y mapa) y barras.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "default": "both",
+            "description": "Armadura a leer: 'bars', 'panels' o 'both'.",
+            "enum": [
+              "bars",
+              "panels",
+              "both"
+            ],
+            "title": "Targets",
+            "type": "string"
+          },
+          "bars": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Bars"
+          },
+          "panels": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Números de elemento: '1to10', '3 7 12', '1to50By5'. Omitir = todos.",
+            "title": "Panels"
+          },
+          "limit": {
+            "default": 50,
+            "description": "Máximo de elementos a devolver (1-500).",
+            "maximum": 500,
+            "minimum": 1,
+            "title": "Limit",
+            "type": "integer"
+          },
+          "offset": {
+            "default": 0,
+            "description": "Elementos a saltar; usa next_offset de la respuesta anterior.",
+            "minimum": 0,
+            "title": "Offset",
+            "type": "integer"
+          }
+        },
+        "title": "robot_get_rc_reinforcementArguments"
       }
     }
   ]
