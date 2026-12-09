@@ -107,6 +107,9 @@ Verificaciones NEC-SE-DS 2015 (`domains/checks/nec.py`; solo lectura, también e
 | `robot_check_base_shear` | Cortante dinámico ≥ 80 % u 85 % del estático, y factor de ajuste (§6.2.2) |
 | `robot_check_irregularities` | Irregularidad torsional, piso flexible y masa (§5.2) |
 | `robot_check_rc_members` | Cuantías ACI 318-19 de vigas y columnas rectangulares de hormigón (`domains/checks/aci318.py`): As superior e inferior, ρ de columna por flexocompresión biaxial y Av/s de estribos |
+| `robot_check_ec2_members` | Vigas (rectangulares/T) y pilares rectangulares según Eurocódigo 2 (`domains/checks/ec2_ec8.py`): As requerida vs dispuesta, cortante cot θ, interacción biaxial y esbeltez |
+| `robot_check_ec8_drifts` | Derivas dr·ν y sensibilidad P-Δ θ según Eurocódigo 8 §4.4 |
+| `robot_design_footings` | Dimensionamiento geotécnico y estructural de zapatas aisladas (EC7 + punzonamiento/flexión EC2 §6.4) desde reacciones |
 
 En `robot_check_rc_members` se pasan las combinaciones últimas, y f'c y fy son datos del
 proyecto. Si una combinación contiene casos espectrales (`DYNAMIC_SPECTRAL`), se separa la parte
@@ -197,7 +200,7 @@ Escritura (`domains/*/write.py`):
 | `robot_create_seismic_cases` | Crea casos sísmicos según norma activa (`EC8`, `RPA`, `PS92`) o espectrales desde caso modal |
 | `robot_generate_code_combinations` | Genera combinaciones automáticas por normativa (`ULS`, `SLS`, `ACCIDENTAL`, `SEISMIC`) |
 
-Total: 113 herramientas (43 de solo lectura y 70 de escritura).
+Total: 116 herramientas (46 de solo lectura y 70 de escritura).
 
 Reglas de toda escritura:
 

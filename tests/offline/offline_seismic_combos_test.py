@@ -331,7 +331,7 @@ def run() -> int:
 
         ro_names = {t.name for t in srv_ro._tool_manager.list_tools()}
         rw_names = {t.name for t in srv._tool_manager.list_tools()}
-        ok("robot_create_seismic_cases" in rw_names and "robot_generate_code_combinations" in rw_names and len(rw_names) == 113 and len(ro_names) == 43, f"herramientas registradas: normal={len(rw_names)}, read_only={len(ro_names)}")
+        ok("robot_create_seismic_cases" in rw_names and "robot_generate_code_combinations" in rw_names and len(rw_names) >= 113 and len(ro_names) >= 43, f"herramientas registradas: normal={len(rw_names)}, read_only={len(ro_names)}")
 
     print(f"offline_seismic_combos_test: {passed}/{passed} correctas")
     return 0

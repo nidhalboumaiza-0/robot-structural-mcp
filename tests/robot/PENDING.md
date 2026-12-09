@@ -1,126 +1,68 @@
-# Pending Real-Robot Checks
+# Real-Robot Test-Day Checklist (`tests/robot/`)
 
-Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (close any interactive Robot window before running each script):
+## 0. Pre-Flight Setup (Before Running Anything)
+1. **Close all interactive Autodesk Robot Structural Analysis windows** (these tests open and close their own headless/temporary Robot instance).
+2. Ensure the Python `.venv` has the test dependencies (`mcp`, `pydantic`, `pythonnet`, optional `ezdxf`, `openpyxl`, `python-docx`, `Pillow`) and `Interop.RobotOM.dll` is discoverable (or set `$env:ROBOT_INTEROP_DLL`).
+3. Create no uncommitted changes on the Robot laptop; run from repository root (`robot-mcp`).
 
-## 1. Static API Verification (`robotom_api.json(.gz)`)
-- [ ] Generate or refresh the RobotOM API dump if needed: `.venv\Scripts\python.exe scripts\dump_robotom.py --gzip`
-- [ ] Run API name audit: `.venv\Scripts\python.exe scripts\check_api_names.py`
-  - Verify **zero unknown types or members** reported across `robot_structural_mcp/` and `tests/`.
-  - Specifically confirm `IRobotLabelServer.Delete(IRobotLabelType, str)` exists (used by rollback in `domains/sections/write.py` and `domains/sections/materials.py`).
-  - Confirm Phase 1 `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotProjectPreferences`: `GetActiveCode`, `SetActiveCode`, `Units`, `Materials`, `SectionsFound`
-    - `IRobotCodeType`: `I_CT_STEEL_STRUCTURES`, `I_CT_STEEL_CONNECTIONS`, `I_CT_TIMBER_STRUCTURES`, `I_CT_RC_REAL_REINF`, `I_CT_RC_THEORETICAL_REINF`, `I_CT_FOUNDATIONS_DESIGN`, `I_CT_SNOW_WIND_LOADS`, `I_CT_SEISMIC_LOADS`, `I_CT_MOVING_LOADS`, `I_CT_CODE_COMBINATIONS`
-    - `IRobotDatabaseType`: `I_DT_MATERIALS`
-    - `IRobotUnitMngr`: `Get`, `Set`, `Refresh`
-    - `IRobotUnitType`: `I_UT_STRUCTURE_DIMENSION`, `I_UT_SECTION_DIMENSION`, `I_UT_DISPLACEMENT`, `I_UT_FORCE`, `I_UT_MOMENT`, `I_UT_STRESS`, `I_UT_MASS`, `I_UT_TEMPERATURE`
-    - `IRobotUnitData` / `IRobotUnitComplexData`: `Name`, `Name2`, `Precision`, `E`
-    - `IRobotMaterialDatabase`: `Name`
-    - `IRobotMaterialData`: `LX`, `RT`, `Kirchoff`, `LoadFromDBase`
-    - `IRobotMaterialType`: `I_MT_CONCRETE`, `I_MT_STEEL`, `I_MT_TIMBER`, `I_MT_ALUMINIUM`, `I_MT_OTHER`
-  - Confirm Phase 2A `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotNode`: `X` / `Y` / `Z` (writable setters)
-    - `IRobotObjObject.Main.GetGeometry`, `IRobotGeoObject.Type`, `IRobotGeoObjectType.I_GOT_CONTOUR`, `IRobotGeoContour.Segments`, `IRobotGeoSegment.P1`
-    - `IRobotGeoCoordinateSystem`: `I_GCS_LOCAL`, `I_GCS_GLOBAL`
-    - `IRobotBarTensionCompression`: `I_BTC_NONE`, `I_BTC_TENSION`, `I_BTC_COMPRESSION`
-    - `IRobotNodeServer`: `RigidLinks`, `CompatibleNodes`
-    - `IRobotNodeRigidLinkServer`: `Count`, `Get`, `Set`, `Delete`
-    - `IRobotNodeRigidLinkDef`: `Master`, `Slaves`, `LabelName`
-    - `IRobotNodeRigidLinkData`: `UX`, `UY`, `UZ`, `RX`, `RY`, `RZ`
-    - `IRobotNodeCompatibilityServer`: `Count`, `Get`, `Set`, `Delete`
-    - `IRobotNodeCompatibilityDef`: `Main`, `Compatible`, `LabelName`
-    - `IRobotNodeCompatibilityData`: `UX`, `UY`, `UZ`, `RX`, `RY`, `RZ`
-  - Confirm Phase 2B + 2C `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotObjObject.Main.Attribs.Meshed`, `IRobotObjMesh.Params`, `IRobotMeshParams.SurfaceParams`
-    - `IRobotMeshGenerationType.{I_MGT_ELEMENT_SIZE, I_MGT_AUTOMATIC}`, `IRobotMeshGeneration.{Type, ElementSize}`
-    - `IRobotMeshMethodType.{I_MMT_DELAUNAY, I_MMT_COONS}`, `IRobotMeshMethod.Method`
-    - `IRobotThicknessType.I_TT_ORTHOTROPIC`, `IRobotThicknessOrthoType.I_TOT_ONE_SIDED_UNIDIR_RIBS`, `IRobotThicknessOrthoDirType.{I_TODT_DIR_X, I_TODT_DIR_Y}`, `IRobotThicknessOrthoData.{H, HA, A, B}`
-    - `IRobotPanelCalcModelFinElemType.{I_PCMFET_SHELL, I_PCMFET_PLATE, I_PCMFET_MEMBRANE}`, `IRobotPanelCalcModelLoadTransfer.{I_PCMLT_FEM, I_PCMLT_SIMPLIFIED_ONE_WAY}`, `IRobotPanelCalcModelDiaphragm.{I_PCMD_RIGID, I_PCMD_FLEXIBLE}`
-    - `IRobotObjectStructuralType.{I_OST_WALL, I_OST_SLAB, I_OST_COLUMN, I_OST_BEAM}`
-    - `IRobotBarTrapezoidaleRecordValues.I_BTRV_RELATIVE`
-  - Confirm Phase 3 `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotBarSectionType.{I_BST_NS_I, I_BST_NS_BOX, I_BST_NS_TUBE, I_BST_NS_C, I_BST_NS_L, I_BST_NS_RECT}`
-    - `IRobotBarSectionShapeType.{I_BSST_USER_I_BISYM, I_BSST_USER_BOX, I_BSST_USER_TUBE, I_BSST_USER_C_SHAPE, I_BSST_USER_L, I_BSST_RECT_FILLED, I_BSST_CONCR_BEAM_T, I_BSST_CONCR_BEAM_L, I_BSST_CONCR_COL_C, I_BSST_WOOD_RECT}`
-    - `IRobotBarSectionData.CreateNonstd(0)`, `IRobotBarSectionData.CreateNonstd(1)`
-    - `IRobotBarSectionNonstdDataValue.{I_BSNDV_I_*, I_BSNDV_BOX_*, I_BSNDV_TUBE_*, I_BSNDV_C_*, I_BSNDV_L_*, I_BSNDV_RECT_B, I_BSNDV_RECT_H}`
-    - `IRobotBarSectionConcreteDataValue.{I_BSCDV_BEAM_BF, I_BSCDV_BEAM_HF, I_BSCDV_COL_DE}`
-    - Optional read-back enrichment members in `IRobotBarSectionDataValue`: `I_BSDV_D, I_BSDV_BF, I_BSDV_TW, I_BSDV_TF, I_BSDV_VY, I_BSDV_VPY, I_BSDV_VZ, I_BSDV_VPZ, I_BSDV_WPLY, I_BSDV_WPLZ, I_BSDV_WEIGHT`
-  - Confirm Phase 4 `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotNodeSupportData`: `KX`, `KY`, `KZ`, `HX`, `HY`, `HZ`, `Alpha`, `Beta`, `Gamma`, `SetOneDir`, `GetOneDir`
-    - `IRobotNodeSupportFixingDirection`: `I_NSFD_UX`, `I_NSFD_UY`, `I_NSFD_UZ`, `I_NSFD_RX`, `I_NSFD_RY`, `I_NSFD_RZ`
-    - `IRobotNodeSupportOneDirectionFixingType`: `I_NSODFT_NONE`, `I_NSODFT_PLUS`, `I_NSODFT_MINUS`
-    - `IRobotObjPartMain.Edges`, `IRobotObjEdge.{HasLabel, GetLabelName, SetLabel, RemoveLabel}`
-    - `IRobotThicknessData`: `ElasticFoundation`, `Uplift`; `IRobotThicknessUpliftType.{I_TUT_PLUS, I_TUT_MINUS}`
-  - Confirm Phase 5A `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotLabelServer.Delete`
-    - `IRobotCladdingData`: `Type`, `Method`
-    - `IRobotCladdingType`: `I_CT_X`, `I_CT_Y`, `I_CT_XY`
-    - `IRobotCladdingMethod`: `I_CM_TRAPEZOIDAL`, `I_CM_GRILLAGE`, `I_CM_SLAB_ANALYSIS`
-    - `IRobotBarTrapezoidaleRecordValues`: `I_BTRV_RELATIVE`, `I_BTRV_LOCAL`, `I_BTRV_PROJECTION`
-    - `IRobotBarMomentDistributedRecordValues`: `I_BMDRV_MX`, `I_BMDRV_MY`, `I_BMDRV_MZ`, `I_BMDRV_LOCAL`
-    - `IRobotBarThermalRecordValues`: `I_BTRV_TX`, `I_BTRV_TY`, `I_BTRV_TZ`
-    - `IRobotInContourRecordValues`: `I_ICRV_PX1..PZ3`, `I_ICRV_NPOINTS`, `I_ICRV_LOCAL`, `I_ICRV_PROJECTION`
-    - `IRobotIn3PointsRecordValues`: `I_3PRV_PX1..PZ3`, `I_3PRV_LOCAL_SYSTEM`
-    - `IRobotPressureRecordValues`: `I_PRV_RO`, `I_PRV_H`, `I_PRV_DIRECTION`
-    - `IRobotLinearOnEdgesRecordValues`: `I_LOERV_PX..MZ`, `I_LOERV_LOCAL_SYSTEM`
-    - `IRobotLinear3DRecordValues`: `I_L3DRV_PX..MZ`, `I_L3DRV_LOCAL_SYSTEM`
-    - `IRobotNodeForceInPointRecordValues`: `I_NFIPRV_FX..MZ`, plus `SetPoint` on `IRobotLoadRecordPointAuxiliary`
-    - `IRobotNodeDisplacementRecordValues`: `I_NDRV_UX..RZ`
-  - Confirm Phase 5B `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotLoadRecordType.I_LRT_<KIND>` dynamic lookup in `domains/loads/edit_loads.py`
-    - `IRobotCaseServer.Get(-1)` (modal/global mass case access) and `IRobotCaseServer.SnowWindEngine` / `IRobotSnowWindEngine` / `IRobotSnowWindParams`
-    - `IRobotNodeForceRecordValues` used on `I_LRT_NODE_FORCE_MASS` and `IRobotBarUniformRecordValues` on `I_LRT_BAR_UNIFORM_MASS`
-  - Confirm Phase 6A `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotModalAnalysisMassMatrixType.{I_MAMMT_CONSISTENT, I_MAMMT_LUMPED_WITH_ROTATIONS, I_MAMMT_LUMPED}` and `IRobotModalAnalysisParams.MassMatrix` / `IRobotModalAnalysisMode.I_MAM_MODAL`
-    - `IRobotCaseAnalizeType.{I_CAT_COMB, I_CAT_COMB_NONLINEAR}` for nonlinear combination cases
-    - `IRobotBarBucklingServer.{CriticalCoef, EigenValue, Value}` and `IRobotBarBucklingData.{BuckLengthY, BuckLengthZ, SlendY, SlendZ}`
-  - Confirm Phase 7A `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotComponentType.{I_CT_RESULT_QUERY_PARAMS, I_CT_RESULT_ROW_SET}` (or `RobotResultRowSet()` fallback)
-    - `IRobotResultQueryParams`, `IRobotResultRowSet.{MoveFirst, MoveNext, CurrentRow}`, `IRobotResultRow.{GetParam, GetValue}`
-    - `IRobotResultParamType.{I_RPT_BAR, I_RPT_NODE, I_RPT_POSITION, I_RPT_CASE, I_RPT_LOAD_CASE, I_RPT_BAR_ELEMENT_DIV_COUNT}`
-    - `IRobotExtremeValueType.{I_EVT_DISPLACEMENT_NODE_*, I_EVT_REACTION_*, I_EVT_FORCE_BAR_*, I_EVT_STRESS_BAR_*}`
-  - Confirm Phase 7B `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotBarSectionDataValue.{I_BSDV_AVY, I_BSDV_AVZ}`
-    - `IRobotComponentType.I_CT_FE_RESULT_PARAMS`, `IRobotFeLayerType.{I_FLT_MIDDLE, I_FLT_UPPER, I_FLT_LOWER, I_FLT_ABSOLUTE_MAXIMUM}`, `IRobotObjLocalXDirDefinitionType.I_OLXDDT_VECTOR`
-    - `IRobotObjPartMain.FiniteElems`, `IRobotObjectType.I_OT_FINITE_ELEMENT`
-    - `IRobotResultParamType.I_RPT_MODE`, `IRobotAdvancedResultServer.Eigenvectors`, `IRobotEigenvectorsServer.Value`, `IRobotNodeDisplacementServer.DynValue`
-  - Confirm Phase 9A `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotViewType.I_VT_STANDARD`, `IRobotLayoutId.{I_LI_START, I_LI_GEOMETRY}`, `IRobotViewProjection.{I_VP_3DXYZ, I_VP_XY, I_VP_XZ, I_VP_YZ}`
-    - `IRobotViewDiagramResultType.{I_VDRT_NTM_*, I_VDRT_DEFORMATION, I_VDRT_EXACT_DEFORMATION, I_VDRT_REACTION_*}`, `IRobotViewDiagramParams.Set`, `IRobotViewDiagramSignDifferType.{I_VDSDT_DIFFERENTIATED, I_VDSDT_UNIFORM}`, `IRobotViewFeMapParams.Set`
-    - `IRobotViewDisplayAttributes.{I_VDA_STRUCTURE_NODE_NUMBERS, I_VDA_STRUCTURE_BAR_NUMBERS, I_VDA_SECTIONS_SHAPE, I_VDA_STRUCTURE_SUPPORT_SYMBOLS, I_VDA_LOADS_*}`, `IRobotViewDisplayParams.Set`
-    - `IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS`, `IRobotViewScreenCaptureUpdateType.{I_SCUT_COPY_TO_CLIPBOARD, I_SCUT_CURRENT_VIEW}`, `IRobotViewScreenCaptureResolution.{I_VSCR_1024, I_VSCR_2048, I_VSCR_4096}`
-    - `IRobotOutputFileFormat.{I_OFF_RTF_JPEG, I_OFF_RTF, I_OFF_HTML, I_OFF_TEXT}`
-  - Confirm Phase 8A `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotAppKernel.GetExtension('RDimServer')`, `IRDimServerMode.I_DSM_STEEL`, `IRobotLabelType.I_LT_MEMBER_TYPE`, `IRDimMembDefData`, `IRDimMembDefLengthDataType.{I_DMDLDT_LENGTH_Y, I_DMDLDT_LENGTH_Z}`, `IRDimMembDefDeflDataType.{I_DMDDDT_DEFL_Y, I_DMDDDT_DEFL_Z}`, `IRDimMembDefData.{SetLengthYZUV, SetDeflYZ, CodeParams}`
-    - `IRDimStream`, `IRDimGroup.{Name, SetMembList, SetProfsList, Material}`, `IRDimCalcParamVerifType.{I_DCPVT_MEMBERS_VERIF, I_DCPVT_GROUPS_VERIF}`, `IRDimCalcParamLimitStateType.{I_DCPLST_ULTIMATE, I_DCPLST_SERVICEABILITY}`, `IRDimOptimParam.Optimization`, `IRDimAllRes.Get`, `IRDimDetailedRes.{Ratio, GovernCaseName, ProfileName, OptimProfileName, GovernCheck, CodeRes}`
-    - `IRobotReinforceCalcMethods.{I_RCM_WOOD_ARMER, I_RCM_ANALYTICAL, I_RCM_NEN}`, `IRobotBarResultServer.Reinforcement`
-  - Confirm Phase 6B `# API: unverified` members against the real RobotOM assembly:
-    - `IRobotCaseAnalizeType.{I_CAT_DYNAMIC_SEISMIC, I_CAT_DYNAMIC_SPECTRAL}`
-    - `IRobotSeismicAnalysis_EC8_GroundType.I_EC8_GT_{A..E}`, `IRobotSeismicAnalysis_EC8_SpectrumType.I_EC8_ST_TYPE_{1,2}`, `IRobotSeismicAnalysisDirectionType.{I_SADT_HORIZONTAL, I_SADT_VERTICAL}`
-    - `IRobotSeismicAnalysis_RPA_2003_{ZoneType, UsageType, SiteType}`, `IRobotSeismicAnalysis_PS_92_2008_{ZoneType, SiteType, StructureType}`
-    - `RobotGeoPoint3D`, `IRobotSpectralAnalysisSpectrum.Points`, `IRobotSpectralAnalysisPointsCollection.Add`
-    - `IRobotDynamicAnalysisExcitationDirection.{ModeCombination, DirectionCombination}`, `IRobotMassEccentricities.Set`
-    - `IRobotCaseServer.CodeCombinations`, `CodeCombinations.{GenerationParams, Generate}`, `IRobotCodeCmbGenerationType.{I_CCGT_FULL, I_CCGT_SIMPLIFIED}`
+---
 
-## 2. Live Robot Test Suite (`tests/robot/`)
-- [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\write_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `43` read-only tools)
-- [ ] `.venv\Scripts\python.exe tests\robot\design_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\deflection_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\panel_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\steel_project_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\backup_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\project_setup_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\geometry_edit_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\geometry_ops_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\generate_import_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\sections_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\supports_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\loads_a_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\loads_b_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\analysis_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\results_bulk_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\results_b_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\views_reports_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\design_robot_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\seismic_combos_test.py`
+## 1. Static API Verification & Member Confirmation (~1 min)
+- [ ] **1.** `.venv\Scripts\python.exe scripts\dump_robotom.py --gzip` *(~30 s)* — refresh `docs/robotom_api.json.gz` from the installed `Interop.RobotOM.dll`.
+- [ ] **2.** `.venv\Scripts\python.exe scripts\check_api_names.py` *(~10 s)* — verify zero unknown types or members across `robot_structural_mcp/` and `tests/`, and confirm `IRobotLabelServer.Delete(IRobotLabelType, str)`.
+
+<details>
+<summary>Full Unverified COM Member Checklist (# API: unverified across Phases 1–8B)</summary>
+
+- **Phase 1**: `IRobotProjectPreferences.{GetActiveCode, SetActiveCode, Units, Materials, SectionsFound}`; `IRobotCodeType.*`; `IRobotDatabaseType.I_DT_MATERIALS`; `IRobotUnitMngr.{Get, Set, Refresh}`; `IRobotUnitType.*`; `IRobotUnitData.{Name, Precision, E}`; `IRobotUnitComplexData.Name2`; `IRobotMaterialDatabase.Name`; `IRobotMaterialData.{LX, RT, Kirchoff, LoadFromDBase}`; `IRobotMaterialType.*`
+- **Phase 2A**: writable `IRobotNode.{X, Y, Z}`; `IRobotObjObject.Main.GetGeometry` / `IRobotGeoContour`; `IRobotGeoCoordinateSystem`; `IRobotBarTensionCompression`; `IRobotNodeServer.{RigidLinks, CompatibleNodes}` & `RigidLink*` / `Compatibility*`
+- **Phase 2B/2C**: `IRobotObjObject.Main.Attribs.Meshed`, `IRobotObjMesh.Params`, `IRobotMesh*`; `IRobotThicknessType.I_TT_ORTHOTROPIC`, `IRobotThicknessOrtho*`; `IRobotPanelCalcModel*`; `IRobotObjectStructuralType`; `IRobotBarTrapezoidaleRecordValues.I_BTRV_RELATIVE`
+- **Phase 3**: `IRobotBarSectionType.I_BST_NS_*`, `IRobotBarSectionShapeType.{I_BSST_USER_*, I_BSST_CONCR_BEAM_T/L, I_BSST_CONCR_COL_C, I_BSST_WOOD_RECT}`, `IRobotBarSectionData.CreateNonstd`, `IRobotBarSectionNonstdDataValue.*`, `IRobotBarSectionConcreteDataValue.{I_BSCDV_BEAM_BF, I_BSCDV_BEAM_HF, I_BSCDV_COL_DE}`, `IRobotBarSectionDataValue.{I_BSDV_D, I_BSDV_BF, I_BSDV_TW, I_BSDV_TF, I_BSDV_WPLY/Z, I_BSDV_WEIGHT}`
+- **Phase 4**: `IRobotNodeSupportData.{KX..HZ, Alpha, Beta, Gamma, SetOneDir, GetOneDir}`, `IRobotNodeSupportFixingDirection.*`, `IRobotNodeSupportOneDirectionFixingType.*`, `IRobotObjPartMain.Edges`, `IRobotObjEdge.*`, `IRobotThicknessData.{ElasticFoundation, Uplift}`, `IRobotThicknessUpliftType.*`
+- **Phase 5A/5B**: `IRobotCladdingData.{Type, Method}`, `IRobotCladdingType.*`, `IRobotCladdingMethod.*`, load record value enums (`I_BTRV_*`, `I_BMDRV_*`, `I_ICRV_*`, `I_3PRV_*`, `I_PRV_*`, `I_LOERV_*`, `I_L3DRV_*`, `I_NFIPRV_*`, `I_NDRV_*`), `IRobotLoadRecordType.I_LRT_*`, `IRobotCaseServer.{Get(-1), SnowWindEngine}`, `IRobotSnowWind*`
+- **Phase 6A**: `IRobotModalAnalysisMassMatrixType.*`, `IRobotModalAnalysisParams.MassMatrix`, `IRobotCaseAnalizeType.{I_CAT_COMB, I_CAT_COMB_NONLINEAR}`, `IRobotBarBucklingServer.*`, `IRobotBarBucklingData.*`
+- **Phase 6B**: `IRobotCaseAnalizeType.{I_CAT_DYNAMIC_SEISMIC, I_CAT_DYNAMIC_SPECTRAL}`, `IRobotSeismicAnalysis_EC8_*`, `IRobotSeismicAnalysis_RPA_2003_*`, `IRobotSeismicAnalysis_PS_92_2008_*`, `RobotGeoPoint3D`, `IRobotSpectralAnalysisSpectrum.Points`, `IRobotDynamicAnalysisExcitationDirection.{ModeCombination, DirectionCombination}`, `IRobotMassEccentricities.Set`, `IRobotCaseServer.CodeCombinations`, `CodeCombinations.{GenerationParams, Generate}`, `IRobotCodeCmbGenerationType.*`
+- **Phase 7A/7B**: `IRobotComponentType.{I_CT_RESULT_QUERY_PARAMS, I_CT_RESULT_ROW_SET, I_CT_FE_RESULT_PARAMS}`, `IRobotResultQueryParams`, `IRobotResultRowSet.*`, `IRobotResultRow.*`, `IRobotResultParamType.*`, `IRobotExtremeValueType.*`, `IRobotBarSectionDataValue.{I_BSDV_AVY, I_BSDV_AVZ}`, `IRobotFeLayerType.*`, `IRobotObjLocalXDirDefinitionType.I_OLXDDT_VECTOR`, `IRobotObjPartMain.FiniteElems`, `IRobotAdvancedResultServer.Eigenvectors`, `IRobotNodeDisplacementServer.DynValue`
+- **Phase 9A**: `IRobotViewType.I_VT_STANDARD`, `IRobotLayoutId.*`, `IRobotViewProjection.*`, `IRobotViewDiagram*`, `IRobotViewFeMapParams.Set`, `IRobotViewDisplay*`, `IRobotViewScreenCapture*`, `IRobotOutputFileFormat.*`
+- **Phase 8A**: `IRobotAppKernel.GetExtension('RDimServer')`, `IRDimServerMode.I_DSM_STEEL`, `IRobotLabelType.I_LT_MEMBER_TYPE`, `IRDimMembDefData*`, `IRDimStream`, `IRDimGroup.*`, `IRDimCalcParam*`, `IRDimOptimParam.Optimization`, `IRDimAllRes.Get`, `IRDimDetailedRes.*`, `IRobotReinforceCalcMethods.*`, `IRobotBarResultServer.Reinforcement`, `IRobotProject.ConcrReinfEngine`
+
+</details>
+
+---
+
+## 2. Ordered Live Robot Test Suite (24 scripts — Est. Total ~24 min)
+
+Run sequentially. Keep Robot closed between scripts; close any unexpected modal prompt only after noting it.
+
+1. [ ] `tests\robot\state_test.py` *(~60 s)* — COM connect/reconnect, startup grace, `non_interactive` dialog watch, single Robot instance.
+2. [ ] `tests\robot\backup_test.py` *(~40 s)* — Automatic `.rtd` backup before writes and `robot_restore_backup` recovery.
+3. [ ] `tests\robot\project_setup_test.py` *(~45 s)* — Active codes/units preferences, database + custom materials (`C25/30`, `S355`), `robot_get_project_info`.
+4. [ ] `tests\robot\write_test.py` *(~45 s)* — Safe node/bar/load/combo writes, dry-run/apply/read-back, rollback on mid-write failure.
+5. [ ] `tests\robot\panel_test.py` *(~45 s)* — Panel contours, thickness labels, meshing, FE calculation status.
+6. [ ] `tests\robot\steel_project_test.py` *(~45 s)* — Steel frame creation, catalogue sections, calculation & forces.
+7. [ ] `tests\robot\deflection_test.py` *(~45 s)* — Exact local-z bar deflections (`chord` vs `absolute`, `Gamma` rotation, `L/n`).
+8. [ ] `tests\robot\design_test.py` *(~50 s)* — ACI 318-19 column/beam checks against live calculation + spectral signs.
+9. [ ] `tests\robot\checks_test.py` *(~50 s)* — NEC-SE-DS drifts, P-Δ, base shear, irregularities + verifies `46` read-only tools & `8` `robot_check_*` tools.
+10. [ ] `tests\robot\geometry_edit_test.py` *(~50 s)* — `robot_move_nodes`, `"pinned-pinned"` releases (`M_end = 0`, `M_mid = wL²/8`), offsets, rigid links.
+11. [ ] `tests\robot\geometry_ops_test.py` *(~60 s)* — `copy`, `transform`, `divide_bars` (preserving reactions within `0.5%`), slab openings, walls from storeys.
+12. [ ] `tests\robot\generate_import_test.py` *(~55 s)* — 3D frame generator (self-weight reaction within `1%`), DXF/CSV/XLSX geometry import.
+13. [ ] `tests\robot\sections_test.py` *(~50 s)* — Custom steel/concrete T/L/circular/timber sections vs `engineering/section_props.py` (`<= 2%`), idempotent catalogue ranges.
+14. [ ] `tests\robot\supports_test.py` *(~60 s)* — Spring `KZ` settlement (`F/k` within `1%`), 30° inclined roller reaction, Winkler slab (`q/Kz` within `5%`), support removal.
+15. [ ] `tests\robot\loads_a_test.py` *(~55 s)* — Claddings (`24 kN` total reaction), point loads (`PL/4`), trapezoids (`6/12 kN`), settlement, hydrostatic (`γh²/2`).
+16. [ ] `tests\robot\loads_b_test.py` *(~55 s)* — Load copy/scale (`×1.35`), G+0.3Q mass conversion vs modal mass, EN 1991 wind/snow, load audit.
+17. [ ] `tests\robot\analysis_test.py` *(~60 s)* — Cantilever modal periods (`Iz` and `Iy` within `3%`), Euler buckling `Pcr`, P-Delta, `robot_check_model`.
+18. [ ] `tests\robot\seismic_combos_test.py` *(~65 s)* — EC8 spectral X/Y base shear vs lateral-force hand formula (`<= 20%`), EC0 auto combinations (`1.35G+1.5Q`, `G+Q`).
+19. [ ] `tests\robot\results_bulk_test.py` *(~75 s)* — `robot_query_results` >= 10,000 values across 100+ combos, `robot_get_envelope`, CSV/XLSX export.
+20. [ ] `tests\robot\results_b_test.py` *(~70 s)* — Bar stresses (`Smax = M/Wel`), slab FE moments, wall cut integral `N`, monotonic cantilever mode shape.
+21. [ ] `tests\robot\views_reports_test.py` *(~75 s)* — `robot_reset_view` (tables closed, 3D clean), `robot_capture_view` PNG, `PrintEngine` RTF, `robot_generate_report` DOCX.
+22. [ ] `tests\robot\design_robot_test.py` *(~70 s)* — `RDimServer` steel bending ratio (`M_Ed/M_c,Rd`), IPE sizing, `ConcrReinfEngine` slab bottom As.
+23. [ ] `tests\robot\ec2_ec8_footings_test.py` *(~70 s)* — `robot_check_ec2_members` vs Robot RC design (`<= 10%`), `robot_check_ec8_drifts`, `robot_design_footings` reaction sum.
+24. [ ] **`tests\robot\final_scenario_test.py`** *(~120 s)* — **End-to-End Scenario 9.4**: build 2-bay 3-storey RC building with slabs, load (`G`, `Q`, Wind EN 1991, Seismic EC8), combinations, calculate, check (`EC2`, `EC8 drifts`, `footings`), capture views, generate report — **zero manual clicks**.
+
+---
+
+## 3. What to Paste Back After Test Day
+Paste:
+1. The stdout/stderr summary of `scripts\check_api_names.py` (every unknown member or type, if any).
+2. The `CheckRecorder` summary lines (`X/Y correctas`) and failure tracebacks (if any) for each of scripts **1–24**.
+3. For any script that fails on an `# API: unverified` COM member, include the exact line and COM exception string.
