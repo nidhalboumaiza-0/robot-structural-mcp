@@ -94,6 +94,7 @@ Resultados (`domains/results/`; requieren el modelo calculado):
 | `robot_get_panel_results` | Resultados EF completos en paneles (esfuerzos, desplazamientos, tensiones top/bottom, diseño) con interpolación en puntos |
 | `robot_get_cut_forces` | Integración N, V, M a lo largo de un corte de panel/muro entre dos puntos |
 | `robot_get_mode_shapes` | Formas modales normalizadas por nudo y vector propio bruto paginado |
+| `robot_get_rc_reinforcement` | Lee armaduras teóricas de hormigón en paneles (cm²/m y mapas) y barras |
 | `robot_query_results` | Consulta masiva tabular paginada (`Results.Query`) sin límite de 600 lecturas ni de 30 casos |
 | `robot_get_envelope` | Envolvente max/min por elemento y magnitud sobre 100+ combinaciones con caso y posición gobernante |
 
@@ -189,8 +190,12 @@ Escritura (`domains/*/write.py`):
 | `robot_create_walls_from_storeys` | Crea muros verticales entre niveles de piso siguiendo una polilínea en planta |
 | `robot_generate_structure` | Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote |
 | `robot_import_geometry` | Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia |
+| `robot_define_steel_member_type` | Define tipos de barra metálica (pandeo Ky/Kz, vuelco, flechas límite) y los asigna a barras |
+| `robot_create_steel_design_group` | Crea grupos de dimensionamiento metálico con familias de perfiles candidatos |
+| `robot_run_steel_design` | Verifica o dimensiona acero con `RDimServer` (y aplica secciones solo si `apply_sizing=true`) |
+| `robot_run_rc_design` | Calcula armado teórico de losas y barras con `ConcrReinfEngine` (respaldo ACI en barras si aplica) |
 
-Total: 106 herramientas (42 de solo lectura y 64 de escritura).
+Total: 111 herramientas (43 de solo lectura y 68 de escritura).
 
 Reglas de toda escritura:
 
@@ -225,7 +230,7 @@ Las listas largas están paginadas (`limit`, `offset`).
 |---|---|
 | `ROBOT_INTEROP_DLL` | Ruta de `Interop.RobotOM.dll` si no está en la instalación estándar |
 | `ROBOT_MCP_AUTOSTART=1` | El servidor arranca Robot si no está abierto (por defecto no lo hace) |
-| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 42) |
+| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 43) |
 | `ROBOT_MCP_BACKUP=0` | Desactiva las copias de seguridad automáticas `.rtd` antes de escribir/calcular |
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |

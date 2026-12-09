@@ -89,11 +89,15 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotViewDisplayAttributes.{I_VDA_STRUCTURE_NODE_NUMBERS, I_VDA_STRUCTURE_BAR_NUMBERS, I_VDA_SECTIONS_SHAPE, I_VDA_STRUCTURE_SUPPORT_SYMBOLS, I_VDA_LOADS_*}`, `IRobotViewDisplayParams.Set`
     - `IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS`, `IRobotViewScreenCaptureUpdateType.{I_SCUT_COPY_TO_CLIPBOARD, I_SCUT_CURRENT_VIEW}`, `IRobotViewScreenCaptureResolution.{I_VSCR_1024, I_VSCR_2048, I_VSCR_4096}`
     - `IRobotOutputFileFormat.{I_OFF_RTF_JPEG, I_OFF_RTF, I_OFF_HTML, I_OFF_TEXT}`
+  - Confirm Phase 8A `# API: unverified` members against the real RobotOM assembly:
+    - `IRobotAppKernel.GetExtension('RDimServer')`, `IRDimServerMode.I_DSM_STEEL`, `IRobotLabelType.I_LT_MEMBER_TYPE`, `IRDimMembDefData`, `IRDimMembDefLengthDataType.{I_DMDLDT_LENGTH_Y, I_DMDLDT_LENGTH_Z}`, `IRDimMembDefDeflDataType.{I_DMDDDT_DEFL_Y, I_DMDDDT_DEFL_Z}`, `IRDimMembDefData.{SetLengthYZUV, SetDeflYZ, CodeParams}`
+    - `IRDimStream`, `IRDimGroup.{Name, SetMembList, SetProfsList, Material}`, `IRDimCalcParamVerifType.{I_DCPVT_MEMBERS_VERIF, I_DCPVT_GROUPS_VERIF}`, `IRDimCalcParamLimitStateType.{I_DCPLST_ULTIMATE, I_DCPLST_SERVICEABILITY}`, `IRDimOptimParam.Optimization`, `IRDimAllRes.Get`, `IRDimDetailedRes.{Ratio, GovernCaseName, ProfileName, OptimProfileName, GovernCheck, CodeRes}`
+    - `IRobotReinforceCalcMethods.{I_RCM_WOOD_ARMER, I_RCM_ANALYTICAL, I_RCM_NEN}`, `IRobotBarResultServer.Reinforcement`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\write_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `42` read-only tools)
+- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `43` read-only tools)
 - [ ] `.venv\Scripts\python.exe tests\robot\design_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\deflection_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\panel_test.py`
@@ -111,3 +115,4 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 - [ ] `.venv\Scripts\python.exe tests\robot\results_bulk_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\results_b_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\views_reports_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\design_robot_test.py`
