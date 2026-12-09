@@ -9536,6 +9536,148 @@
       }
     },
     {
+      "name": "robot_create_seismic_cases",
+      "title": "Crear casos sísmicos o espectrales",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Crea casos sísmicos (según la norma sísmica activa en Robot) o espectrales desde un caso modal.\n\nValida todas las claves de code_params frente a la norma activa (y lista las válidas en caso de error),\nconfigura CQC/SRSS, excentricidad accidental y combinaciones Newmark opcionales, y lee de vuelta\nlos casos creados y su cortante basal si hay resultados.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "code_params": {
+            "additionalProperties": true,
+            "description": "Diccionario con parámetros de la norma sísmica activa (EC8: ground_type, ag_g, q, spectrum_type…; RPA: zone, group, site, behavior_factor…; PS92: zone, site, structure_type, ag_g, behavior_factor; SPECTRAL: points).",
+            "title": "Code Params",
+            "type": "object"
+          },
+          "modal_case": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número del caso modal base. Omitir = primer caso modal del proyecto.",
+            "title": "Modal Case"
+          },
+          "directions": {
+            "default": [
+              "X",
+              "Y"
+            ],
+            "description": "Direcciones sísmicas a crear (ej. ['X', 'Y']).",
+            "items": {
+              "enum": [
+                "X",
+                "Y",
+                "Z"
+              ],
+              "type": "string"
+            },
+            "title": "Directions",
+            "type": "array"
+          },
+          "analysis_mode": {
+            "default": "seismic_code",
+            "description": "seismic_code = norma activa en Robot; spectral = espectro definido por puntos.",
+            "enum": [
+              "seismic_code",
+              "spectral",
+              "equivalent_static"
+            ],
+            "title": "Analysis Mode",
+            "type": "string"
+          },
+          "mode_combination": {
+            "default": "CQC",
+            "description": "Combinación modal (CQC o SRSS).",
+            "enum": [
+              "CQC",
+              "SRSS",
+              "10_PCT",
+              "DOUBLE_SUM"
+            ],
+            "title": "Mode Combination",
+            "type": "string"
+          },
+          "direction_combination": {
+            "default": "NONE",
+            "description": "Combinación direccional entre sismos X e Y.",
+            "enum": [
+              "NONE",
+              "SRSS",
+              "NEWMARK_100_30",
+              "10_PCT"
+            ],
+            "title": "Direction Combination",
+            "type": "string"
+          },
+          "accidental_eccentricity_pct": {
+            "anyOf": [
+              {
+                "maximum": 20,
+                "minimum": 0,
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Excentricidad accidental en % de la dimensión de planta (ej. 5.0).",
+            "title": "Accidental Eccentricity Pct"
+          },
+          "number_start": {
+            "anyOf": [
+              {
+                "minimum": 1,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "default": null,
+            "description": "Número inicial de caso. Omitir = libre.",
+            "title": "Number Start"
+          },
+          "prefix": {
+            "default": "Sismo",
+            "description": "Prefijo para el nombre de los casos creados.",
+            "maxLength": 30,
+            "minLength": 1,
+            "title": "Prefix",
+            "type": "string"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "code_params"
+        ],
+        "title": "robot_create_seismic_casesArguments"
+      }
+    },
+    {
       "name": "robot_set_case_analysis",
       "title": "Configurar análisis lineal, P-Delta o no lineal",
       "annotations": {
@@ -9747,6 +9889,70 @@
           "source_case"
         ],
         "title": "robot_create_buckling_caseArguments"
+      }
+    },
+    {
+      "name": "robot_generate_code_combinations",
+      "title": "Generar combinaciones automáticas por norma",
+      "annotations": {
+        "title": null,
+        "read_only_hint": false,
+        "destructive_hint": false,
+        "idempotent_hint": false,
+        "open_world_hint": false
+      },
+      "description": "Genera las combinaciones automáticas de Robot según la norma activa y lee sus factores.\n\nExige que todos los casos de carga estáticos tengan naturaleza definida (PERMANENT, LIVE, WIND,\nSNOW, SEISMIC…). Con replace_existing=false conserva las combinaciones manuales existentes.\nSi la versión de Robot no expone el generador automático por COM, indica usar robot_create_combinations.\n",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "sets": {
+            "default": [
+              "ULS",
+              "SLS"
+            ],
+            "description": "Estados límite a generar: ULS (ELU), SLS (ELS), ACCIDENTAL y/o SEISMIC.",
+            "items": {
+              "enum": [
+                "ULS",
+                "SLS",
+                "ACCIDENTAL",
+                "SEISMIC"
+              ],
+              "type": "string"
+            },
+            "title": "Sets",
+            "type": "array"
+          },
+          "generation_mode": {
+            "default": "full",
+            "description": "full = combinaciones normativas completas; simplified = modo simplificado de Robot.",
+            "enum": [
+              "full",
+              "simplified"
+            ],
+            "title": "Generation Mode",
+            "type": "string"
+          },
+          "replace_existing": {
+            "default": false,
+            "description": "true = borra las combinaciones manuales/automáticas previas antes de generar; false = conserva las manuales.",
+            "title": "Replace Existing",
+            "type": "boolean"
+          },
+          "dry_run": {
+            "default": true,
+            "description": "true (por defecto) = solo valida y describe lo que haría, sin modificar nada. false = aplica el cambio. Haz siempre primero el ensayo y muestra el plan al usuario.",
+            "title": "Dry Run",
+            "type": "boolean"
+          },
+          "discard_results": {
+            "default": false,
+            "description": "Obligatorio true para aplicar un cambio que invalida resultados vigentes del modelo (habrá que recalcular). Ponlo solo si el usuario lo aceptó.",
+            "title": "Discard Results",
+            "type": "boolean"
+          }
+        },
+        "title": "robot_generate_code_combinationsArguments"
       }
     },
     {
