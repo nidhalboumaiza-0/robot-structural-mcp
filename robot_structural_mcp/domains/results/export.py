@@ -3,18 +3,23 @@
 from __future__ import annotations
 
 import csv
+from collections.abc import Iterable
 from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp.types import ToolAnnotations
-from pydantic import Field
+from pydantic import BaseModel, Field
 
 from ...core.connection import on_robot
+from ...core.schema import SectionFilter, Selection, StoreyFilter, StructuralTypeFilter
 from ...core.session import Session
+from .bulk import _work_get_envelope, _work_query_results
 
 EXPORT_ANNOTATIONS = ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False)
+
+_SHEET_TRANS = str.maketrans({"/": "_", "\\": "_", "?": "_", "*": "_", "[": "_", "]": "_", ":": "_", "'": "", '"': ""})
 
 _DEFAULT_UNIT = {
     "fx_kn": "kN", "fy_kn": "kN", "fz_kn": "kN", "mx_knm": "kN·m", "my_knm": "kN·m", "mz_knm": "kN·m",
@@ -22,6 +27,44 @@ _DEFAULT_UNIT = {
     "period_s": "s", "frequency_hz": "Hz", "critical_factor": "-",
     "max_ux_mm": "mm", "max_uy_mm": "mm", "drift_x_mm": "mm", "drift_y_mm": "mm", "shear_fx_kn": "kN", "shear_fy_kn": "kN",
 }
+
+
+class ExportQuerySpec(BaseModel):
+    """Especificación de consulta directa para exportar sin pasar filas al modelo de IA."""
+
+    object_type: Annotated[Literal["nodes", "reactions", "bars", "panels"], Field(description="Tipo de resultado a consultar.")]
+    cases: Annotated[str | None, Field(description="Casos o combinaciones (p. ej. '101to250').")] = None
+    case_filter: Annotated[Literal["ALL", "SIMPLE", "COMBINATION", "ULS", "SLS", "ALS"], Field(description="Filtro si se omite 'cases'.")] = "ALL"
+    selection: Selection = None
+    section: SectionFilter = None
+    storey: StoreyFilter = None
+    structural_type: StructuralTypeFilter = None
+    quantities: Annotated[list[str] | None, Field(description="Magnitudes concretas a exportar.")] = None
+    points: Annotated[int, Field(ge=2, le=11, description="Estaciones por barra (2..11).")] = 3
+    positions: Annotated[int | None, Field(ge=2, le=11, description="Alias de 'points' (estaciones por barra).")] = None
+
+
+class ExportEnvelopeSpec(ExportQuerySpec):
+    """Especificación de envolvente directa para exportar todas las filas sin pasarlas por la IA."""
+
+    case_filter: Annotated[Literal["ALL", "SIMPLE", "COMBINATION", "ULS", "SLS", "ALS"], Field(description="Filtro por defecto 'ULS'.")] = "ULS"
+
+
+def sanitize_sheet_names(raw_names: Iterable[str]) -> list[str]:
+    """Limpia nombres de hoja Excel (/ \\ ? * [ ] : -> '_', sin comillas), recorta a 31 y garantiza unicidad."""
+    used: set[str] = set()
+    cleaned: list[str] = []
+    for raw in raw_names:
+        base = (str(raw).translate(_SHEET_TRANS).strip() or "Hoja")[:31]
+        cand = base
+        idx = 2
+        while cand.lower() in used:
+            suffix = f" ({idx})"
+            cand = f"{base[: 31 - len(suffix)]}{suffix}"
+            idx += 1
+        used.add(cand.lower())
+        cleaned.append(cand)
+    return cleaned
 
 
 def flatten_result_table(data: dict[str, Any]) -> tuple[list[str], list[list[Any]]]:
@@ -94,20 +137,52 @@ def _resolve_output_dir(s: Session | None, output_dir: str | None) -> Path:
     return Path.cwd()
 
 
+def _source_tables(
+    s: Session | None,
+    data: dict[str, Any] | None,
+    tables: dict[str, dict[str, Any]] | None,
+    query: ExportQuerySpec | None,
+    envelope: ExportEnvelopeSpec | None,
+) -> tuple[dict[str, dict[str, Any]], str]:
+    provided = sum(x is not None for x in (data, tables, query, envelope))
+    if provided != 1:
+        raise ToolError("Debes indicar exactamente una fuente: 'data', 'tables', 'query' o 'envelope'.")
+    if data is not None:
+        return {"Resultados": data}, "provided_data"
+    if tables is not None:
+        if not tables:
+            raise ToolError("El mapa 'tables' no puede estar vacío.")
+        return tables, "provided_tables"
+    assert s is not None
+    if query is not None:
+        pts = query.positions if query.positions is not None else query.points
+        res = _work_query_results(
+            s, query.object_type, query.cases, query.case_filter, query.selection, query.section, query.storey, query.structural_type, query.quantities, pts, None, 0
+        )
+        return {"Consulta": res}, str(res.get("method", "robot_query"))
+    assert envelope is not None
+    pts = envelope.positions if envelope.positions is not None else envelope.points
+    res = _work_get_envelope(
+        s, envelope.object_type, envelope.cases, envelope.case_filter, envelope.selection, envelope.section, envelope.storey, envelope.structural_type, envelope.quantities, pts, None, 0
+    )
+    return {"Envolvente": res}, str(res.get("method", "python_envelope"))
+
+
 def _work_export_results(
     s: Session | None,
     data: dict[str, Any] | None,
     tables: dict[str, dict[str, Any]] | None,
+    query: ExportQuerySpec | None,
+    envelope: ExportEnvelopeSpec | None,
     filename: str,
     fmt: Literal["csv", "xlsx"],
     delimiter: Literal[",", ";"],
     output_dir: str | None,
     overwrite: bool,
 ) -> dict[str, Any]:
-    if data is None and not tables:
-        raise ToolError("Indica 'data' (una tabla de resultados) o 'tables' ({nombre_hoja: tabla}).")
-    named_tables: dict[str, dict[str, Any]] = tables if tables else {"Resultados": data}  # type: ignore[dict-item]
-    parsed = {name: flatten_result_table(tbl) for name, tbl in named_tables.items()}
+    named_tables, method = _source_tables(s, data, tables, query, envelope)
+    safe_names = sanitize_sheet_names(named_tables.keys())
+    parsed = {sname: flatten_result_table(tbl) for sname, tbl in zip(safe_names, named_tables.values(), strict=True)}
     folder = _resolve_output_dir(s, output_dir)
     clean_name = Path(filename).name
     expected_ext = f".{fmt}"
@@ -125,7 +200,10 @@ def _work_export_results(
             writer = csv.writer(fh, delimiter=delimiter, lineterminator="\r\n")
             writer.writerow(headers)
             writer.writerows(rows)
-        return {"exported": True, "format": "csv", "delimiter": delimiter, "path": str(out_path), "sheets": [sheet_name], "rows_written": len(rows), "columns": headers}
+        return {
+            "exported": True, "format": "csv", "delimiter": delimiter, "method": method,
+            "path": str(out_path), "sheets": [sheet_name], "rows_written": len(rows), "columns": headers,
+        }
 
     try:
         import openpyxl  # type: ignore[import-not-found]
@@ -138,8 +216,7 @@ def _work_export_results(
     total_rows = 0
     sheet_names: list[str] = []
     first_headers: list[str] = []
-    for name, (headers, rows) in parsed.items():
-        sname = name[:31]
+    for sname, (headers, rows) in parsed.items():
         ws = wb.create_sheet(title=sname)
         ws.append(headers)
         for cell in ws[1]:
@@ -151,22 +228,27 @@ def _work_export_results(
         if not first_headers:
             first_headers = headers
     wb.save(out_path)
-    return {"exported": True, "format": "xlsx", "path": str(out_path), "sheets": sheet_names, "rows_written": total_rows, "columns": first_headers}
+    return {
+        "exported": True, "format": "xlsx", "method": method,
+        "path": str(out_path), "sheets": sheet_names, "rows_written": total_rows, "columns": first_headers,
+    }
 
 
 async def robot_export_results(
     filename: Annotated[str, Field(min_length=1, max_length=120, description="Nombre del archivo de salida (p. ej. 'esfuerzos_uls.csv').")],
-    data: Annotated[dict[str, Any] | None, Field(description="Salida JSON de robot_query_results, robot_get_envelope u otra herramienta de resultados.")] = None,
+    data: Annotated[dict[str, Any] | None, Field(description="Salida JSON pequeña ya obtenida de una herramienta de resultados.")] = None,
     tables: Annotated[dict[str, dict[str, Any]] | None, Field(description="Opcional para XLSX multihoja: mapa {nombre_hoja: salida_de_resultados}.")] = None,
+    query: Annotated[ExportQuerySpec | None, Field(description="Consulta directa a Robot (todas las páginas) transmitida al archivo sin devolver filas.")] = None,
+    envelope: Annotated[ExportEnvelopeSpec | None, Field(description="Envolvente directa sobre Robot (todas las combinaciones) transmitida al archivo.")] = None,
     format: Annotated[Literal["csv", "xlsx"], Field(description="Formato de archivo: 'csv' (UTF-8 BOM) o 'xlsx' (requiere openpyxl).")] = "csv",
     delimiter: Annotated[Literal[",", ";"], Field(description="Separador CSV (';' recomendado para Excel en español/francés).")] = ",",
     output_dir: Annotated[str | None, Field(description="Carpeta destino. Omitir = junto al .rtd abierto (o directorio actual).")] = None,
     overwrite: Annotated[bool, Field(description="true = permite sobrescribir si el archivo ya existe.")] = False,
 ) -> dict[str, Any]:
-    """Exporta tablas de resultados a disco en CSV (UTF-8 con BOM) o XLSX (una hoja por tabla); no modifica el modelo."""
-    if output_dir is not None:
-        return _work_export_results(None, data, tables, filename, format, delimiter, output_dir, overwrite)
-    return await on_robot(lambda s: _work_export_results(s, data, tables, filename, format, delimiter, output_dir, overwrite))
+    """Exporta tablas de resultados a disco en CSV (UTF-8 BOM) o XLSX (transmite query/envelope sin pasar filas por la IA)."""
+    if query is None and envelope is None and output_dir is not None:
+        return _work_export_results(None, data, tables, query, envelope, filename, format, delimiter, output_dir, overwrite)
+    return await on_robot(lambda s: _work_export_results(s, data, tables, query, envelope, filename, format, delimiter, output_dir, overwrite))
 
 
 def register_export(mcp: MCPServer) -> None:

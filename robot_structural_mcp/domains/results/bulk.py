@@ -98,7 +98,7 @@ def _work_query_results(
     structural_type: StructuralTypeFilter,
     quantities: list[str] | None,
     points: int,
-    limit: int,
+    limit: int | None,
     offset: Offset,
 ) -> dict[str, Any]:
     _, status = _results(s)
@@ -109,8 +109,12 @@ def _work_query_results(
     qs = normalize_quantities(object_type, quantities)
     units = quantity_units(qs)
     all_rows, method = query_results(s, object_type, elem_sel, [c["number"] for c in case_list], qs, points=points, allow_fallback=True)
-    paged = page(len(all_rows), offset, limit, all_rows[offset : offset + limit])
-    compact = [[r["object"], r["case"], r["position"], *(r["values"].get(q) for q in qs)] for r in paged.pop("items")]
+    if limit is None:
+        compact = [[r["object"], r["case"], r["position"], *(r["values"].get(q) for q in qs)] for r in all_rows]
+        paged: dict[str, Any] = {"total": len(all_rows), "count": len(all_rows), "offset": 0, "has_more": False}
+    else:
+        paged = page(len(all_rows), offset, limit, all_rows[offset : offset + limit])
+        compact = [[r["object"], r["case"], r["position"], *(r["values"].get(q) for q in qs)] for r in paged.pop("items")]
     return {
         "results_status": status,
         "method": method,
@@ -153,7 +157,7 @@ def _work_get_envelope(
     structural_type: StructuralTypeFilter,
     quantities: list[str] | None,
     points: int,
-    limit: int,
+    limit: int | None,
     offset: Offset,
 ) -> dict[str, Any]:
     _, status = _results(s)
@@ -185,7 +189,13 @@ def _work_get_envelope(
                 if val < slot["min"]["value"]:
                     slot["min"] = {"value": val, "case": cid, "position": pos}
     ordered_ids = [int(elem_sel.Get(i)) for i in range(1, int(elem_sel.Count) + 1) if int(elem_sel.Get(i)) in grouped]
-    items = [{"object": oid, "envelopes": grouped[oid]} for oid in ordered_ids[offset : offset + limit]]
+    sliced = ordered_ids if limit is None else ordered_ids[offset : offset + limit]
+    items = [{"object": oid, "envelopes": grouped[oid]} for oid in sliced]
+    paged_meta = (
+        {"total": len(ordered_ids), "count": len(items), "offset": 0, "has_more": False, "items": items}
+        if limit is None
+        else page(len(ordered_ids), offset, limit, items)
+    )
     return {
         "results_status": status,
         "method": f"python_envelope_over_{base_method}",
@@ -194,7 +204,7 @@ def _work_get_envelope(
         "cases_evaluated": len(case_list),
         "combinations_components": combo_meta or None,
         "units": units,
-        **page(len(ordered_ids), offset, limit, items),
+        **paged_meta,
     }
 
 

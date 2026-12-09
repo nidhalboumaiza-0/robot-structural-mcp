@@ -529,6 +529,131 @@ def run() -> int:
             except Exception as exc:
                 ok("openpyxl" in str(exc), f"XLSX sin openpyxl informa dependencia opcional: {exc}")
 
+        print("== 7A-fix Step 0: nombres de hoja XLSX y exportación directa de 10.000+ filas")
+        from robot_structural_mcp.domains.results.export import sanitize_sheet_names
+
+        n1 = "TablaDeEsfuerzosEnBarrasMuyLarga_Parte_1"
+        n2 = "TablaDeEsfuerzosEnBarrasMuyLarga_Parte_2"
+        cleaned_sheets = sanitize_sheet_names(["ELU/ELS", n1, n2, "'A:B?[C]*\\D'"])
+        ok(
+            cleaned_sheets[0] == "ELU_ELS"
+            and len(cleaned_sheets[1]) == 31
+            and len(cleaned_sheets[2]) == 31
+            and cleaned_sheets[1] != cleaned_sheets[2]
+            and cleaned_sheets[2].endswith(" (2)")
+            and cleaned_sheets[3] == "A_B__C___D",
+            f"sanitize_sheet_names limpia caracteres y recorta/desduplica: {cleaned_sheets}",
+        )
+
+        # Exportación XLSX end-to-end con mock openpyxl cuando no está instalado
+        import types
+
+        fake_sheets: dict[str, list[list[Any]]] = {}
+
+        class _FakeCell:
+            font = None
+
+        class _FakeWS:
+            def __init__(self, title: str) -> None:
+                self.title = title
+                self.rows: list[list[Any]] = []
+                fake_sheets[title] = self.rows
+
+            def append(self, r: list[Any]) -> None:
+                self.rows.append(r)
+
+            def __getitem__(self, _idx: int) -> list[_FakeCell]:
+                return [_FakeCell()]
+
+        class _FakeWB:
+            def __init__(self) -> None:
+                self.active = "Sheet"
+                self.sheets: list[_FakeWS] = []
+
+            def remove(self, _s: Any) -> None:
+                pass
+
+            def create_sheet(self, title: str) -> _FakeWS:
+                if any(c in title for c in "/\\?*[]:") or len(title) > 31 or title in [w.title for w in self.sheets]:
+                    raise ValueError(f"Invalid sheet title: {title}")
+                ws = _FakeWS(title)
+                self.sheets.append(ws)
+                return ws
+
+            def save(self, p: Path) -> None:
+                Path(p).write_bytes(b"FAKE_XLSX")
+
+        fake_opx = types.ModuleType("openpyxl")
+        fake_opx.Workbook = _FakeWB  # type: ignore[attr-defined]
+        fake_styles = types.ModuleType("openpyxl.styles")
+        fake_styles.Font = lambda **_kw: object()  # type: ignore[attr-defined]
+        old_opx, old_st = sys.modules.get("openpyxl"), sys.modules.get("openpyxl.styles")
+        sys.modules["openpyxl"] = fake_opx
+        sys.modules["openpyxl.styles"] = fake_styles
+        try:
+            xl_clean = _call(
+                srv,
+                s,
+                "robot_export_results",
+                filename="hojas_limpias",
+                tables={"ELU/ELS": env, n1: env, n2: env},
+                format="xlsx",
+                output_dir=str(tmp),
+            )
+            ok(xl_clean["sheets"] == cleaned_sheets[:3], f"XLSX acepta 'ELU/ELS' y dos nombres de 40 chars: {xl_clean['sheets']}")
+        finally:
+            if old_opx is None:
+                sys.modules.pop("openpyxl", None)
+            else:
+                sys.modules["openpyxl"] = old_opx
+            if old_st is None:
+                sys.modules.pop("openpyxl.styles", None)
+            else:
+                sys.modules["openpyxl.styles"] = old_st
+
+        # Exportación directa por query >= 10.000 filas sin devolver filas a la IA (25 barras x 80 casos x 5 puntos = 10.000)
+        direct_csv = _call(
+            srv,
+            s,
+            "robot_export_results",
+            filename="direct_10k",
+            query={"object_type": "bars", "cases": "101to180", "selection": " ".join(str(i) for i in range(1, 26)), "positions": 5},
+            format="csv",
+            delimiter=";",
+            output_dir=str(tmp),
+        )
+        ok(
+            direct_csv["rows_written"] == 10000
+            and direct_csv["method"] == "robot_query"
+            and "rows" not in direct_csv
+            and "items" not in direct_csv,
+            f"exportación directa streaming escribió {direct_csv['rows_written']} filas sin devolverlas en JSON",
+        )
+        line_count = len(Path(direct_csv["path"]).read_text(encoding="utf-8-sig").splitlines())
+        ok(line_count == 10001, f"archivo CSV en disco contiene {line_count} líneas (cabecera + 10000 filas)")
+
+        direct_env = _call(
+            srv,
+            s,
+            "robot_export_results",
+            filename="direct_env",
+            envelope={"object_type": "bars", "case_filter": "ULS", "selection": "1 2", "quantities": ["MY", "FX"], "points": 3},
+            format="csv",
+            output_dir=str(tmp),
+        )
+        ok(direct_env["rows_written"] == 4 and direct_env["method"] == "python_envelope_over_robot_query", f"exportación directa de envolvente: {direct_env['method']}")
+
+        try:
+            _call(srv, s, "robot_export_results", filename="bad0", format="csv", output_dir=str(tmp))
+            raise AssertionError("Esperado ToolError sin fuente")
+        except Exception as exc:
+            ok("exactamente una fuente" in str(exc), "rechaza 0 fuentes de exportación")
+        try:
+            _call(srv, s, "robot_export_results", filename="bad2", data=env, query={"object_type": "bars"}, format="csv", output_dir=str(tmp))
+            raise AssertionError("Esperado ToolError con 2 fuentes")
+        except Exception as exc:
+            ok("exactamente una fuente" in str(exc), "rechaza múltiples fuentes simultáneas")
+
         print("== registro read-only vs normal")
         ro_names = {t.name for t in srv_ro._tool_manager.list_tools()}
         rw_names = {t.name for t in srv._tool_manager.list_tools()}
