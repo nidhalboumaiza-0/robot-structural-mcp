@@ -90,6 +90,10 @@ Resultados (`domains/results/`; requieren el modelo calculado):
 | `robot_get_storey_results` | Tabla de pisos: desplazamientos, derivas, cortantes, masa y centros |
 | `robot_get_bar_deflections` | Flecha máxima de cada barra (`reference='chord'` respecto a la cuerda, o `'absolute'` evaluando `Deflections.Value` en 11 estaciones + desplazamiento de extremos en eje local z con `bar.Gamma`, con `x_uz_absolute`), L/flecha y, si se pide, si cumple L/n |
 | `robot_get_panel_forces` | Máximo y mínimo de MXX, MYY, MXY, NXX… en paneles con elementos finitos, con su nudo |
+| `robot_get_bar_stresses` | Tensiones normales (N, My, Mz, fibra extrema) y cortantes en barras (MPa), analítico + Robot |
+| `robot_get_panel_results` | Resultados EF completos en paneles (esfuerzos, desplazamientos, tensiones top/bottom, diseño) con interpolación en puntos |
+| `robot_get_cut_forces` | Integración N, V, M a lo largo de un corte de panel/muro entre dos puntos |
+| `robot_get_mode_shapes` | Formas modales normalizadas por nudo y vector propio bruto paginado |
 | `robot_query_results` | Consulta masiva tabular paginada (`Results.Query`) sin límite de 600 lecturas ni de 30 casos |
 | `robot_get_envelope` | Envolvente max/min por elemento y magnitud sobre 100+ combinaciones con caso y posición gobernante |
 
@@ -181,7 +185,7 @@ Escritura (`domains/*/write.py`):
 | `robot_generate_structure` | Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote |
 | `robot_import_geometry` | Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia |
 
-Total: 97 herramientas (38 de solo lectura y 59 de escritura).
+Total: 101 herramientas (42 de solo lectura y 59 de escritura).
 
 Reglas de toda escritura:
 
@@ -216,7 +220,7 @@ Las listas largas están paginadas (`limit`, `offset`).
 |---|---|
 | `ROBOT_INTEROP_DLL` | Ruta de `Interop.RobotOM.dll` si no está en la instalación estándar |
 | `ROBOT_MCP_AUTOSTART=1` | El servidor arranca Robot si no está abierto (por defecto no lo hace) |
-| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 38) |
+| `ROBOT_MCP_READ_ONLY=1` | No registra las herramientas de escritura, cálculo ni guardado (quedan 42) |
 | `ROBOT_MCP_BACKUP=0` | Desactiva las copias de seguridad automáticas `.rtd` antes de escribir/calcular |
 | `ROBOT_MCP_TIMEOUT` | Segundos de espera por llamada (120) |
 | `ROBOT_MCP_STARTUP_GRACE` | Segundos que debe llevar abierto Robot antes de conectar (40) |

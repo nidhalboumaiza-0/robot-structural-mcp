@@ -13,6 +13,7 @@ from ...core.formatting import enum_name, num
 from ...core.schema import READ_ONLY, Cases, SectionFilter, Selection, StoreyFilter, StructuralTypeFilter
 from ...core.session import Session, bar_selection
 from .common import DISPLACEMENTS, FORCES, _cases, _check_budget, _modal_case, _results, _supported_nodes
+from .modal import modal_mode_extra, modal_table_meta
 
 
 def _work_panel_forces(s: Session, cases: str, selection: str | None, chosen: list[str]) -> dict[str, Any]:
@@ -210,16 +211,20 @@ def _work_modal_results(s: Session, case: int | None, max_modes: int) -> dict[st
     if count <= 0:
         raise ToolError(f"El caso {number} ('{robot_case.Name}') no tiene modos calculados.")
     eigen, mass = res.Advanced.Eigenvalues, res.Advanced.MassSum
+    total = mass.Total(number, count)
     modes = []
+    eigen_vals = []
     reach_90: dict[str, int | None] = {"ux": None, "uy": None, "uz": None}
     for mode in range(1, count + 1):
         relative = mass.Relative(number, mode)
         for axis, value in (("ux", relative.UX), ("uy", relative.UY), ("uz", relative.UZ)):
             if reach_90[axis] is None and value >= 90.0:
                 reach_90[axis] = mode
+        value = eigen.Value(number, mode)
+        eigen_vals.append(value)
         if mode > max_modes:
             continue
-        value, current = eigen.Value(number, mode), mass.Current(number, mode)
+        current = mass.Current(number, mode)
         freq = float(value.Frequence)
         entry: dict[str, Any] = {
             "mode": mode, "period_s": num(value.Period, 4), "frequency_hz": num(freq, 4),
@@ -234,13 +239,16 @@ def _work_modal_results(s: Session, case: int | None, max_modes: int) -> dict[st
                 entry[f"mass_{ax.lower()}_pct"] = num(float(c_val), 3)
             if r_val is not None:
                 entry[f"cum_{ax.lower()}_pct"] = num(float(r_val), 3)
+        entry.update(modal_mode_extra(value, current, total))
         modes.append(entry)
-    last, total = mass.Relative(number, count), mass.Total(number, count)
+    last = mass.Relative(number, count)
     return {
         "results_status": status, "case": number, "name": str(robot_case.Name), "modes_count": count,
         "total_mass_t": {"x": num(total.UX / 1e3, 2), "y": num(total.UY / 1e3, 2), "z": num(total.UZ / 1e3, 2)},
         "cumulative_mass_pct": {"ux": num(last.UX, 3), "uy": num(last.UY, 3), "uz": num(last.UZ, 3)},
-        "modes_to_90_pct": reach_90, "modes": modes,
+        "modes_to_90_pct": reach_90,
+        **modal_table_meta(s, robot_case, total, eigen_vals),
+        "modes": modes,
     }
 
 

@@ -78,11 +78,16 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotResultQueryParams`, `IRobotResultRowSet.{MoveFirst, MoveNext, CurrentRow}`, `IRobotResultRow.{GetParam, GetValue}`
     - `IRobotResultParamType.{I_RPT_BAR, I_RPT_NODE, I_RPT_POSITION, I_RPT_CASE, I_RPT_LOAD_CASE, I_RPT_BAR_ELEMENT_DIV_COUNT}`
     - `IRobotExtremeValueType.{I_EVT_DISPLACEMENT_NODE_*, I_EVT_REACTION_*, I_EVT_FORCE_BAR_*, I_EVT_STRESS_BAR_*}`
+  - Confirm Phase 7B `# API: unverified` members against the real RobotOM assembly:
+    - `IRobotBarSectionDataValue.{I_BSDV_AVY, I_BSDV_AVZ}`
+    - `IRobotComponentType.I_CT_FE_RESULT_PARAMS`, `IRobotFeLayerType.{I_FLT_MIDDLE, I_FLT_UPPER, I_FLT_LOWER, I_FLT_ABSOLUTE_MAXIMUM}`, `IRobotObjLocalXDirDefinitionType.I_OLXDDT_VECTOR`
+    - `IRobotObjPartMain.FiniteElems`, `IRobotObjectType.I_OT_FINITE_ELEMENT`
+    - `IRobotResultParamType.I_RPT_MODE`, `IRobotAdvancedResultServer.Eigenvectors`, `IRobotEigenvectorsServer.Value`, `IRobotNodeDisplacementServer.DynValue`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\write_test.py`
-- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `38` read-only tools)
+- [ ] `.venv\Scripts\python.exe tests\robot\checks_test.py` (checks `42` read-only tools)
 - [ ] `.venv\Scripts\python.exe tests\robot\design_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\deflection_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\panel_test.py`
@@ -98,3 +103,4 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 - [ ] `.venv\Scripts\python.exe tests\robot\loads_b_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\analysis_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\results_bulk_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\results_b_test.py`
