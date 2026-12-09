@@ -93,6 +93,13 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotAppKernel.GetExtension('RDimServer')`, `IRDimServerMode.I_DSM_STEEL`, `IRobotLabelType.I_LT_MEMBER_TYPE`, `IRDimMembDefData`, `IRDimMembDefLengthDataType.{I_DMDLDT_LENGTH_Y, I_DMDLDT_LENGTH_Z}`, `IRDimMembDefDeflDataType.{I_DMDDDT_DEFL_Y, I_DMDDDT_DEFL_Z}`, `IRDimMembDefData.{SetLengthYZUV, SetDeflYZ, CodeParams}`
     - `IRDimStream`, `IRDimGroup.{Name, SetMembList, SetProfsList, Material}`, `IRDimCalcParamVerifType.{I_DCPVT_MEMBERS_VERIF, I_DCPVT_GROUPS_VERIF}`, `IRDimCalcParamLimitStateType.{I_DCPLST_ULTIMATE, I_DCPLST_SERVICEABILITY}`, `IRDimOptimParam.Optimization`, `IRDimAllRes.Get`, `IRDimDetailedRes.{Ratio, GovernCaseName, ProfileName, OptimProfileName, GovernCheck, CodeRes}`
     - `IRobotReinforceCalcMethods.{I_RCM_WOOD_ARMER, I_RCM_ANALYTICAL, I_RCM_NEN}`, `IRobotBarResultServer.Reinforcement`
+  - Confirm Phase 6B `# API: unverified` members against the real RobotOM assembly:
+    - `IRobotCaseAnalizeType.{I_CAT_DYNAMIC_SEISMIC, I_CAT_DYNAMIC_SPECTRAL}`
+    - `IRobotSeismicAnalysis_EC8_GroundType.I_EC8_GT_{A..E}`, `IRobotSeismicAnalysis_EC8_SpectrumType.I_EC8_ST_TYPE_{1,2}`, `IRobotSeismicAnalysisDirectionType.{I_SADT_HORIZONTAL, I_SADT_VERTICAL}`
+    - `IRobotSeismicAnalysis_RPA_2003_{ZoneType, UsageType, SiteType}`, `IRobotSeismicAnalysis_PS_92_2008_{ZoneType, SiteType, StructureType}`
+    - `RobotGeoPoint3D`, `IRobotSpectralAnalysisSpectrum.Points`, `IRobotSpectralAnalysisPointsCollection.Add`
+    - `IRobotDynamicAnalysisExcitationDirection.{ModeCombination, DirectionCombination}`, `IRobotMassEccentricities.Set`
+    - `IRobotCaseServer.CodeCombinations`, `CodeCombinations.{GenerationParams, Generate}`, `IRobotCodeCmbGenerationType.{I_CCGT_FULL, I_CCGT_SIMPLIFIED}`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)
 - [ ] `.venv\Scripts\python.exe tests\robot\state_test.py`
@@ -116,3 +123,4 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
 - [ ] `.venv\Scripts\python.exe tests\robot\results_b_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\views_reports_test.py`
 - [ ] `.venv\Scripts\python.exe tests\robot\design_robot_test.py`
+- [ ] `.venv\Scripts\python.exe tests\robot\seismic_combos_test.py`

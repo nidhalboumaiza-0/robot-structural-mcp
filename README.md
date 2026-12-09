@@ -194,8 +194,10 @@ Escritura (`domains/*/write.py`):
 | `robot_create_steel_design_group` | Crea grupos de dimensionamiento metálico con familias de perfiles candidatos |
 | `robot_run_steel_design` | Verifica o dimensiona acero con `RDimServer` (y aplica secciones solo si `apply_sizing=true`) |
 | `robot_run_rc_design` | Calcula armado teórico de losas y barras con `ConcrReinfEngine` (respaldo ACI en barras si aplica) |
+| `robot_create_seismic_cases` | Crea casos sísmicos según norma activa (`EC8`, `RPA`, `PS92`) o espectrales desde caso modal |
+| `robot_generate_code_combinations` | Genera combinaciones automáticas por normativa (`ULS`, `SLS`, `ACCIDENTAL`, `SEISMIC`) |
 
-Total: 111 herramientas (43 de solo lectura y 68 de escritura).
+Total: 113 herramientas (43 de solo lectura y 70 de escritura).
 
 Reglas de toda escritura:
 

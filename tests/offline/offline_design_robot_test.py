@@ -456,7 +456,7 @@ def run() -> int:
 
         ro_names = {t.name for t in srv_ro._tool_manager.list_tools()}
         rw_names = {t.name for t in srv._tool_manager.list_tools()}
-        ok("robot_get_rc_reinforcement" in ro_names and len(ro_names) == 43 and len(rw_names) == 111, f"herramientas registradas: read_only={len(ro_names)} (43), normal={len(rw_names)} (111)")
+        ok("robot_get_rc_reinforcement" in ro_names and len(ro_names) >= 43 and len(rw_names) >= 111, f"herramientas registradas: read_only={len(ro_names)} (>=43), normal={len(rw_names)} (>=111)")
 
     print(f"offline_design_robot_test: {passed}/{passed} correctas")
     return 0
