@@ -157,6 +157,11 @@ Escritura (`domains/*/write.py`):
 | `robot_set_case_analysis` | Cambia un caso simple o combinación a análisis lineal, P-Delta o no lineal |
 | `robot_create_buckling_case` | Crea un caso de pandeo global (Euler) copiando las cargas de un caso simple |
 | `robot_export_results` | Exporta cualquier tabla de resultados a CSV (UTF-8 con BOM, `,`/`;`) o XLSX multihoja en disco |
+| `robot_set_view` | Cambia proyección, zoom, diagramas activos, casos y atributos visuales sin tocar el modelo |
+| `robot_reset_view` | Restablece Robot a vista 3D XYZ limpia, sin diagramas y en diseño estándar |
+| `robot_capture_view` | Captura la vista a PNG (≤ 1600 px) y la devuelve como `ImageContent` MCP |
+| `robot_export_calc_note` | Exporta la nota de cálculo nativa de `PrintEngine` (RTF/HTML/TXT) |
+| `robot_generate_report` | Genera un informe completo DOCX (o HTML de respaldo) en FR/ES con resultados, PASS/FAIL e imágenes |
 | `robot_save_project` | Guarda o «guarda como»; `create_folder` crea la carpeta |
 | `robot_add_steel_sections` | Carga perfiles laminados del catálogo (lista o `range='HEA 100..HEA 400'`) como secciones del proyecto, con material opcional |
 | `robot_define_steel_section` | Crea o redefine una sección metálica paramétrica (`i`, `box`, `tube`, `angle`, `channel`) en mm y compara con cálculo analítico |
@@ -185,7 +190,7 @@ Escritura (`domains/*/write.py`):
 | `robot_generate_structure` | Genera pórticos 3D, naves industriales, cerchas o edificios completos en un único lote |
 | `robot_import_geometry` | Importa nudos y barras desde archivos locales CSV, XLSX o DXF con fusión por tolerancia |
 
-Total: 101 herramientas (42 de solo lectura y 59 de escritura).
+Total: 106 herramientas (42 de solo lectura y 64 de escritura).
 
 Reglas de toda escritura:
 

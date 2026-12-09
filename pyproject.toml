@@ -22,6 +22,7 @@ dependencies = ["mcp>=2.3,<3", "pythonnet>=3.0.3"]
 
 [project.optional-dependencies]
 import = ["ezdxf>=1.0", "openpyxl>=3.1"]
+report = ["python-docx>=1.1", "Pillow>=10.0"]
 
 [project.urls]
 Repository = "https://github.com/brdz4/robot-mcp"
