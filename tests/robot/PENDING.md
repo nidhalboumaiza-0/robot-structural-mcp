@@ -87,7 +87,7 @@ Run on a Windows machine with **Autodesk Robot Structural Analysis** installed (
     - `IRobotViewType.I_VT_STANDARD`, `IRobotLayoutId.{I_LI_START, I_LI_GEOMETRY}`, `IRobotViewProjection.{I_VP_3DXYZ, I_VP_XY, I_VP_XZ, I_VP_YZ}`
     - `IRobotViewDiagramResultType.{I_VDRT_NTM_*, I_VDRT_DEFORMATION, I_VDRT_EXACT_DEFORMATION, I_VDRT_REACTION_*}`, `IRobotViewDiagramParams.Set`, `IRobotViewDiagramSignDifferType.{I_VDSDT_DIFFERENTIATED, I_VDSDT_UNIFORM}`, `IRobotViewFeMapParams.Set`
     - `IRobotViewDisplayAttributes.{I_VDA_STRUCTURE_NODE_NUMBERS, I_VDA_STRUCTURE_BAR_NUMBERS, I_VDA_SECTIONS_SHAPE, I_VDA_STRUCTURE_SUPPORT_SYMBOLS, I_VDA_LOADS_*}`, `IRobotViewDisplayParams.Set`
-    - `IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS`, `IRobotViewScreenCaptureUpdateType.I_SCUT_COPY_TO_CLIPBOARD`, `IRobotViewScreenCaptureResolution.{I_VSCR_1024, I_VSCR_2048, I_VSCR_4096}`
+    - `IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS`, `IRobotViewScreenCaptureUpdateType.{I_SCUT_COPY_TO_CLIPBOARD, I_SCUT_CURRENT_VIEW}`, `IRobotViewScreenCaptureResolution.{I_VSCR_1024, I_VSCR_2048, I_VSCR_4096}`
     - `IRobotOutputFileFormat.{I_OFF_RTF_JPEG, I_OFF_RTF, I_OFF_HTML, I_OFF_TEXT}`
 
 ## 2. Live Robot Test Suite (`tests/robot/`)

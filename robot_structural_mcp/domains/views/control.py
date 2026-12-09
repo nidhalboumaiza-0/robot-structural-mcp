@@ -255,16 +255,23 @@ def _work_reset_view(s: Session) -> dict[str, Any]:
     _try_step("standard_layout", "Menu Bureaux > Démarrage (ou Structure > Géométrie)", _set_std_layout, completed, not_possible)
 
     def _close_tables() -> None:
-        cnt = int(vm.TableCount)
-        for idx in range(cnt, 0, -1):
-            tbl = vm.GetTable(idx)
+        # Cierre siempre FUERA de non_interactive: si Robot abre algún diálogo de confirmación, el usuario debe verlo.
+        main_win = getattr(s.app, "Window", None)
+        main_hwnd = int(getattr(main_win, "Handle", 0) or 0)
+        while int(vm.TableCount) > 0:
+            prev_count = int(vm.TableCount)
+            tbl = vm.GetTable(prev_count)
             win = getattr(tbl, "Window", None)
-            if win is not None:
-                win.SendMessage(0x0010, 0, 0)  # WM_CLOSE
-            elif hasattr(tbl, "Close"):
-                tbl.Close()
-            else:
-                raise ToolError("IRobotTableFrame no expone Close() ni Window.SendMessage en esta versión.")
+            tbl_hwnd = int(getattr(win, "Handle", 0) or 0) if win is not None else 0
+            if tbl_hwnd <= 0 or main_hwnd <= 0 or tbl_hwnd == main_hwnd:
+                raise ToolError(
+                    f"Handle de cuadro inválido o igual a la ventana principal (tbl={tbl_hwnd}, main={main_hwnd}); "
+                    "se omite WM_CLOSE por seguridad."
+                )
+            win.SendMessage(0x0010, 0, 0)  # WM_CLOSE
+            after_count = int(vm.TableCount)
+            if after_count >= prev_count:
+                raise ToolError(f"TableCount no bajó tras WM_CLOSE ({prev_count} -> {after_count}); cierre de cuadros detenido.")
 
     if int(getattr(vm, "TableCount", 0)) > 0:
         _try_step("close_tables", "Menu Fenêtre > Fermer tous les tableaux", _close_tables, completed, not_possible)

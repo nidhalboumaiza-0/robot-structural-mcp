@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import ctypes
 import json
 import struct
+import tempfile
 import zlib
 from datetime import datetime
 from io import BytesIO
@@ -121,6 +123,100 @@ def resize_png_max_width(png_bytes: bytes, max_width: int = 1600) -> tuple[bytes
         raise ToolError("La captura supera 1600 px y requiere Pillow para convertir este formato PNG.")
 
 
+def _clipboard_seq(s: Session) -> int | None:
+    hook = getattr(s.app, "_clipboard_seq", None)
+    if callable(hook):
+        return int(hook())
+    try:
+        return int(ctypes.windll.user32.GetClipboardSequenceNumber())  # type: ignore[attr-defined]
+    except Exception:
+        return None
+
+
+def _get_clipboard_text(s: Session) -> str | None:
+    hook = getattr(s.app, "_get_clipboard_text", None)
+    if callable(hook):
+        return hook()
+    try:
+        import clr  # type: ignore[import-not-found]
+
+        clr.AddReference("System.Windows.Forms")
+        from System.Windows.Forms import Clipboard  # type: ignore[import-not-found]
+
+        return str(Clipboard.GetText()) if Clipboard.ContainsText() else None
+    except Exception:
+        return None
+
+
+def _restore_clipboard_text(s: Session, prev_text: str | None) -> tuple[bool | None, str | None]:
+    if prev_text is None:
+        return None, None
+    hook = getattr(s.app, "_set_clipboard_text", None)
+    try:
+        if callable(hook):
+            hook(prev_text)
+            return True, None
+        import clr  # type: ignore[import-not-found]
+
+        clr.AddReference("System.Windows.Forms")
+        from System.Windows.Forms import Clipboard  # type: ignore[import-not-found]
+
+        Clipboard.SetText(prev_text)
+        return True, None
+    except Exception as exc:
+        return False, f"No se pudo restaurar el texto previo del portapapeles: {exc}"
+
+
+def _try_print_engine_html_png(s: Session, sc_name: str, view: Any) -> bytes | None:
+    om = s.om
+    pe = getattr(s.project, "PrintEngine", None)
+    if pe is None:
+        return None
+    try:
+        ct_sc = unverified(
+            "IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS",
+            lambda: om.IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS,  # API: unverified
+            _CAP_HINT,
+        )
+        sc_par = om.IRobotViewScreenCaptureParams(s.app.CmpntFactory.Create(ct_sc))
+        sc_par.Name = sc_name
+        sc_par.UpdateType = unverified(
+            "IRobotViewScreenCaptureUpdateType.I_SCUT_CURRENT_VIEW",
+            lambda: om.IRobotViewScreenCaptureUpdateType.I_SCUT_CURRENT_VIEW,  # API: unverified
+            _CAP_HINT,
+        )
+        view.MakeScreenCapture(sc_par)
+        off = unverified("IRobotOutputFileFormat", lambda: om.IRobotOutputFileFormat, _CAP_HINT)  # API: unverified
+        html_fmt = getattr(off, "I_OFF_HTML", None)  # API: unverified
+        if html_fmt is None:
+            return None
+        with tempfile.TemporaryDirectory() as td:
+            html_path = Path(td) / "cap.html"
+            pe.ResetReport()
+            if not pe.AddScToReport(sc_name):
+                return None
+            if not pe.SaveReportToFile(str(html_path), html_fmt):
+                return None
+            imgs = [p for p in Path(td).rglob("*") if p.is_file() and p.suffix.lower() in (".png", ".jpg", ".jpeg", ".bmp", ".gif") and p.stat().st_size > 0]
+            if not imgs:
+                return None
+            png_first = next((p for p in imgs if p.suffix.lower() == ".png"), imgs[0])
+            raw = png_first.read_bytes()
+            if raw.startswith(b"\x89PNG\r\n\x1a\n"):
+                return raw
+            try:
+                from PIL import Image as PilImage  # type: ignore[import-not-found]
+
+                with PilImage.open(png_first) as im:
+                    buf = BytesIO()
+                    im.save(buf, format="PNG")
+                    return buf.getvalue()
+            except Exception:
+                return None
+    except Exception:
+        return None
+
+
 def _grab_clipboard_png(s: Session) -> bytes:
     hook = getattr(s.app, "_grab_clipboard_png", None)
     if callable(hook):
@@ -196,30 +292,46 @@ def capture_view_to_file(
     view = _active_view(s)
     om = s.om
     sc_name = title or filename or f"vista_{datetime.now():%Y%m%d_%H%M%S}"
-    try:
-        ct_sc = unverified(
-            "IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS",
-            lambda: om.IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS,  # API: unverified
-            _CAP_HINT,
-        )
-        sc_par = om.IRobotViewScreenCaptureParams(s.app.CmpntFactory.Create(ct_sc))
-        sc_par.Name = sc_name
-        sc_par.UpdateType = unverified(
-            "IRobotViewScreenCaptureUpdateType.I_SCUT_COPY_TO_CLIPBOARD",
-            lambda: om.IRobotViewScreenCaptureUpdateType.I_SCUT_COPY_TO_CLIPBOARD,  # API: unverified
-            _CAP_HINT,
-        )
-        res_attr = _RES_ENUM[resolution]
-        sc_par.Resolution = unverified(
-            f"IRobotViewScreenCaptureResolution.{res_attr}",
-            lambda: getattr(om.IRobotViewScreenCaptureResolution, res_attr),  # API: unverified
-            _CAP_HINT,
-        )
-        view.MakeScreenCapture(sc_par)
-    except ToolError:
-        view.CopyToClipboard()
+    raw_png = _try_print_engine_html_png(s, sc_name, view)
+    capture_method = "print_engine_html"
+    clipboard_restored: bool | None = None
+    clipboard_note: str | None = None
 
-    raw_png = _grab_clipboard_png(s)
+    if raw_png is None:
+        capture_method = "clipboard"
+        prev_clip_text = _get_clipboard_text(s)
+        seq_before = _clipboard_seq(s)
+        try:
+            ct_sc = unverified(
+                "IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS",
+                lambda: om.IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS,  # API: unverified
+                _CAP_HINT,
+            )
+            sc_par = om.IRobotViewScreenCaptureParams(s.app.CmpntFactory.Create(ct_sc))
+            sc_par.Name = sc_name
+            sc_par.UpdateType = unverified(
+                "IRobotViewScreenCaptureUpdateType.I_SCUT_COPY_TO_CLIPBOARD",
+                lambda: om.IRobotViewScreenCaptureUpdateType.I_SCUT_COPY_TO_CLIPBOARD,  # API: unverified
+                _CAP_HINT,
+            )
+            res_attr = _RES_ENUM[resolution]
+            sc_par.Resolution = unverified(
+                f"IRobotViewScreenCaptureResolution.{res_attr}",
+                lambda: getattr(om.IRobotViewScreenCaptureResolution, res_attr),  # API: unverified
+                _CAP_HINT,
+            )
+            view.MakeScreenCapture(sc_par)
+        except ToolError:
+            view.CopyToClipboard()
+        seq_after = _clipboard_seq(s)
+        if seq_before is not None and seq_after is not None and seq_after == seq_before:
+            raise ToolError(
+                "El número de secuencia del portapapeles no cambió tras capturar (GetClipboardSequenceNumber invariable); "
+                "se evita devolver una captura antigua del usuario."
+            )
+        raw_png = _grab_clipboard_png(s)
+        clipboard_restored, clipboard_note = _restore_clipboard_text(s, prev_clip_text)
+
     png_bytes, orig_w, orig_h, out_w, out_h = resize_png_max_width(raw_png, max_width=1600)
 
     folder = _resolve_folder(s, output_dir)
@@ -233,6 +345,7 @@ def capture_view_to_file(
 
     meta = {
         "captured": True,
+        "capture_method": capture_method,
         "path": str(out_path),
         "title": sc_name,
         "width": out_w,
@@ -240,6 +353,8 @@ def capture_view_to_file(
         "original_width": orig_w,
         "original_height": orig_h,
         "bytes": len(png_bytes),
+        **({"clipboard_restored": clipboard_restored} if clipboard_restored is not None else {}),
+        **({"clipboard_note": clipboard_note} if clipboard_note else {}),
         **({"view_applied": view_info} if view_info else {}),
     }
     return out_path, png_bytes, meta

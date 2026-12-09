@@ -75,7 +75,7 @@ class FakeOM:
         }
     )
     IRobotComponentType = FakeEnumType({"I_CT_VIEW_SCREEN_CAPTURE_PARAMS": 301})
-    IRobotViewScreenCaptureUpdateType = FakeEnumType({"I_SCUT_COPY_TO_CLIPBOARD": 1})
+    IRobotViewScreenCaptureUpdateType = FakeEnumType({"I_SCUT_COPY_TO_CLIPBOARD": 1, "I_SCUT_CURRENT_VIEW": 2})
     IRobotViewScreenCaptureResolution = FakeEnumType({"I_VSCR_1024": 1, "I_VSCR_2048": 2, "I_VSCR_4096": 3})
     IRobotOutputFileFormat = FakeEnumType({"I_OFF_RTF_JPEG": 1, "I_OFF_HTML": 2, "I_OFF_TEXT": 3})
     IRobotCodeType = FakeEnumType({})
@@ -188,17 +188,26 @@ class FakeView:
 
 
 class FakeTableFrame:
-    def __init__(self) -> None:
+    def __init__(self, handle: int, on_close: Any = None) -> None:
         self.closed = False
-        self.Window = FakeObj(SendMessage=lambda msg, _w, _l: setattr(self, "closed", msg == 0x0010))
+        self._on_close = on_close
+
+        def _send(msg: int, _w: int, _l: int) -> None:
+            if msg == 0x0010:
+                self.closed = True
+                if callable(self._on_close):
+                    self._on_close(self)
+
+        self.Window = FakeObj(Handle=handle, SendMessage=_send)
 
 
 class FakePrintEngine:
-    def __init__(self) -> None:
+    def __init__(self, *, html_img: bytes | None = None) -> None:
         self.reset_calls = 0
         self.added_tmpls: list[str] = []
         self.added_caps: list[str] = []
         self.ScreenCaptures = FakeCol(["Cap1", "Cap2"])
+        self._html_img = html_img
 
     def ResetReport(self) -> None:
         self.reset_calls += 1
@@ -216,11 +225,27 @@ class FakePrintEngine:
         return True
 
     def SaveReportToFile(self, path: str, _fmt: Any) -> bool:
-        Path(path).write_text("{\\rtf1\\ansi Note de calcul Robot}", encoding="utf-8")
+        p = Path(path)
+        if p.suffix.lower() == ".html" and self._html_img is not None:
+            p.write_text("<html><img src='cap.png'></html>", encoding="utf-8")
+            (p.parent / "cap.png").write_bytes(self._html_img)
+            return True
+        if p.suffix.lower() == ".html":
+            return False
+        p.write_text("{\\rtf1\\ansi Note de calcul Robot}", encoding="utf-8")
         return True
 
 
-def _build_mock(tmpdir: Path, *, png_bytes: bytes | None = None, no_layout_enum: bool = False) -> tuple[Any, Any, FakeView, list[FakeTableFrame], FakePrintEngine]:
+def _build_mock(
+    tmpdir: Path,
+    *,
+    png_bytes: bytes | None = None,
+    no_layout_enum: bool = False,
+    same_handle: bool = False,
+    stuck_tables: bool = False,
+    frozen_clip_seq: bool = False,
+    html_img: bytes | None = None,
+) -> tuple[Any, Any, FakeView, list[FakeTableFrame], FakePrintEngine]:
     om = FakeOM
     if no_layout_enum:
         class NoLayoutOM(FakeOM):
@@ -228,8 +253,19 @@ def _build_mock(tmpdir: Path, *, png_bytes: bytes | None = None, no_layout_enum:
         om = NoLayoutOM
 
     view = FakeView()
-    tables = [FakeTableFrame(), FakeTableFrame()]
-    pe = FakePrintEngine()
+    tables: list[FakeTableFrame] = []
+
+    def _pop_tbl(tf: FakeTableFrame) -> None:
+        if not stuck_tables and tf in tables:
+            tables.remove(tf)
+
+    tables.extend(
+        [
+            FakeTableFrame(100 if same_handle else 201, _pop_tbl),
+            FakeTableFrame(202, _pop_tbl),
+        ]
+    )
+    pe = FakePrintEngine(html_img=html_img)
 
     class _ViewMngr:
         def __init__(self) -> None:
@@ -328,12 +364,25 @@ def _build_mock(tmpdir: Path, *, png_bytes: bytes | None = None, no_layout_enum:
         PrintEngine=pe,
     )
     sc_obj = FakeObj(Name="", UpdateType=None, Resolution=None)
+    clip_state = {"seq": 10, "text": "texto previo"}
+
+    def _cap_and_bump(sc: Any) -> None:
+        view.captures.append(str(sc.Name))
+        if not frozen_clip_seq and getattr(sc, "UpdateType", None) == 1:
+            clip_state["seq"] += 1
+
+    view.MakeScreenCapture = _cap_and_bump  # type: ignore[method-assign]
     app = FakeObj(
         Visible=1,
+        Window=FakeObj(Handle=100),
         Project=project,
         CmpntFactory=FakeObj(Create=lambda _ct: sc_obj),
+        _clipboard_seq=lambda: clip_state["seq"],
+        _get_clipboard_text=lambda: clip_state["text"],
+        _set_clipboard_text=lambda t: clip_state.update({"text": t}),
         _grab_clipboard_png=lambda: png_bytes or _make_png(2400, 1200),
     )
+    app._clip_state = clip_state
     return om, app, view, tables, pe
 
 
@@ -391,18 +440,31 @@ def run() -> int:
         ok(view._diag.values[5] is True and view._diag.values[1] is True and view._diag.values[3] is False, "MY y FX encendidos, FZ apagado")
         ok(view.DiagramMagnification == 150 and view.ParamsDisplay.values[101] is True and view.ParamsDisplay.values[105] is False, "escala=150 y atributos de visualización aplicados")
 
-        print("== 9.5 robot_reset_view (vista limpia 3D + not_possible cuando falta miembro)")
+        print("== 9.5 robot_reset_view (vista limpia 3D + guardas WM_CLOSE + not_possible)")
+        closed_refs = list(tables)
         rv: dict[str, Any] = {}
         _with_mock(om, app, lambda: rv.update(_call_tool(srv, "robot_reset_view", {})))
         ok(rv["reset"] and str(view.Projection) == "I_VP_3DXYZ" and all(not v for v in view._diag.values.values()), "robot_reset_view apaga diagramas y pone 3D XYZ")
-        ok(all(t.closed for t in tables), "robot_reset_view cierra los cuadros abiertos")
+        ok(all(t.closed for t in closed_refs) and len(tables) == 0, "robot_reset_view cierra los cuadros abiertos comprobando descenso de TableCount")
+
+        # Guarda: handle igual al principal -> NUNCA envía WM_CLOSE
+        om_sh, app_sh, _, tbl_sh, _ = _build_mock(tmp, same_handle=True)
+        rv_sh: dict[str, Any] = {}
+        _with_mock(om_sh, app_sh, lambda: rv_sh.update(_call_tool(srv, "robot_reset_view", {})))
+        ok(not tbl_sh[0].closed and any(np["step"] == "close_tables" for np in rv_sh["not_possible"]), "handle == ventana principal: rechaza WM_CLOSE y registra not_possible")
+
+        # Guarda: TableCount no baja tras cerrar -> se detiene y reporta not_possible
+        om_st, app_st, _, tbl_st, _ = _build_mock(tmp, stuck_tables=True)
+        rv_st: dict[str, Any] = {}
+        _with_mock(om_st, app_st, lambda: rv_st.update(_call_tool(srv, "robot_reset_view", {})))
+        ok(not tbl_st[0].closed and tbl_st[1].closed and any(np["step"] == "close_tables" for np in rv_st["not_possible"]), "TableCount sin cambios: detiene el bucle tras el primer cuadro")
 
         om_nol, app_nol, _, _, _ = _build_mock(tmp, no_layout_enum=True)
         rv2: dict[str, Any] = {}
         _with_mock(om_nol, app_nol, lambda: rv2.update(_call_tool(srv, "robot_reset_view", {})))
         ok(any(np["step"] == "standard_layout" and "manual_hint_fr" in np for np in rv2["not_possible"]), "not_possible informa manual_hint_fr si falta IRobotLayoutId")
 
-        print("== 9.1 robot_capture_view (PNG <= 1600 px e ImageContent MCP)")
+        print("== 9.1 robot_capture_view (PNG <= 1600 px, secuencia portapapeles, PrintEngine HTML)")
         async def _cap() -> Any:
             return await srv.call_tool("robot_capture_view", {"filename": "portico_my", "projection": "xz", "diagrams": ["MY"]})
 
@@ -412,7 +474,30 @@ def run() -> int:
         ok(len(content) == 2 and content[0].type == "text" and content[1].type == "image" and content[1].mime_type == "image/png", "devuelve TextContent + ImageContent (image/png)")
         meta = json.loads(content[0].text)
         png_path = Path(meta["path"])
-        ok(meta["original_width"] == 2400 and meta["width"] == 1600 and meta["height"] == 800 and _png_dimensions(png_path.read_bytes()) == (1600, 800), f"redimensiona PNG 2400x1200 -> {meta['width']}x{meta['height']}")
+        ok(
+            meta["capture_method"] == "clipboard"
+            and meta.get("clipboard_restored") is True
+            and app._clip_state["text"] == "texto previo"
+            and meta["original_width"] == 2400
+            and meta["width"] == 1600
+            and meta["height"] == 800
+            and _png_dimensions(png_path.read_bytes()) == (1600, 800),
+            f"clipboard valida secuencia, restaura texto previo y redimensiona PNG -> {meta['width']}x{meta['height']}",
+        )
+
+        # Rechazo si GetClipboardSequenceNumber no cambia
+        om_fz, app_fz, _, _, _ = _build_mock(tmp, frozen_clip_seq=True)
+        try:
+            _with_mock(om_fz, app_fz, lambda: _call_tool(srv, "robot_capture_view", {"filename": "stale"}))
+            raise AssertionError("Esperado ToolError si GetClipboardSequenceNumber no cambia")
+        except Exception as exc:
+            ok("secuencia del portapapeles no cambió" in str(exc), f"rechaza portapapeles sin cambios: {exc}")
+
+        # Ruta sin portapapeles vía PrintEngine.AddScToReport + I_OFF_HTML
+        om_pe, app_pe, _, _, _ = _build_mock(tmp, html_img=_make_png(800, 600))
+        pe_meta: dict[str, Any] = {}
+        _with_mock(om_pe, app_pe, lambda: pe_meta.update(_call_tool(srv, "robot_capture_view", {"filename": "pe_cap", "output_dir": str(tmp)})))
+        ok(pe_meta["capture_method"] == "print_engine_html" and pe_meta["width"] == 800, f"ruta no portapapeles reporta capture_method={pe_meta['capture_method']}")
 
         try:
             _with_mock(om, app, lambda: _call_tool(srv, "robot_capture_view", {"filename": "portico_my", "overwrite": False}))
