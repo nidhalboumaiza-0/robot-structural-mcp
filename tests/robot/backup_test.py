@@ -43,6 +43,14 @@ async def main() -> int:  # noqa: C901
 
     try:
         async with Client(server_params(env)) as client:
+            ok, info_unsaved = await call(
+                client,
+                "robot_new_project",
+                {"structure_type": "FRAME_3D", "dry_run": False, "discard_current": True},
+            )
+            ok_un, out_un = await call(client, "robot_create_nodes", {"nodes": [{"x": 0, "y": 0, "z": 0}], "dry_run": False})
+            check(ok_un and out_un.get("backup") is None and "backup_note" in out_un, f"sin guardar no hace copia: {out_un}")
+
             ok, out = await call(
                 client,
                 "robot_new_project",
@@ -50,7 +58,7 @@ async def main() -> int:  # noqa: C901
             )
             check(ok and project_file.is_file(), f"proyecto creado: {project_file}")
 
-            # Cambio 1: 4 nudos (el respaldo previo tenía 0 nudos)
+            # Cambio 1: 4 nudos (si Robot 2024 cambia FileName en SaveToFormat, original_saved=true restaura project_file)
             ok, out1 = await call(
                 client,
                 "robot_create_nodes",
@@ -59,7 +67,7 @@ async def main() -> int:  # noqa: C901
             bk1 = out1.get("backup") if ok else None
             ok_info, info1 = await call(client, "robot_get_project_info")
             check(ok and bk1 and Path(bk1).is_file(), f"cambio 1 respaldado: {bk1}")
-            check(ok_info and Path(info1["file"]).resolve() == project_file.resolve(), "FileName sin cambios tras cambio 1")
+            check(ok_info and Path(info1["file"]).resolve() == project_file.resolve(), f"FileName restaurado tras cambio 1 (original_saved={out1.get('original_saved')})")
 
             await asyncio.sleep(1.1)
             # Cambio 2: +2 nudos (total 6; el respaldo previo tiene 4 nudos)

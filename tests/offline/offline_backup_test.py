@@ -201,7 +201,7 @@ def test_backup_creation_limit_and_disable() -> None:
                 created_paths.append(out["backup"])
                 assert a.Project.FileName == orig_file
                 fmt, saved_path = a.Project.save_to_format_calls[-1]
-                assert fmt == FakeOM.IRobotProjectSaveFormat.I_PSF_RTD
+                assert fmt == FakeOM.IRobotProjectSaveFormat.I_PSF_RTD_NORESULTS
                 assert saved_path == out["backup"]
                 assert "_robot_create_nodes" in Path(saved_path).name
 
@@ -226,29 +226,76 @@ def test_backup_creation_limit_and_disable() -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
-def test_backup_aborts_if_filename_changes() -> None:
-    tmp = Path(tempfile.mkdtemp(prefix="robot_mcp_bk_abort_"))
+def test_backup_restores_filename_and_handles_unsaved() -> None:
+    tmp = Path(tempfile.mkdtemp(prefix="robot_mcp_bk_r2024_"))
     try:
         orig_file = str(tmp / "Seguro.rtd")
+        Path(orig_file).write_bytes(b"ORIG")
 
-        class BadProject(FakeProject):
+        class Robot2024Project(FakeProject):
             def SaveToFormat(self, fmt: Any, path: str) -> bool:
                 super().SaveToFormat(fmt, path)
-                self.FileName = path  # simular que alteró FileName
+                self.FileName = path  # Robot 2024 apunta al archivo guardado
                 return True
 
-        proj = BadProject(orig_file, "Seguro")
+        proj = Robot2024Project(orig_file, "Seguro")
         app = FakeApp(proj)
 
-        def run(a: FakeApp) -> None:
+        def run_r2024(a: FakeApp) -> None:
+            out = call_tool("robot_create_nodes", {"nodes": [{"x": 1.0, "y": 0, "z": 0}], "dry_run": False})
+            assert out["applied"] is True and Path(out["backup"]).is_file(), out
+            assert out.get("original_saved") is True, out
+            assert a.Project.FileName == orig_file, a.Project.FileName
+            assert a.Project.save_as_calls[-1] == orig_file
+            assert len(a.Project.Structure.Nodes._nodes) == 1
+
+        with_mock(app, tmp / "local", run_r2024)
+
+        # Fallback a I_PSF_RTD si I_PSF_RTD_NORESULTS falla
+        class FallbackProject(FakeProject):
+            def SaveToFormat(self, fmt: Any, path: str) -> bool:
+                self.save_to_format_calls.append((fmt, path))
+                if fmt == FakeOM.IRobotProjectSaveFormat.I_PSF_RTD_NORESULTS:
+                    return False
+                Path(path).write_bytes(b"FULL")
+                return True
+
+        app_fb = FakeApp(FallbackProject(orig_file, "FB"))
+
+        def run_fb(a: FakeApp) -> None:
+            out = call_tool("robot_create_nodes", {"nodes": [{"x": 2.0, "y": 0, "z": 0}], "dry_run": False})
+            assert out["applied"] and a.Project.save_to_format_calls[-1][0] == FakeOM.IRobotProjectSaveFormat.I_PSF_RTD
+
+        with_mock(app_fb, tmp / "local_fb", run_fb)
+
+        # Proyecto nunca guardado (FileName == ""): no guarda backup, sigue la escritura con aviso
+        unsaved_app = FakeApp(FakeProject("", "SinGuardar"))
+
+        def run_unsaved(a: FakeApp) -> None:
+            out = call_tool("robot_create_nodes", {"nodes": [{"x": 0, "y": 0, "z": 0}], "dry_run": False})
+            assert out["applied"] is True and out["backup"] is None
+            assert out["backup_note"] == "proyecto sin guardar: guárdalo (robot_save_project) para tener copias"
+            assert len(a.Project.save_to_format_calls) == 0
+
+        with_mock(unsaved_app, tmp / "local_u", run_unsaved)
+
+        # Si SaveAs no logra restaurar FileName, aborta sin alterar el modelo
+        class BrokenRestoreProject(Robot2024Project):
+            def SaveAs(self, path: str) -> None:
+                self.save_as_calls.append(path)
+                self.FileName = str(tmp / "otro.rtd")
+
+        broken_app = FakeApp(BrokenRestoreProject(orig_file, "Roto"))
+
+        def run_broken(a: FakeApp) -> None:
             try:
                 call_tool("robot_create_nodes", {"nodes": [{"x": 0, "y": 0, "z": 0}], "dry_run": False})
-                raise AssertionError("debía abortar si FileName cambia")
+                raise AssertionError("debía abortar si SaveAs no restaura FileName")
             except ToolError as exc:
                 assert "cambió la ruta activa" in str(exc), exc
-            assert len(a.Project.Structure.Nodes._nodes) == 0, "no debe aplicar el cambio si falla el respaldo"
+            assert len(a.Project.Structure.Nodes._nodes) == 0
 
-        with_mock(app, tmp / "local", run)
+        with_mock(broken_app, tmp / "local_b", run_broken)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
 
@@ -307,6 +354,6 @@ def test_backup_before_calc_new_open_and_restore() -> None:
 
 
 test_backup_creation_limit_and_disable()
-test_backup_aborts_if_filename_changes()
+test_backup_restores_filename_and_handles_unsaved()
 test_backup_before_calc_new_open_and_restore()
 print("offline_backup_test: 3/3 correctas")

@@ -84,39 +84,94 @@ def _prune_old(folder: Path, keep: int = MAX_BACKUPS) -> None:
                 pass
 
 
-def create_backup(s: Session, tool: str) -> str | None:
-    """Guarda una copia .rtd del proyecto activo sin alterar Project.FileName.
+_UNSAVED_NOTE = "proyecto sin guardar: guárdalo (robot_save_project) para tener copias"
 
-    Debe llamarse dentro de `non_interactive(s.app)`. Devuelve la ruta de la copia o None si
-    ROBOT_MCP_BACKUP=0 o no hay proyecto activo.
-    """
+
+def _same_path(a: str, b: str) -> bool:
+    if not a or not b:
+        return a == b
+    return os.path.normcase(os.path.abspath(a)) == os.path.normcase(os.path.abspath(b))
+
+
+def _restore_project_path(s: Session, original: str) -> bool:
+    """Restaura Project.FileName con SaveAs(original) si SaveToFormat cambió la asociación activa."""
+    after = str(s.project.FileName or "")
+    if _same_path(after, original):
+        return False
+    try:
+        s.project.SaveAs(original)
+    except Exception as exc:
+        raise ToolError(
+            f"La copia de seguridad cambió la ruta activa de '{original}' a '{after}' y falló SaveAs: {exc}. Se aborta."
+        ) from exc
+    restored = str(s.project.FileName or "")
+    if not _same_path(restored, original):
+        raise ToolError(
+            f"La copia de seguridad cambió la ruta activa de '{original}' a '{after}' y SaveAs dejó '{restored}'. "
+            "Se aborta sin modificar el modelo. (Puedes desactivar las copias con ROBOT_MCP_BACKUP=0.)"
+        )
+    return True
+
+
+def create_backup_with_meta(s: Session, tool: str) -> dict[str, Any]:
+    """Guarda copia .rtd intentando I_PSF_RTD_NORESULTS y luego I_PSF_RTD, sin dejar FileName apuntando al backup."""
     if not backups_enabled() or not s.project.IsActive:
-        return None
-    before_file = str(s.project.FileName or "")
+        return {"enabled": False, "backup": None}
+    before_file = str(s.project.FileName or "").strip()
+    if not before_file:
+        return {"enabled": True, "backup": None, "backup_note": _UNSAVED_NOTE}
     folder = backup_root() / project_folder_name(s.project)
     folder.mkdir(parents=True, exist_ok=True)
     target = _next_backup_path(folder, tool)
-    ok = s.project.SaveToFormat(s.om.IRobotProjectSaveFormat.I_PSF_RTD, str(target))
-    after_file = str(s.project.FileName or "")
-    if after_file != before_file:
-        raise ToolError(
-            f"La copia de seguridad cambió la ruta activa de '{before_file}' a '{after_file}'. "
-            "Se aborta sin modificar el modelo. (Puedes desactivar las copias con ROBOT_MCP_BACKUP=0.)"
-        )
-    if not ok or not target.is_file():
+    psf = s.om.IRobotProjectSaveFormat
+    formats = [f for f in (getattr(psf, "I_PSF_RTD_NORESULTS", None), psf.I_PSF_RTD) if f is not None]
+    original_saved = False
+    saved_ok = False
+    for fmt in formats:
+        try:
+            ok = bool(s.project.SaveToFormat(fmt, str(target)))
+        except Exception as exc:
+            _restore_project_path(s, before_file)
+            raise ToolError(f"Error al crear la copia de seguridad en {target}: {exc}") from exc
+        if _restore_project_path(s, before_file):
+            original_saved = True
+        if ok and target.is_file():
+            saved_ok = True
+            break
+    if not saved_ok:
         raise ToolError(
             f"Robot no generó la copia de seguridad en {target}. Se aborta sin aplicar el cambio. "
             "(Si necesitas continuar sin copias, desactívalas con ROBOT_MCP_BACKUP=0.)"
         )
     meta = {
-        "original_file": before_file or None,
+        "original_file": before_file,
         "project_name": str(s.project.Name or ""),
         "tool": tool,
         "created_at": datetime.now().isoformat(timespec="seconds"),
     }
     target.with_suffix(".json").write_text(json.dumps(meta, ensure_ascii=False, indent=2), encoding="utf-8")
     _prune_old(folder, MAX_BACKUPS)
-    return str(target)
+    out: dict[str, Any] = {"enabled": True, "backup": str(target)}
+    if original_saved:
+        out["original_saved"] = True
+    return out
+
+
+def create_backup(s: Session, tool: str) -> str | None:
+    """Compatibilidad: devuelve la ruta de copia creada o None."""
+    return create_backup_with_meta(s, tool)["backup"]
+
+
+def backup_fields(info: dict[str, Any]) -> dict[str, Any]:
+    """Campos públicos de respaldo para respuestas de escritura."""
+    if not info.get("enabled"):
+        return {}
+    out: dict[str, Any] = {"backup": info.get("backup")}
+    if "backup_note" in info:
+        out["backup_note"] = info["backup_note"]
+    if info.get("original_saved"):
+        out["original_saved"] = True
+    return out
 
 
 def _read_entry(rtd: Path) -> dict[str, Any]:

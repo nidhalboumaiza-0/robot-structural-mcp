@@ -7,7 +7,7 @@ from typing import Any, Callable
 
 from mcp.server.mcpserver.exceptions import ToolError
 
-from .backups import create_backup
+from .backups import backup_fields, create_backup_with_meta
 from .formatting import enum_name
 from .interactive import non_interactive
 from .labels import project_labels
@@ -57,7 +57,8 @@ def _execute(
             "No se ha modificado nada. Si el usuario está de acuerdo, repite con discard_results=true."
         )
     with non_interactive(s.app):
-        backup_path = create_backup(s, tool)
+        bk_info = create_backup_with_meta(s, tool)
+        backup_path = bk_info.get("backup")
         try:
             outcome = apply()
         except Exception as exc:
@@ -78,8 +79,7 @@ def _execute(
                 ) from exc
             raise ToolError(f"No se completó el cambio ({msg}.{rb_note}{rollback_err})") from exc
     out: dict[str, Any] = {**head, "applied": True, **plan, **outcome, "results_status_after": enum_name(s.structure.Results.Status)}
-    if backup_path is not None:
-        out["backup"] = backup_path
+    out.update(backup_fields(bk_info))
     return out
 
 

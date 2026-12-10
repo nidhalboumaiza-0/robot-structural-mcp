@@ -14,7 +14,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from ...core.backups import _read_entry, _resolve_backup, create_backup
+from ...core.backups import _read_entry, _resolve_backup, backup_fields, create_backup_with_meta
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num
 from ...core.guard import _execute
@@ -90,7 +90,7 @@ def _work_new_project(
     if kind is None:
         raise ToolError(f"Esta versión de Robot no tiene el tipo de proyecto {structure_type}.")
     with non_interactive(s.app):
-        backup_path = create_backup(s, "robot_new_project") if current["active"] else None
+        bk_info = create_backup_with_meta(s, "robot_new_project") if current["active"] else None
         s.project.New(kind)
         if not s.project.IsActive:
             raise ToolError("Robot no creó el proyecto.")
@@ -101,8 +101,8 @@ def _work_new_project(
     if target and not os.path.isfile(target):
         raise ToolError(f"El proyecto se creó, pero Robot no escribió el archivo {target}. Guárdalo con robot_save_project.")
     out = {**head, "applied": True, **plan, "project_after": _current(s)}
-    if backup_path is not None:
-        out["backup"] = backup_path
+    if bk_info is not None:
+        out.update(backup_fields(bk_info))
     return out
 
 
@@ -145,14 +145,14 @@ def _work_open_project(s: Session, target: str, discard_current: bool, dry_run: 
     if early is not None:
         return early
     with non_interactive(s.app):
-        backup_path = create_backup(s, "robot_open_project") if current["active"] else None
+        bk_info = create_backup_with_meta(s, "robot_open_project") if current["active"] else None
         s.project.Open(target)
     after = _current(s)
     if not after["active"] or os.path.normcase(os.path.abspath(after.get("file") or "")) != os.path.normcase(target):
         raise ToolError(f"Robot no abrió {target}; revisa la ventana de Robot.")
     out = {**head, "applied": True, **plan, "project_after": after, "results_status": enum_name(s.structure.Results.Status)}
-    if backup_path is not None:
-        out["backup"] = backup_path
+    if bk_info is not None:
+        out.update(backup_fields(bk_info))
     return out
 
 
@@ -254,7 +254,7 @@ def _work_run_calculation(s: Session) -> dict[str, Any]:
     started = time.time()
     ce = s.project.CalcEngine
     with non_interactive(s.app):
-        backup_path = create_backup(s, "robot_run_calculation")
+        bk_info = create_backup_with_meta(s, "robot_run_calculation")
         outcome = enum_name(ce.CalculateEx(s.om.IRobotCalculationMode.I_CM_LOCAL))
     msgs = _calc_messages(ce)
     out: dict[str, Any] = {
@@ -265,8 +265,7 @@ def _work_run_calculation(s: Session) -> dict[str, Any]:
     }
     if not msgs:
         out["calculation_messages_note"] = "IRobotCalcEngine solo emite mensajes durante el cálculo mediante eventos COM; usa robot_check_model o la ventana de Robot."
-    if backup_path is not None:
-        out["backup"] = backup_path
+    out.update(backup_fields(bk_info))
     if outcome != "COMPLETED":
         check_res = _work_check_model(s)
         out["model_check"] = check_res
