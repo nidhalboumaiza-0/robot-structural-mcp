@@ -18,7 +18,7 @@ from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
 from robot_structural_mcp.engineering.seismic import ec8_lateral_base_shear  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -32,6 +32,7 @@ async def main() -> int:
     app.Project.New(om.IRobotProjectType.I_PT_FRAME_3D)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             await call(client, "robot_set_preferences", {"codes": {"seismic": "EN 1998-1:2004", "combinations": "EN 1990:2002"}, "dry_run": False})
             await call(client, "robot_add_steel_sections", {"sections": ["HEA 200", "IPE 300"], "dry_run": False})
             await call(

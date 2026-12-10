@@ -23,7 +23,7 @@ from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
 from robot_structural_mcp.engineering import aci318 as design  # noqa: E402
-from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -42,6 +42,7 @@ async def main() -> int:  # noqa: C901
         time.sleep(2)
 
     async with Client(server_params({})) as client:
+        await wait_ready(client)
         ok, out = await call(client, "robot_run_calculation", {})
         check(ok and out["calculation"] == "COMPLETED", f"cálculo del pórtico con losa: {out}")
 

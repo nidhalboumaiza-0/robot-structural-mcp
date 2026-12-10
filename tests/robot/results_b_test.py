@@ -16,7 +16,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -30,6 +30,7 @@ async def main() -> int:
     app.Project.New(om.IRobotProjectType.I_PT_FRAME_3D)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             # 1. Viga biapoyada IPE 300 de 6 m con 10 kN/m -> Mmax = 45 kN·m -> Smax = 45/557 = 80.79 MPa
             await call(client, "robot_add_steel_sections", {"sections": ["IPE 300"], "dry_run": False})
             await call(client, "robot_create_nodes", {"nodes": [{"x": 0.0, "y": 0.0, "z": 0.0}, {"x": 6.0, "y": 0.0, "z": 0.0}], "dry_run": False})
@@ -84,7 +85,7 @@ async def main() -> int:
             peak = max(abs(tip["ux"]), abs(tip["uy"]))
             check(ok and peak >= 0.99, f"modo 1 voladizo: desplazamiento máximo en coronación={peak}")
     finally:
-        quit_robot(app)
+        quit_robot(app, om)
     return runner.summary("results_b_test")
 
 

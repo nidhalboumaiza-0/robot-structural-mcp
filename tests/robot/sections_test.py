@@ -16,7 +16,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -30,6 +30,7 @@ async def main() -> int:
     app.Project.New(om.IRobotProjectType.I_PT_FRAME_3D)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             for args in (
                 {"name": "ST_I", "shape": "i", "h_mm": 300, "b_mm": 150, "tw_mm": 7.1, "tf_mm": 10.7, "dry_run": False},
                 {"name": "ST_BOX", "shape": "box", "h_mm": 200, "b_mm": 100, "t_mm": 8.0, "dry_run": False},
@@ -66,7 +67,7 @@ async def main() -> int:
             ok2, r2 = await call(client, "robot_add_steel_sections", {"range": "HEA 100..HEA 400", "dry_run": False})
             check(ok and ok2 and len(r1.get("added", [])) > 0 and r2.get("added") == [] and set(r1["added"]) <= set(r2.get("skipped", [])), "rango HEA 100..HEA 400 sin duplicados")
     finally:
-        quit_robot(app)
+        quit_robot(app, om)
     return runner.summary()
 
 

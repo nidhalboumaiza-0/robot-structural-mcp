@@ -24,7 +24,7 @@ from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
 from robot_structural_mcp.engineering import nec  # noqa: E402
-from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -71,6 +71,7 @@ async def main() -> int:  # noqa: C901
         time.sleep(2)
 
     async with Client(server_params({"ROBOT_MCP_READ_ONLY": "1"})) as client:
+        await wait_ready(client)
         tools = [t.name for t in (await client.list_tools()).tools]
         check(len(tools) == 46 and sum(t.startswith("robot_check_") for t in tools) == 8, f"modo solo lectura: {len(tools)} herramientas (46), 8 de verificación")
 

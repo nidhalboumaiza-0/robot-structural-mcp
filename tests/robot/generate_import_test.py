@@ -16,7 +16,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -31,6 +31,7 @@ async def main() -> int:
     app.Project.New(om.IRobotProjectType.I_PT_FRAME_3D)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             ok, _ = await call(client, "robot_add_steel_sections", {"sections": ["HEA 200", "IPE 300"], "dry_run": False})
             check(ok, "cargar perfiles HEA 200 e IPE 300")
 
@@ -58,7 +59,7 @@ async def main() -> int:
             )
             check(ok and imp_res["created_bars"] == 3, f"importación CSV aplicada en Robot: {imp_res}")
     finally:
-        quit_robot(app)
+        quit_robot(app, om)
     return runner.summary()
 
 

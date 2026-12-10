@@ -25,8 +25,7 @@ from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
 from robot_structural_mcp.core import interactive as ri  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
-from tests.robot.dialog_watch import DialogWatch  # noqa: E402
+from tests._harness import CheckRecorder, DialogWatch, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -40,8 +39,7 @@ check = runner.check
 async def main() -> int:  # noqa: C901
     if rc.robot_process_count() != 0:
         sys.exit("Hay un Robot abierto. Ciérralo: esta prueba abre el suyo y lo cierra sin guardar.")
-    watch = DialogWatch(rc.robot_pids)
-    watch.__enter__()
+    watch = DialogWatch().start()
     app = open_robot(om, interactive=1, wait_ready=False)  # como el Robot de un usuario: si el servidor no lo gestiona, Robot preguntará
     app.Project.New(om.IRobotProjectType.I_PT_FRAME_3D)
     while rc.robot_starting():
@@ -52,6 +50,7 @@ async def main() -> int:  # noqa: C901
             os.remove(leftover)
 
     async with Client(server_params()) as client:
+        await wait_ready(client)
         tools = {tool.name: tool for tool in (await client.list_tools()).tools}
         writers = [n for n, t in tools.items() if not getattr(t.annotations, "read_only_hint", True)]
         print(f"== {len(tools)} herramientas, {len(writers)} de escritura")
@@ -216,8 +215,7 @@ async def main() -> int:  # noqa: C901
     for leftover in (saved, saved + ".bak"):
         if os.path.exists(leftover):
             os.remove(leftover)
-    watch.__exit__()
-    questions = [item for item in watch.seen if "&Sí" in item[3] or "&No" in item[3]]
+    questions = watch.stop()
     check(not questions, f"Robot no hizo ninguna pregunta ({len(watch.seen)} ventanas informativas)")
     check(not os.path.exists(ri._INTERACTIVE_MARKER), "no queda marcador de modo no interactivo")
     return runner.finish()

@@ -16,7 +16,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -30,6 +30,7 @@ async def main() -> int:
     app.Project.New(om.IRobotProjectType.I_PT_FRAME_3D)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             await call(client, "robot_add_steel_sections", {"sections": ["HEA 200"], "dry_run": False})
             await call(
                 client,
@@ -69,7 +70,7 @@ async def main() -> int:
             aud_by = {c["case"]: c["sum_fz_kn"] for c in aud["cases"]} if ok_a else {}
             check(abs(abs(aud_by.get(1, 0.0)) - by_c.get(1, 0.0)) <= 0.5, f"auditoría caso 1 ({aud_by.get(1)}) coincide con reacción ({by_c.get(1)})")
     finally:
-        quit_robot(app)
+        quit_robot(app, om)
     return runner.summary()
 
 

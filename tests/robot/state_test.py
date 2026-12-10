@@ -25,8 +25,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, server_params  # noqa: E402
-from tests.robot.dialog_watch import DialogWatch  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, DialogWatch, call, open_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -48,8 +47,7 @@ def wait_for(condition, seconds: float) -> bool:
 
 async def main() -> int:
     print("== 0. abrir Robot por COM (una sola instancia) y crear el pórtico")
-    watch = DialogWatch(rc.robot_pids)
-    watch.__enter__()
+    watch = DialogWatch().start()
     # Interactive = 0: Robot no pregunta. Con 1, modificar un modelo calculado abre el diálogo
     # "Los resultados de cálculos pueden desactualizarse. ¿Desea continuar?" y la llamada COM
     # queda bloqueada hasta que alguien responde.
@@ -64,6 +62,7 @@ async def main() -> int:
         time.sleep(2)
 
     async with Client(server_params()) as client:
+        await wait_ready(client)
         print("== 1. sin resultados")
         ok, health = await call(client, "robot_health")
         print("   health:", health)
@@ -184,8 +183,7 @@ async def main() -> int:
         if not fresh.Project.IsActive:
             fresh.Quit(om.IRobotQuitOption.I_QO_DISCARD_CHANGES)
             print("   Robot de prueba cerrado")
-    watch.__exit__()
-    questions = [item for item in watch.seen if "&Sí" in item[3] or "&No" in item[3]]
+    questions = watch.stop()
     check(not questions, f"Robot no hizo ninguna pregunta durante la prueba ({len(watch.seen)} ventanas informativas)")
     return runner.finish()
 

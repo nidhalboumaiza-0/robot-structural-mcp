@@ -24,7 +24,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -43,6 +43,7 @@ async def main() -> int:  # noqa: C901
 
     try:
         async with Client(server_params(env)) as client:
+            await wait_ready(client)
             ok, info_unsaved = await call(
                 client,
                 "robot_new_project",
@@ -100,6 +101,7 @@ async def main() -> int:  # noqa: C901
         # Con ROBOT_MCP_BACKUP=0 no se crean copias nuevas
         env_off = {**env, "ROBOT_MCP_BACKUP": "0"}
         async with Client(server_params(env_off)) as client:
+            await wait_ready(client)
             ok, before_list = await call(client, "robot_list_backups", {"limit": 50})
             ok, no_bk = await call(client, "robot_create_nodes", {"nodes": [{"x": 9, "y": 9, "z": 0}], "dry_run": False})
             ok, after_list = await call(client, "robot_list_backups", {"limit": 50})

@@ -17,7 +17,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -36,6 +36,7 @@ async def main() -> int:
         vm.CreateTable(om.IRobotTableType.I_TT_BARS, om.IRobotTableDataType.I_TDT_DEFAULT)
 
         async with Client(server_params()) as client:
+            await wait_ready(client)
             await call(client, "robot_run_calculation", {"dry_run": False})
             await call(client, "robot_set_view", {"projection": "xz", "diagrams": ["MY"], "cases": "1"})
 
@@ -63,7 +64,7 @@ async def main() -> int:
                 rep_path = Path(rep.get("path", ""))
                 check(ok_g and rep_path.exists() and rep.get("images_embedded", 0) >= 1 and len(rep.get("table_of_contents", [])) == 10, f"informe {rep.get('format')} generado con índice e imagen")
     finally:
-        quit_robot(app)
+        quit_robot(app, om)
     return runner.summary("views_reports_test")
 
 

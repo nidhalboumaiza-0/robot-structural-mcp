@@ -18,7 +18,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -33,6 +33,7 @@ async def main() -> int:
         with tempfile.TemporaryDirectory() as td:
             out_dir = Path(td)
             async with Client(server_params()) as client:
+                await wait_ready(client)
                 ok_new, _ = await call(client, "robot_new_project", {"structure_type": "BUILDING", "dry_run": False})
                 check(ok_new, "proyecto BUILDING creado por MCP")
                 await call(client, "robot_set_preferences", {"codes": {"rc_theoretical": "EN 1992-1-1:2004", "seismic": "EN 1998-1:2004", "combinations": "EN 1990:2002"}, "dry_run": False})

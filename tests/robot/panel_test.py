@@ -23,7 +23,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -58,6 +58,7 @@ async def main() -> int:
         time.sleep(2)
 
     async with Client(server_params({"ROBOT_MCP_READ_ONLY": "1"})) as client:
+        await wait_ready(client)
         ok, out = await call(client, "robot_list_panels", {})
         calc = out["items"][0].get("calc_model") if ok and out["items"] else out
         check(
@@ -91,6 +92,7 @@ async def main() -> int:
 
     # Escritura sobre un caso con cargas generadas: la cuenta de comprobación ignora las de Robot
     async with Client(server_params({})) as client:
+        await wait_ready(client)
         load = {"case": 2, "loads": [{"type": "node_force", "nodes": "9", "fz_kn": -1}], "dry_run": False, "discard_results": True}
         ok, out = await call(client, "robot_add_loads", load)
         check(ok and out.get("records_before") == 2 and out.get("records_after") == 3, f"carga añadida a un caso con cargas generadas: {str(out)[:200]}")

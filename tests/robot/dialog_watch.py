@@ -57,9 +57,13 @@ def robot_dialogs(pids: set[int]) -> list[tuple[int, str, str, list[str]]]:
 
 
 class DialogWatch:
-    """with DialogWatch(pids_fn) as watch: ...; watch.seen -> [(segundo, título, texto, botones, respuesta)]"""
+    """with DialogWatch() as watch: ...; watch.seen -> [(segundo, título, texto, botones, respuesta)]"""
 
-    def __init__(self, pids_fn, answer_after: float = 4.0) -> None:
+    def __init__(self, pids_fn=None, answer_after: float = 4.0) -> None:
+        if pids_fn is None:
+            from robot_structural_mcp.core.connection import robot_pids
+
+            pids_fn = robot_pids
         self._pids_fn = pids_fn
         self._answer_after = answer_after
         self._stop = threading.Event()
@@ -67,6 +71,13 @@ class DialogWatch:
         self.seen: list[tuple[float, str, str, list[str], str]] = []
         self._t0 = time.time()
         self._thread = threading.Thread(target=self._run, daemon=True)
+
+    def start(self) -> "DialogWatch":
+        return self.__enter__()
+
+    def stop(self) -> list[tuple[float, str, str, list[str], str]]:
+        self.__exit__()
+        return [item for item in self.seen if "&Sí" in item[3] or "&No" in item[3]]
 
     def __enter__(self) -> "DialogWatch":
         self._thread.start()

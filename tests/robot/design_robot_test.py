@@ -16,7 +16,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -30,6 +30,7 @@ async def main() -> int:
     app.Project.New(om.IRobotProjectType.I_PT_FRAME_3D)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             await call(client, "robot_set_preferences", {"steel_code": "EC3", "rc_theoretical_code": "EN 1992-1-1", "dry_run": False})
             # 1. Viga biapoyada IPE 300 de 6 m con 10 kN/m ELU: M_Ed = 45 kN·m -> EC3 S235 M_c,Rd = 628.4 cm3 * 235 MPa = 147.67 kN·m -> ratio = 0.305
             await call(client, "robot_add_steel_sections", {"range": "IPE 180..IPE 330", "dry_run": False})
@@ -62,7 +63,7 @@ async def main() -> int:
             ax_bot = rc_out["panels"]["items"][0]["maxima"]["ax_bottom_cm2_m"]["value"]
             check(ok_rc and abs(ax_bot - 2.41) / 2.41 <= 0.15, f"losa 6x6 m As_bot centro={ax_bot} cm2/m (~2.41 ±15%)")
     finally:
-        quit_robot(app)
+        quit_robot(app, om)
     return runner.summary("design_robot_test")
 
 

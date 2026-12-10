@@ -23,8 +23,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
-from tests.robot.dialog_watch import DialogWatch  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, DialogWatch, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -39,6 +38,7 @@ async def main() -> int:
     watch = DialogWatch().start()
 
     async with Client(server_params()) as client:
+        await wait_ready(client)
         print("== 1. Copiar barras de un pórtico 3 m en Z")
         ok, before_info = await call(client, "robot_get_project_info")
         ok2, cp = await call(client, "robot_copy_elements", {"bars_selection": "1to8", "dz": 3.0, "dry_run": False, "discard_results": True})

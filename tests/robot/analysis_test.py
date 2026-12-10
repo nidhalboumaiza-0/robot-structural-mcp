@@ -17,7 +17,7 @@ from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
 from robot_structural_mcp.engineering.dynamics import cantilever_first_frequency, euler_critical_load  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -31,6 +31,7 @@ async def main() -> int:
     app.Project.New(om.IRobotProjectType.I_PT_FRAME_3D)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             await call(client, "robot_add_steel_sections", {"sections": ["HEA 200"], "dry_run": False})
             # 1. Voladizo HEA 200 L = 4 m (masa propia): Iy = 3692 cm4, m ~ 42.3 kg/m
             await call(client, "robot_create_nodes", {"nodes": [{"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 4}], "dry_run": False})
@@ -75,7 +76,7 @@ async def main() -> int:
             errs = {e["check"] for e in chk["errors"]} if ok_chk else set()
             check("free_nodes" in errs and "bars_without_section" in errs, f"check_model detectó {errs}")
     finally:
-        quit_robot(app)
+        quit_robot(app, om)
     return runner.summary()
 
 

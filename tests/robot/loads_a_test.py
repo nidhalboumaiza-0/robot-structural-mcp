@@ -16,7 +16,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -30,6 +30,7 @@ async def main() -> int:
     app.Project.New(om.IRobotProjectType.I_PT_SHELL)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             await call(client, "robot_add_steel_sections", {"sections": ["HEA 200"], "dry_run": False})
             # 1. Dos vanos con 3 vigas paralelas a Y (x=0, 2, 5; y=0..4) + cladding 1-way X + q=-5 kN/m²
             await call(
@@ -110,7 +111,7 @@ async def main() -> int:
             fy_tot = abs(hr["totals"][0]["sum_fy_kn"]) if ok_hr and hr.get("totals") else 0.0
             check(abs(fy_tot - 20.0) <= 0.4, f"empuje hidrostático parcial = {fy_tot:.2f} kN/m (esperado 20.0 ± 2%)")
     finally:
-        quit_robot(app)
+        quit_robot(app, om)
     return runner.summary()
 
 

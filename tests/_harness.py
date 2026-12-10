@@ -13,9 +13,42 @@ from typing import Any
 from mcp import Client, StdioServerParameters
 
 from robot_structural_mcp.core import connection as rc
+from tests.robot.dialog_watch import DialogWatch
 
 ROOT = Path(__file__).resolve().parent.parent
 FIXTURE_SCRIPT = ROOT / "tests" / "robot" / "make_fixture.py"
+
+__all__ = [
+    "CheckRecorder",
+    "DialogWatch",
+    "FIXTURE_SCRIPT",
+    "FakeEnumVal",
+    "ToolErrorDict",
+    "call",
+    "call_tool",
+    "open_robot",
+    "quit_robot",
+    "server_params",
+    "wait_ready",
+    "with_mock",
+]
+
+
+class ToolErrorDict(dict):
+    """Error de herramienta serializado como dict seguro: str() da el mensaje y [] no lanza TypeError."""
+
+    def __init__(self, message: str = "") -> None:
+        super().__init__({"error": message} if message else {})
+        self._message = message
+
+    def __str__(self) -> str:
+        return self._message
+
+    def __bool__(self) -> bool:
+        return False
+
+    def __missing__(self, _key: object) -> Any:
+        return ToolErrorDict()
 
 
 class FakeEnumVal:
@@ -64,14 +97,43 @@ def with_mock(fake_om: Any, app: Any, fn: Any, *, local_app_data: Path | None = 
                 os.environ["LOCALAPPDATA"] = old_env
 
 
-async def call(client: Client, name: str, args: dict[str, Any] | None = None) -> tuple[bool, Any]:
-    """Invoca una herramienta vía cliente MCP stdio y devuelve `(ok, datos_o_texto)`."""
+async def call(
+    client: Client, name: str, args: dict[str, Any] | None = None, *, check_fn: Any = None
+) -> tuple[bool, Any]:
+    """Invoca una herramienta vía cliente MCP stdio y devuelve `(ok, datos_o_ToolErrorDict)`."""
     result = await client.call_tool(name, args or {})
     text = "".join(getattr(block, "text", "") for block in result.content)
+    if result.is_error:
+        err = ToolErrorDict(text)
+        if check_fn is not None:
+            check_fn(False, f"{name}: {text}")
+        return False, err
     try:
-        return not result.is_error, json.loads(text)
+        return True, json.loads(text)
     except ValueError:
-        return not result.is_error, text
+        err = ToolErrorDict(text)
+        if check_fn is not None:
+            check_fn(False, f"{name}: {text}")
+        return False, err
+
+
+async def wait_ready(client: Client, *, timeout_s: float = 120.0, require_project: bool = False) -> dict[str, Any]:
+    """Espera sondeando `robot_health` hasta que Robot responda y no esté arrancando (máx. 120 s)."""
+    deadline = time.monotonic() + timeout_s
+    last: Any = None
+    while True:
+        ok, data = await call(client, "robot_health")
+        last = data
+        hint = str(data.get("hint", "")).lower() if isinstance(data, dict) else str(data).lower()
+        starting = "todavía está arrancando" in hint or "todavia esta arrancando" in hint
+        ready_flag = data.get("ready") is not False if isinstance(data, dict) else False
+        has_ver = isinstance(data, dict) and bool(data.get("robot_running")) and "robot_version" in data
+        proj_ok = (not require_project) or (isinstance(data, dict) and bool(data.get("project_active")))
+        if ok and has_ver and ready_flag and not starting and proj_ok:
+            return data
+        if time.monotonic() >= deadline:
+            raise TimeoutError(f"Robot no quedó listo en {timeout_s:.0f} s (último estado: {last})")
+        await asyncio.sleep(2.0)
 
 
 def server_params(env: dict[str, str] | None = None) -> StdioServerParameters:

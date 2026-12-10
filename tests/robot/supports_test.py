@@ -17,7 +17,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -31,6 +31,7 @@ async def main() -> int:
     app.Project.New(om.IRobotProjectType.I_PT_SHELL)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             # 1. Pilar con resorte KZ = 10000 kN/m y carga P = 100 kN -> UZ = F/k = 10 mm
             await call(client, "robot_add_steel_sections", {"sections": ["HEA 200"], "dry_run": False})
             await call(client, "robot_create_nodes", {"nodes": [{"x": 0, "y": 0, "z": 0}, {"x": 0, "y": 0, "z": 3}], "dry_run": False})
@@ -68,7 +69,7 @@ async def main() -> int:
             ok_n, nlist = await call(client, "robot_list_nodes", {"selection": "3"})
             check(ok_n and nlist["items"][0].get("support") is None, f"nudo 3 sin apoyo tras retirar: {nlist}")
     finally:
-        quit_robot(app)
+        quit_robot(app, om)
     return runner.summary()
 
 

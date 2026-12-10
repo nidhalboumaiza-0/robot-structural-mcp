@@ -22,7 +22,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
+from tests._harness import CheckRecorder, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -35,6 +35,7 @@ async def main() -> int:  # noqa: C901
     app = open_robot(om, interactive=1, wait_ready=True)
     try:
         async with Client(server_params()) as client:
+            await wait_ready(client)
             ok, out = await call(client, "robot_new_project", {"structure_type": "FRAME_3D", "dry_run": False, "discard_current": True})
             check(ok, "proyecto FRAME_3D creado")
 

@@ -24,8 +24,7 @@ import clr  # noqa: E402
 from mcp import Client  # noqa: E402
 
 from robot_structural_mcp.core import connection as rc  # noqa: E402
-from tests._harness import FIXTURE_SCRIPT, CheckRecorder, call, open_robot, quit_robot, server_params  # noqa: E402
-from tests.robot.dialog_watch import DialogWatch  # noqa: E402
+from tests._harness import FIXTURE_SCRIPT, CheckRecorder, DialogWatch, call, open_robot, quit_robot, server_params, wait_ready  # noqa: E402
 
 clr.AddReference(rc.interop_path())
 import RobotOM as om  # type: ignore[import-not-found]  # noqa: E402
@@ -48,6 +47,7 @@ async def main() -> int:
 
     watch = DialogWatch().start()
     async with Client(server_params()) as client:
+        await wait_ready(client)
         print("== 1. robot_get_preferences y robot_set_preferences")
         ok, prefs = await call(client, "robot_get_preferences")
         check(ok and "display_units" in prefs and "codes" in prefs, "robot_get_preferences devuelve unidades y normas")
