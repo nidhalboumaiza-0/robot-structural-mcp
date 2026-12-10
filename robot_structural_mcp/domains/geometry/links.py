@@ -34,12 +34,12 @@ def _resolve_dofs(preset: Literal["rigid"] | None, dofs: list[DofName] | None) -
 def _set_dof_flags(data: Any, active_dofs: tuple[DofName, ...], iface_name: str, hint: str) -> None:
     def _write() -> None:
         active = set(active_dofs)
-        data.UX = "UX" in active  # API: unverified
-        data.UY = "UY" in active  # API: unverified
-        data.UZ = "UZ" in active  # API: unverified
-        data.RX = "RX" in active  # API: unverified
-        data.RY = "RY" in active  # API: unverified
-        data.RZ = "RZ" in active  # API: unverified
+        data.UX = "UX" in active
+        data.UY = "UY" in active
+        data.UZ = "UZ" in active
+        data.RX = "RX" in active
+        data.RY = "RY" in active
+        data.RZ = "RZ" in active
 
     unverified(f"{iface_name}.UX..RZ", _write, hint)
 
@@ -47,12 +47,12 @@ def _set_dof_flags(data: Any, active_dofs: tuple[DofName, ...], iface_name: str,
 def _read_dof_flags(data: Any, iface_name: str, hint: str) -> list[str]:
     def _read() -> list[str]:
         flags = (
-            ("UX", bool(data.UX)),  # API: unverified
-            ("UY", bool(data.UY)),  # API: unverified
-            ("UZ", bool(data.UZ)),  # API: unverified
-            ("RX", bool(data.RX)),  # API: unverified
-            ("RY", bool(data.RY)),  # API: unverified
-            ("RZ", bool(data.RZ)),  # API: unverified
+            ("UX", bool(data.UX)),
+            ("UY", bool(data.UY)),
+            ("UZ", bool(data.UZ)),
+            ("RX", bool(data.RX)),
+            ("RY", bool(data.RY)),
+            ("RZ", bool(data.RZ)),
         )
         return [name for name, val in flags if val]
 
@@ -70,14 +70,14 @@ def _read_rigid_links_list(s: Session) -> list[dict[str, Any]]:
     om = s.om
     labels = s.structure.Labels
     lt_rl = om.IRobotLabelType.I_LT_NODE_RIGID_LINK
-    srv = unverified("IRobotNodeServer.RigidLinks", lambda: s.structure.Nodes.RigidLinks, _RLINK_HINT)  # API: unverified
-    count = int(unverified("IRobotNodeRigidLinkServer.Count", lambda: srv.Count, _RLINK_HINT))  # API: unverified
+    srv = unverified("IRobotNodeServer.RigidLinks", lambda: s.structure.Nodes.RigidLinks, _RLINK_HINT)
+    count = int(unverified("IRobotNodeRigidLinkServer.Count", lambda: srv.Count, _RLINK_HINT))
     items: list[dict[str, Any]] = []
     for i in range(1, count + 1):
-        defn = unverified("IRobotNodeRigidLinkServer.Get", lambda idx=i: srv.Get(idx), _RLINK_HINT)  # API: unverified
-        master = int(unverified("IRobotNodeRigidLinkDef.Master", lambda d=defn: d.Master, _RLINK_HINT))  # API: unverified
-        slaves_txt = str(unverified("IRobotNodeRigidLinkDef.Slaves", lambda d=defn: d.Slaves, _RLINK_HINT))  # API: unverified
-        lbl_name = str(unverified("IRobotNodeRigidLinkDef.LabelName", lambda d=defn: d.LabelName, _RLINK_HINT))  # API: unverified
+        defn = unverified("IRobotNodeRigidLinkServer.Get", lambda idx=i: srv.Get(idx), _RLINK_HINT)
+        master = int(unverified("IRobotNodeRigidLinkDef.Master", lambda d=defn: d.Master, _RLINK_HINT))
+        slaves_txt = str(unverified("IRobotNodeRigidLinkDef.Slaves", lambda d=defn: d.Slaves, _RLINK_HINT))
+        lbl_name = str(unverified("IRobotNodeRigidLinkDef.LabelName", lambda d=defn: d.LabelName, _RLINK_HINT))
         entry: dict[str, Any] = {
             "index": i,
             "master_node": master,
@@ -145,8 +145,8 @@ def _work_create_rigid_link(
         lbl = labels.Get(lt_rl, chosen_label) if labels.Exist(lt_rl, chosen_label) else labels.Create(lt_rl, chosen_label)
         _set_dof_flags(om.IRobotNodeRigidLinkData(lbl.Data), chosen_dofs, "IRobotNodeRigidLinkData", _RLINK_HINT)
         labels.Store(lbl)
-        srv = unverified("IRobotNodeServer.RigidLinks", lambda: s.structure.Nodes.RigidLinks, _RLINK_HINT)  # API: unverified
-        unverified("IRobotNodeRigidLinkServer.Set", lambda: srv.Set(master, slaves_text, chosen_label), _RLINK_HINT)  # API: unverified
+        srv = unverified("IRobotNodeServer.RigidLinks", lambda: s.structure.Nodes.RigidLinks, _RLINK_HINT)
+        unverified("IRobotNodeRigidLinkServer.Set", lambda: srv.Set(master, slaves_text, chosen_label), _RLINK_HINT)
         links_now = _read_rigid_links_list(s)
         found = next((row for row in links_now if row["master_node"] == master), None)
         if found is None or not set(unique_slaves).issubset(set(found["slave_nodes"])):
@@ -156,11 +156,11 @@ def _work_create_rigid_link(
     def rollback() -> list[str]:
         reverted: list[str] = []
         if not had_master:
-            srv = unverified("IRobotNodeServer.RigidLinks", lambda: s.structure.Nodes.RigidLinks, _RLINK_HINT)  # API: unverified
+            srv = unverified("IRobotNodeServer.RigidLinks", lambda: s.structure.Nodes.RigidLinks, _RLINK_HINT)
             unverified("IRobotNodeRigidLinkServer.Delete", lambda: srv.Delete(master), _RLINK_HINT)  # API: unverified
             reverted.append(f"rigid_link:{master}")
         if not had_label and labels.Exist(lt_rl, chosen_label):
-            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_rl, chosen_label), _RLINK_HINT)  # API: unverified
+            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_rl, chosen_label), _RLINK_HINT)
             reverted.append(f"label:{chosen_label}")
         return reverted
 
@@ -193,14 +193,14 @@ def _read_compatibilities_list(s: Session) -> list[dict[str, Any]]:
     om = s.om
     labels = s.structure.Labels
     lt_cp = om.IRobotLabelType.I_LT_NODE_COMPATIBILITY
-    srv = unverified("IRobotNodeServer.CompatibleNodes", lambda: s.structure.Nodes.CompatibleNodes, _COMP_HINT)  # API: unverified
-    count = int(unverified("IRobotNodeCompatibilityServer.Count", lambda: srv.Count, _COMP_HINT))  # API: unverified
+    srv = unverified("IRobotNodeServer.CompatibleNodes", lambda: s.structure.Nodes.CompatibleNodes, _COMP_HINT)
+    count = int(unverified("IRobotNodeCompatibilityServer.Count", lambda: srv.Count, _COMP_HINT))
     items: list[dict[str, Any]] = []
     for i in range(1, count + 1):
-        defn = unverified("IRobotNodeCompatibilityServer.Get", lambda idx=i: srv.Get(idx), _COMP_HINT)  # API: unverified
-        main_n = int(unverified("IRobotNodeCompatibilityDef.Main", lambda d=defn: d.Main, _COMP_HINT))  # API: unverified
-        comp_n = int(unverified("IRobotNodeCompatibilityDef.Compatible", lambda d=defn: d.Compatible, _COMP_HINT))  # API: unverified
-        lbl_name = str(unverified("IRobotNodeCompatibilityDef.LabelName", lambda d=defn: d.LabelName, _COMP_HINT))  # API: unverified
+        defn = unverified("IRobotNodeCompatibilityServer.Get", lambda idx=i: srv.Get(idx), _COMP_HINT)
+        main_n = int(unverified("IRobotNodeCompatibilityDef.Main", lambda d=defn: d.Main, _COMP_HINT))
+        comp_n = int(unverified("IRobotNodeCompatibilityDef.Compatible", lambda d=defn: d.Compatible, _COMP_HINT))
+        lbl_name = str(unverified("IRobotNodeCompatibilityDef.LabelName", lambda d=defn: d.LabelName, _COMP_HINT))
         entry: dict[str, Any] = {"index": i, "main_node": main_n, "compatible_node": comp_n, "label": lbl_name}
         if lbl_name and labels.Exist(lt_cp, lbl_name):
             cdata = om.IRobotNodeCompatibilityData(labels.Get(lt_cp, lbl_name).Data)
@@ -230,7 +230,7 @@ def _work_create_node_compatibility(
         raise ToolError("main_node y compatible_node deben ser nudos distintos.")
     _ensure_nodes_exist(s, [main_node, compatible_node])
     chosen_dofs = _resolve_dofs(None, dofs)
-    srv = unverified("IRobotNodeServer.CompatibleNodes", lambda: s.structure.Nodes.CompatibleNodes, _COMP_HINT)  # API: unverified
+    srv = unverified("IRobotNodeServer.CompatibleNodes", lambda: s.structure.Nodes.CompatibleNodes, _COMP_HINT)
     existing = _read_compatibilities_list(s)
     chosen_label = label_name.strip() if label_name else f"MCP_COMP_{'_'.join(chosen_dofs)}"
     had_pair = any(r["main_node"] == main_node and r["compatible_node"] == compatible_node for r in existing)
@@ -244,7 +244,7 @@ def _work_create_node_compatibility(
         lbl = labels.Get(lt_cp, chosen_label) if labels.Exist(lt_cp, chosen_label) else labels.Create(lt_cp, chosen_label)
         _set_dof_flags(om.IRobotNodeCompatibilityData(lbl.Data), chosen_dofs, "IRobotNodeCompatibilityData", _COMP_HINT)
         labels.Store(lbl)
-        unverified("IRobotNodeCompatibilityServer.Set", lambda: srv.Set(main_node, compatible_node, chosen_label), _COMP_HINT)  # API: unverified
+        unverified("IRobotNodeCompatibilityServer.Set", lambda: srv.Set(main_node, compatible_node, chosen_label), _COMP_HINT)
         after = next(
             (r for r in _read_compatibilities_list(s) if r["main_node"] == main_node and r["compatible_node"] == compatible_node),
             None,
@@ -259,7 +259,7 @@ def _work_create_node_compatibility(
             unverified("IRobotNodeCompatibilityServer.Delete", lambda: srv.Delete(main_node, compatible_node), _COMP_HINT)  # API: unverified
             reverted.append(f"compat:{main_node}-{compatible_node}")
         if not had_label and labels.Exist(lt_cp, chosen_label):
-            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_cp, chosen_label), _COMP_HINT)  # API: unverified
+            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_cp, chosen_label), _COMP_HINT)
             reverted.append(f"label:{chosen_label}")
         return reverted
 

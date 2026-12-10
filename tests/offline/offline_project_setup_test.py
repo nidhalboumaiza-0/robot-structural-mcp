@@ -39,7 +39,7 @@ class FakeOM:
             "I_LT_PANEL_THICKNESS": "I_LT_PANEL_THICKNESS",
         }
     )
-    IRobotDatabaseType = FakeEnumType({"I_DT_SECTIONS": 1, "I_DT_MATERIALS": 2})
+    IRobotDatabaseType = FakeEnumType({"I_DT_SECTIONS": 1})
     IRobotCodeType = FakeEnumType(
         {
             "I_CT_STEEL_STRUCTURES": 0,
@@ -90,6 +90,10 @@ class FakeOM:
 
     @staticmethod
     def IRobotThicknessData(obj: Any) -> Any:
+        return obj
+
+    @staticmethod
+    def IRobotMaterialDatabase(obj: Any) -> Any:
         return obj
 
 
@@ -226,6 +230,10 @@ class FakeDbEntry:
     def __init__(self, name: str) -> None:
         self.Name = name
 
+    def Load(self, name: str) -> int:
+        self.Name = name
+        return 1
+
 
 class FakeDbList:
     def __init__(self, names: list[str]) -> None:
@@ -274,9 +282,7 @@ class FakePreferences:
         return True
 
     def SetCurrentDatabase(self, dt: int, name: str) -> None:
-        if int(dt) == 2:
-            self.Materials = FakeDbEntry(name)
-        elif int(dt) == 1 and name in self.SectionsActive.names:
+        if int(dt) == 1 and name in self.SectionsActive.names:
             self.SectionsActive.names.remove(name)
             self.SectionsActive.names.insert(0, name)
 

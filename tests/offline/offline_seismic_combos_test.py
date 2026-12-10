@@ -161,7 +161,7 @@ def _build_mock(tmpdir: Path, *, with_cmb_api: bool = True, fail_generate: bool 
                 else:
                     selected_types.discard(str(t))
 
-            self.GenerationParams = FakeObj(
+            self.Params = FakeObj(
                 Simplified=False,
                 GenType=0,
                 SelectCombinationType=_sel,
@@ -219,7 +219,7 @@ def _build_mock(tmpdir: Path, *, with_cmb_api: bool = True, fail_generate: bool 
 
     cases_srv = _CasesSrv()
     if with_cmb_api:
-        cases_srv.CodeCombinations = _CodeCmb()  # type: ignore[attr-defined]
+        cases_srv.CodeCmbEngine = _CodeCmb()  # type: ignore[attr-defined]
 
     class _Reactions:
         @staticmethod
@@ -327,7 +327,7 @@ def run() -> int:
             _call(srv, om_no, app_no, "robot_generate_code_combinations", {"dry_run": False})
             raise AssertionError("Esperado ToolError de API unverified")
         except Exception as exc:
-            ok("IRobotCaseServer.CodeCombinations" in str(exc) and "robot_create_combinations" in str(exc), "core.api.unverified da mensaje claro y apunta a robot_create_combinations")
+            ok("IRobotCaseServer.CodeCmbEngine" in str(exc) and "robot_create_combinations" in str(exc), "core.api.unverified da mensaje claro y apunta a robot_create_combinations")
 
         ro_names = {t.name for t in srv_ro._tool_manager.list_tools()}
         rw_names = {t.name for t in srv._tool_manager.list_tools()}

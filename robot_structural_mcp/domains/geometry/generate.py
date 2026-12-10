@@ -113,9 +113,9 @@ def _create_panel_item(s: Session, item: dict[str, Any], created_panels: list[in
     pobj = om.IRobotObjObject(srv.Get(pid))
     member = "I_OST_WALL" if item["role"] == "wall" else "I_OST_SLAB"
     pobj.StructuralType = unverified(
-        f"IRobotObjectStructuralType.{member}", lambda m=member: getattr(om.IRobotObjectStructuralType, m), _GEN_HINT  # API: unverified
+        f"IRobotObjectStructuralType.{member}", lambda m=member: getattr(om.IRobotObjectStructuralType, m), _GEN_HINT
     )
-    unverified("IRobotObjObject.Main.Attribs.Meshed", lambda: setattr(pobj.Main.Attribs, "Meshed", 1), _GEN_HINT)  # API: unverified
+    unverified("IRobotObjObject.Main.Attribs.Meshed", lambda: setattr(pobj.Main.Attribs, "Meshed", 1), _GEN_HINT)
     pobj.SetLabel(lt_thk, item["thickness"])
     pobj.Initialize()
     pobj.Update()

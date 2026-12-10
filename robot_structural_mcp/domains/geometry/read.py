@@ -110,12 +110,12 @@ async def robot_list_bars(
 
 def _panel_mesh_size(panel: Any) -> float | None:
     hint = "Consulta la malla del panel manualmente en Robot."
-    is_meshed = int(unverified("IRobotObjObject.Main.Attribs.Meshed", lambda: panel.Main.Attribs.Meshed, hint))  # API: unverified
+    is_meshed = int(unverified("IRobotObjObject.Main.Attribs.Meshed", lambda: panel.Main.Attribs.Meshed, hint))
     if not is_meshed:
         return None
-    params = unverified("IRobotObjMesh.Params", lambda: panel.Mesh.Params, hint)  # API: unverified
-    surf = unverified("IRobotMeshParams.SurfaceParams", lambda: params.SurfaceParams, hint)  # API: unverified
-    size = float(unverified("IRobotMeshGeneration.ElementSize", lambda: surf.Generation.ElementSize, hint))  # API: unverified
+    params = unverified("IRobotObjMesh.Params", lambda: panel.Mesh.Params, hint)
+    surf = unverified("IRobotMeshParams.SurfaceParams", lambda: params.SurfaceParams, hint)
+    size = float(unverified("IRobotMeshGeneration.ElementSize", lambda: surf.Generation.ElementSize, hint))
     return num(size, 4) if size > 0 else None
 
 

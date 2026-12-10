@@ -21,18 +21,18 @@ def rdim_steel_server(s: Session) -> Any:
     """Obtiene la extensión RDimServer en modo acero usando el código activo en preferencias."""
     srv = unverified(
         "IRobotAppKernel.GetExtension('RDimServer')",
-        lambda: s.om.IRDimServer(s.app.Kernel.GetExtension("RDimServer")),  # API: unverified
+        lambda: s.om.IRDimServer(s.app.Kernel.GetExtension("RDimServer")),
         _STEEL_HINT,
     )
-    mode = unverified("IRDimServerMode.I_DSM_STEEL", lambda: s.om.IRDimServerMode.I_DSM_STEEL, _STEEL_HINT)  # API: unverified
+    mode = unverified("IRDimServerMode.I_DSM_STEEL", lambda: s.om.IRDimServerMode.I_DSM_STEEL, _STEEL_HINT)
     srv.Mode = mode
     return srv
 
 
 def active_steel_code(s: Session) -> str | None:
     try:
-        ct = unverified("IRobotCodeType.I_CT_STEEL_STRUCTURES", lambda: s.om.IRobotCodeType.I_CT_STEEL_STRUCTURES, _STEEL_HINT)  # API: unverified
-        val = unverified("IRobotProjectPreferences.GetActiveCode", lambda: s.project.Preferences.GetActiveCode(ct), _STEEL_HINT)  # API: unverified
+        ct = unverified("IRobotCodeType.I_CT_STEEL_STRUCTURES", lambda: s.om.IRobotCodeType.I_CT_STEEL_STRUCTURES, _STEEL_HINT)
+        val = unverified("IRobotProjectPreferences.GetActiveCode", lambda: s.project.Preferences.GetActiveCode(ct), _STEEL_HINT)
         return str(val) if val else None
     except Exception:
         return None
@@ -55,26 +55,26 @@ def _configure_member_data(
     """Configura longitudes de pandeo, pandeo lateral y flecha límite sobre IRDimMembDefData."""
     om = s.om
     notes: list[str] = []
-    ldt = getattr(om, "IRDimMembDefLengthDataType", None)  # API: unverified
+    ldt = getattr(om, "IRDimMembDefLengthDataType", None)
     if buckling_length_y_m is not None and ldt is not None:
-        ly_t = unverified("IRDimMembDefLengthDataType.I_DMDLDT_LENGTH_Y", lambda: ldt.I_DMDLDT_LENGTH_Y, _STEEL_HINT)  # API: unverified
-        unverified("IRDimMembDefData.SetLengthYZUV", lambda: data.SetLengthYZUV(ly_t, float(buckling_length_y_m)), _STEEL_HINT)  # API: unverified
+        ly_t = unverified("IRDimMembDefLengthDataType.I_DMDLDT_LENGTH_Y", lambda: ldt.I_DMDLDT_LENGTH_Y, _STEEL_HINT)
+        unverified("IRDimMembDefData.SetLengthYZUV", lambda: data.SetLengthYZUV(ly_t, float(buckling_length_y_m)), _STEEL_HINT)
     if buckling_length_z_m is not None and ldt is not None:
-        lz_t = unverified("IRDimMembDefLengthDataType.I_DMDLDT_LENGTH_Z", lambda: ldt.I_DMDLDT_LENGTH_Z, _STEEL_HINT)  # API: unverified
-        unverified("IRDimMembDefData.SetLengthYZUV", lambda: data.SetLengthYZUV(lz_t, float(buckling_length_z_m)), _STEEL_HINT)  # API: unverified
+        lz_t = unverified("IRDimMembDefLengthDataType.I_DMDLDT_LENGTH_Z", lambda: ldt.I_DMDLDT_LENGTH_Z, _STEEL_HINT)
+        unverified("IRDimMembDefData.SetLengthYZUV", lambda: data.SetLengthYZUV(lz_t, float(buckling_length_z_m)), _STEEL_HINT)
 
-    ddt = getattr(om, "IRDimMembDefDeflDataType", None)  # API: unverified
+    ddt = getattr(om, "IRDimMembDefDeflDataType", None)
     if ddt is not None and (deflection_limit_y_ratio is not None or deflection_limit_z_ratio is not None):
         for attr, ratio in (("I_DMDDDT_DEFL_Y", deflection_limit_y_ratio), ("I_DMDDDT_DEFL_Z", deflection_limit_z_ratio)):
             if ratio is not None:
-                dt = unverified(f"IRDimMembDefDeflDataType.{attr}", lambda a=attr: getattr(ddt, a), _STEEL_HINT)  # API: unverified
+                dt = unverified(f"IRDimMembDefDeflDataType.{attr}", lambda a=attr: getattr(ddt, a), _STEEL_HINT)
                 setter = getattr(data, "SetDeflYZ", None) or getattr(data, "SetDeflectionYZ", None)  # API: unverified
                 if setter is not None:
                     unverified("IRDimMembDefData.SetDeflYZ", lambda fn=setter, d=dt, r=ratio: fn(d, float(r)), _STEEL_HINT)  # API: unverified
                 else:
                     notes.append(f"La API no expone SetDeflYZ para {attr}; ajusta L/{ratio:.0f} manualmente.")
 
-    cp = getattr(data, "CodeParams", None)  # API: unverified
+    cp = getattr(data, "CodeParams", None)
     if cp is not None:
         for attr, val in (
             ("BuckLengthCoeffY", buckling_coef_y),
@@ -86,7 +86,7 @@ def _configure_member_data(
             if val is not None and hasattr(cp, attr):
                 setattr(cp, attr, val)
         try:
-            data.CodeParams = cp  # API: unverified
+            data.CodeParams = cp
         except Exception as exc:
             notes.append(f"No se pudo reescribir CodeParams: {exc}")
     elif any(x is not None for x in (buckling_coef_y, buckling_coef_z, ltb_enabled)):
@@ -95,7 +95,7 @@ def _configure_member_data(
 
 
 def _read_member_type(s: Session, name: str) -> dict[str, Any]:
-    lt = unverified("IRobotLabelType.I_LT_MEMBER_TYPE", lambda: s.om.IRobotLabelType.I_LT_MEMBER_TYPE, _STEEL_HINT)  # API: unverified
+    lt = unverified("IRobotLabelType.I_LT_MEMBER_TYPE", lambda: s.om.IRobotLabelType.I_LT_MEMBER_TYPE, _STEEL_HINT)
     lbl = s.structure.Labels.Get(lt, name)
     data = getattr(lbl, "Data", None)
     cp = getattr(data, "CodeParams", None)
@@ -135,7 +135,7 @@ def _work_define_steel_member_type(
     dry_run: bool,
     discard_results: bool,
 ) -> dict[str, Any]:
-    lt = unverified("IRobotLabelType.I_LT_MEMBER_TYPE", lambda: s.om.IRobotLabelType.I_LT_MEMBER_TYPE, _STEEL_HINT)  # API: unverified
+    lt = unverified("IRobotLabelType.I_LT_MEMBER_TYPE", lambda: s.om.IRobotLabelType.I_LT_MEMBER_TYPE, _STEEL_HINT)
     labels = s.structure.Labels
     existed = bool(labels.Exist(lt, name))
     if existed and not overwrite:
@@ -167,7 +167,7 @@ def _work_define_steel_member_type(
 
     def apply() -> dict[str, Any]:
         lbl = labels.Get(lt, name) if existed else labels.Create(lt, name)
-        data = s.om.IRDimMembDefData(lbl.Data) if hasattr(s.om, "IRDimMembDefData") else lbl.Data  # API: unverified
+        data = s.om.IRDimMembDefData(lbl.Data) if hasattr(s.om, "IRDimMembDefData") else lbl.Data
         notes = _configure_member_data(
             s,
             data,
@@ -199,7 +199,7 @@ def _work_define_steel_member_type(
                 reverted.append(bid)
         if not existed:
             try:
-                labels.Delete(lt, name)  # API: unverified
+                labels.Delete(lt, name)
                 reverted.append(name)
             except Exception:
                 pass
@@ -247,19 +247,19 @@ def _work_create_steel_design_group(
     def apply() -> dict[str, Any]:
         grp = gs.Get(group_no) if existed else gs.New(0, group_no)
         if hasattr(grp, "Name"):
-            grp.Name = grp_name  # API: unverified
+            grp.Name = grp_name
         if hasattr(grp, "SetMembList"):
-            st = s.om.IRDimStream(rdm.Connection.GetStream())  # API: unverified
+            st = s.om.IRDimStream(rdm.Connection.GetStream())
             st.Clear()
             st.WriteText(" ".join(str(b) for b in bar_ids))
-            grp.SetMembList(st)  # API: unverified
+            grp.SetMembList(st)
         if hasattr(grp, "SetProfsList"):
-            st_p = s.om.IRDimStream(rdm.Connection.GetStream())  # API: unverified
+            st_p = s.om.IRDimStream(rdm.Connection.GetStream())
             st_p.Clear()
             st_p.WriteText(";".join(fam_list))
             grp.SetProfsList(st_p)  # API: unverified
         if material and hasattr(grp, "Material"):
-            grp.Material = material  # API: unverified
+            grp.Material = material
         gs.Save(grp)
         saved_grp = gs.Get(group_no)
         readback = {"group_no": group_no, "name": str(getattr(saved_grp, "Name", grp_name)), "bars": bar_ids, "sections_family": fam_list}

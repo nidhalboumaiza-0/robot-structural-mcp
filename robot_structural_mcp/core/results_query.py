@@ -80,22 +80,22 @@ def quantity_units(quantities: list[str]) -> dict[str, str]:
 
 def _row_meta(row: Any, rpt: Any, obj_type: str) -> tuple[int, int, float | None]:
     if obj_type == "bars":
-        p_bar = unverified("IRobotResultParamType.I_RPT_BAR", lambda: int(rpt.I_RPT_BAR), _QUERY_HINT)  # API: unverified
-        obj_id = int(unverified("IRobotResultRow.GetParam", lambda: row.GetParam(p_bar), _QUERY_HINT))  # API: unverified
+        p_bar = unverified("IRobotResultParamType.I_RPT_BAR", lambda: int(rpt.I_RPT_BAR), _QUERY_HINT)
+        obj_id = int(unverified("IRobotResultRow.GetParam", lambda: row.GetParam(p_bar), _QUERY_HINT))
         pos_fn = getattr(rpt, "I_RPT_POSITION", None)  # API: unverified
         pos = (
-            float(unverified("IRobotResultRow.GetParam", lambda: row.GetParam(int(pos_fn)), _QUERY_HINT))  # API: unverified
+            float(unverified("IRobotResultRow.GetParam", lambda: row.GetParam(int(pos_fn)), _QUERY_HINT))
             if pos_fn is not None
             else None
         )
     else:
-        p_node = unverified("IRobotResultParamType.I_RPT_NODE", lambda: int(rpt.I_RPT_NODE), _QUERY_HINT)  # API: unverified
-        obj_id = int(unverified("IRobotResultRow.GetParam", lambda: row.GetParam(p_node), _QUERY_HINT))  # API: unverified
+        p_node = unverified("IRobotResultParamType.I_RPT_NODE", lambda: int(rpt.I_RPT_NODE), _QUERY_HINT)
+        obj_id = int(unverified("IRobotResultRow.GetParam", lambda: row.GetParam(p_node), _QUERY_HINT))
         pos = None
     case_param = getattr(rpt, "I_RPT_CASE", None) or getattr(rpt, "I_RPT_LOAD_CASE", None)  # API: unverified
     if case_param is None:
         raise ToolError(f"Esta versión de Robot no expone IRobotResultParamType.I_RPT_CASE en la API. {_QUERY_HINT}")
-    case_id = int(unverified("IRobotResultRow.GetParam", lambda: row.GetParam(int(case_param)), _QUERY_HINT))  # API: unverified
+    case_id = int(unverified("IRobotResultRow.GetParam", lambda: row.GetParam(int(case_param)), _QUERY_HINT))
     return obj_id, case_id, num(pos, 4) if pos is not None else None
 
 
@@ -115,22 +115,21 @@ def _try_native_query(
     try:
         ct_qp = unverified(
             "IRobotComponentType.I_CT_RESULT_QUERY_PARAMS",
-            lambda: om.IRobotComponentType.I_CT_RESULT_QUERY_PARAMS,  # API: unverified
+            lambda: om.IRobotComponentType.I_CT_RESULT_QUERY_PARAMS,
             _QUERY_HINT,
         )
         qp = unverified(
             "IRobotResultQueryParams",
-            lambda: om.IRobotResultQueryParams(s.app.CmpntFactory.Create(ct_qp)),  # API: unverified
+            lambda: om.IRobotResultQueryParams(s.app.CmpntFactory.Create(ct_qp)),
             _QUERY_HINT,
         )
-        ct_rs = getattr(om.IRobotComponentType, "I_CT_RESULT_ROW_SET", None)  # API: unverified
         row_set = unverified(
-            "IRobotResultRowSet",
-            lambda: om.IRobotResultRowSet(s.app.CmpntFactory.Create(ct_rs)) if ct_rs is not None else om.RobotResultRowSet(),  # API: unverified
+            "RobotResultRowSet",
+            lambda: om.RobotResultRowSet(),
             _QUERY_HINT,
         )
-        rpt = unverified("IRobotResultParamType", lambda: om.IRobotResultParamType, _QUERY_HINT)  # API: unverified
-        evt = unverified("IRobotExtremeValueType", lambda: om.IRobotExtremeValueType, _QUERY_HINT)  # API: unverified
+        rpt = unverified("IRobotResultParamType", lambda: om.IRobotResultParamType, _QUERY_HINT)
+        evt = unverified("IRobotExtremeValueType", lambda: om.IRobotExtremeValueType, _QUERY_HINT)
         rqrt = om.IRobotResultQueryReturnType
 
         target_ot = ot.I_OT_BAR if object_type == "bars" else ot.I_OT_NODE
@@ -140,7 +139,7 @@ def _try_native_query(
             case_sel.AddOne(int(cid))
         qp.Selection.Set(ot.I_OT_CASE, case_sel)
         if object_type == "bars":
-            div_param = getattr(rpt, "I_RPT_BAR_ELEMENT_DIV_COUNT", None)  # API: unverified
+            div_param = getattr(rpt, "I_RPT_BAR_ELEMENT_DIV_COUNT", None)
             if div_param is not None:
                 qp.SetParam(int(div_param), int(points))
 
@@ -148,7 +147,7 @@ def _try_native_query(
         qp.ResultIds.SetSize(len(quantities))
         for idx, q in enumerate(quantities, start=1):
             evt_name, _, scale, digits = _QUANTITY_SPECS[q]
-            evt_id = int(unverified(f"IRobotExtremeValueType.{evt_name}", lambda n=evt_name: getattr(evt, n), _QUERY_HINT))  # API: unverified
+            evt_id = int(unverified(f"IRobotExtremeValueType.{evt_name}", lambda n=evt_name: getattr(evt, n), _QUERY_HINT))
             qp.ResultIds.Set(idx, evt_id)
             id_pairs.append((q, evt_id, scale, digits))
 
@@ -156,19 +155,19 @@ def _try_native_query(
         more_code = int(rqrt.I_RQRT_MORE_AVAILABLE)
         while True:
             ret = int(s.structure.Results.Query(qp, row_set))
-            ok = bool(unverified("IRobotResultRowSet.MoveFirst", lambda: row_set.MoveFirst(), _QUERY_HINT))  # API: unverified
+            ok = bool(unverified("IRobotResultRowSet.MoveFirst", lambda: row_set.MoveFirst(), _QUERY_HINT))
             while ok:
-                cur = unverified("IRobotResultRowSet.CurrentRow", lambda: row_set.CurrentRow, _QUERY_HINT)  # API: unverified
+                cur = unverified("IRobotResultRowSet.CurrentRow", lambda: row_set.CurrentRow, _QUERY_HINT)
                 obj_id, case_id, pos = _row_meta(cur, rpt, object_type)
                 vals = {
                     q: num(
-                        float(unverified("IRobotResultRow.GetValue", lambda eid=evt_id: cur.GetValue(eid), _QUERY_HINT)) * scale,  # API: unverified
+                        float(unverified("IRobotResultRow.GetValue", lambda eid=evt_id: cur.GetValue(eid), _QUERY_HINT)) * scale,
                         digits,
                     )
                     for q, evt_id, scale, digits in id_pairs
                 }
                 rows.append({"object": obj_id, "case": case_id, "position": pos, "values": vals})
-                ok = bool(unverified("IRobotResultRowSet.MoveNext", lambda: row_set.MoveNext(), _QUERY_HINT))  # API: unverified
+                ok = bool(unverified("IRobotResultRowSet.MoveNext", lambda: row_set.MoveNext(), _QUERY_HINT))
             if ret != more_code:
                 break
         return rows

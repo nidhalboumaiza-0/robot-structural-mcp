@@ -123,7 +123,7 @@ def _set_point(om: Any, target: Any, vec: tuple[float, float, float]) -> None:
             return
         except Exception:
             pass
-    pt = unverified("RobotGeoPoint3D", lambda: om.RobotGeoPoint3D(), _SEISMIC_HINT)  # API: unverified
+    pt = unverified("RobotGeoPoint3D", lambda: om.RobotGeoPoint3D(), _SEISMIC_HINT)
     pt.Set(*vec)
     target.Direction = pt
 
@@ -150,7 +150,7 @@ def _apply_ec8(om: Any, rcase: Any, p: dict[str, Any], axis: str) -> None:
             f"IRobotSeismicAnalysisDirectionType.{dt_name}",
             lambda d=dt_name: getattr(om.IRobotSeismicAnalysisDirectionType, d),
             _SEISMIC_HINT,
-        )  # API: unverified
+        )
     _set_point(om, sp, _DIR_VECTORS[axis])
     rcase.SetAnalysisParams(sp)
 
@@ -170,7 +170,7 @@ def _apply_ps92(om: Any, rcase: Any, p: dict[str, Any], axis: str) -> None:
     sp = om.IRobotSeismicAnalysis_PS_92_2008_Params(rcase.GetAnalysisParams())
     sp.ZoneType = unverified("IRobotSeismicAnalysis_PS_92_2008_ZoneType", lambda: getattr(om.IRobotSeismicAnalysis_PS_92_2008_ZoneType, f"I_PS92_2008_ZT_{p['zone']}"), _SEISMIC_HINT)  # API: unverified
     sp.Site = unverified("IRobotSeismicAnalysis_PS_92_2008_SiteType", lambda: getattr(om.IRobotSeismicAnalysis_PS_92_2008_SiteType, f"I_PS92_2008_ST_{p['site']}"), _SEISMIC_HINT)  # API: unverified
-    sp.StructureType = unverified("IRobotSeismicAnalysis_PS_92_2008_StructureType", lambda: getattr(om.IRobotSeismicAnalysis_PS_92_2008_StructureType, str(p["structure_type"])), _SEISMIC_HINT)  # API: unverified
+    sp.StructureType = unverified("IRobotSeismicAnalysis_PS_92_2008_StructureType", lambda: getattr(om.IRobotSeismicAnalysis_PS_92_2008_StructureType, str(p["structure_type"])), _SEISMIC_HINT)
     sp.Ag = float(p["ag_g"]) * 9.81
     sp.BehaviorFactor = float(p["behavior_factor"])
     sp.Topography = float(p.get("topography", 1.0))
@@ -182,9 +182,9 @@ def _apply_spectral(om: Any, rcase: Any, p: dict[str, Any], axis: str) -> None:
     sp = om.IRobotSpectralAnalysisParams(rcase.GetAnalysisParams())
     _set_point(om, sp, _DIR_VECTORS[axis])
     spec = sp.Spectrum
-    pts_col = unverified("IRobotSpectralAnalysisSpectrum.Points", lambda: spec.Points, _SEISMIC_HINT)  # API: unverified
+    pts_col = unverified("IRobotSpectralAnalysisSpectrum.Points", lambda: spec.Points, _SEISMIC_HINT)
     for t_s, sa_g in p["points"]:
-        unverified("IRobotSpectralAnalysisPointsCollection.Add", lambda t=float(t_s), a=float(sa_g): pts_col.Add(t, a), _SEISMIC_HINT)  # API: unverified
+        unverified("IRobotSpectralAnalysisPointsCollection.Add", lambda t=float(t_s), a=float(sa_g): pts_col.Add(t, a), _SEISMIC_HINT)
     rcase.SetAnalysisParams(sp)
 
 
@@ -279,8 +279,8 @@ def _work_create_seismic_cases(
     if not directions:
         raise ToolError("Indica al menos una dirección en 'directions' (X, Y o Z).")
     dirs = list(dict.fromkeys(directions))
-    ct_seis = unverified("IRobotCodeType.I_CT_SEISMIC_LOADS", lambda: om.IRobotCodeType.I_CT_SEISMIC_LOADS, _SEISMIC_HINT)  # API: unverified
-    active_code = str(unverified("IRobotProjectPreferences.GetActiveCode", lambda: s.project.Preferences.GetActiveCode(ct_seis), _SEISMIC_HINT) or "")  # API: unverified
+    ct_seis = unverified("IRobotCodeType.I_CT_SEISMIC_LOADS", lambda: om.IRobotCodeType.I_CT_SEISMIC_LOADS, _SEISMIC_HINT)
+    active_code = str(unverified("IRobotProjectPreferences.GetActiveCode", lambda: s.project.Preferences.GetActiveCode(ct_seis), _SEISMIC_HINT) or "")
     family = _detect_seismic_family(active_code, analysis_mode)
     clean_params = _validate_code_params(family, code_params)
     table = case_table(s)
@@ -307,7 +307,7 @@ def _work_create_seismic_cases(
 
     def apply() -> dict[str, Any]:
         cat_name = "I_CAT_DYNAMIC_SPECTRAL" if family == "SPECTRAL" else "I_CAT_DYNAMIC_SEISMIC"
-        an_cat = unverified(f"IRobotCaseAnalizeType.{cat_name}", lambda: getattr(om.IRobotCaseAnalizeType, cat_name), _SEISMIC_HINT)  # API: unverified
+        an_cat = unverified(f"IRobotCaseAnalizeType.{cat_name}", lambda: getattr(om.IRobotCaseAnalizeType, cat_name), _SEISMIC_HINT)
         seis_nat = getattr(om.IRobotCaseNature, NATURES["SEISMIC"])
         modal_rcase = cases_srv.Get(m_num)
         for cnum, ax, cname in planned:

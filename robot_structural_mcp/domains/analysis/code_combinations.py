@@ -96,7 +96,7 @@ def _configure_cmb_params(om: Any, gen_params: Any, sets: list[str], generation_
     gt_enum = getattr(om, "IRobotCodeCmbGenerationType", None)
     if gt_enum is not None:
         gt_name = "I_CCGT_SIMPLIFIED" if generation_mode == "simplified" else "I_CCGT_FULL"
-        gt_val = unverified(f"IRobotCodeCmbGenerationType.{gt_name}", lambda: getattr(gt_enum, gt_name), _CMB_HINT)  # API: unverified
+        gt_val = unverified(f"IRobotCodeCmbGenerationType.{gt_name}", lambda: getattr(gt_enum, gt_name), _CMB_HINT)
         gen_params.GenType = gt_val
     cbt = om.IRobotCombinationType
     for s_key, attrs in _SET_TO_CBT.items():
@@ -129,8 +129,8 @@ def _work_generate_code_combinations(
         )
     if not valid_simple:
         raise ToolError("No hay casos simples de carga con naturaleza definida para generar combinaciones.")
-    ct_cmb = unverified("IRobotCodeType.I_CT_CODE_COMBINATIONS", lambda: om.IRobotCodeType.I_CT_CODE_COMBINATIONS, _CMB_HINT)  # API: unverified
-    active_code = str(unverified("IRobotProjectPreferences.GetActiveCode", lambda: s.project.Preferences.GetActiveCode(ct_cmb), _CMB_HINT) or "")  # API: unverified
+    ct_cmb = unverified("IRobotCodeType.I_CT_CODE_COMBINATIONS", lambda: om.IRobotCodeType.I_CT_CODE_COMBINATIONS, _CMB_HINT)
+    active_code = str(unverified("IRobotProjectPreferences.GetActiveCode", lambda: s.project.Preferences.GetActiveCode(ct_cmb), _CMB_HINT) or "")
     before_combos = _read_combinations(s)
     manual_before = [c for c in before_combos if c["kind"] == "combination"]
     code_before = [c for c in before_combos if c["kind"] == "code_combination"]
@@ -149,13 +149,13 @@ def _work_generate_code_combinations(
 
     def apply() -> dict[str, Any]:
         cases_srv = s.structure.Cases
-        cmb_srv = unverified("IRobotCaseServer.CodeCombinations", lambda: cases_srv.CodeCombinations, _CMB_HINT)  # API: unverified
+        cmb_srv = unverified("IRobotCaseServer.CodeCmbEngine", lambda: cases_srv.CodeCmbEngine, _CMB_HINT)
         if replace_existing and before_combos:
             deleted_snapshot.extend(before_combos)
             _delete_created(s, om.IRobotObjectType.I_OT_CASE, [item["number"] for item in before_combos])
-        gen_params = unverified("CodeCombinations.GenerationParams", lambda: cmb_srv.GenerationParams, _CMB_HINT)  # API: unverified
+        gen_params = unverified("IRobotCodeCombinationEngine.Params", lambda: cmb_srv.Params, _CMB_HINT)
         _configure_cmb_params(om, gen_params, uniq_sets, generation_mode)
-        unverified("CodeCombinations.Generate", lambda: cmb_srv.Generate(), _CMB_HINT)  # API: unverified
+        unverified("IRobotCodeCombinationEngine.Generate", lambda: cmb_srv.Generate(), _CMB_HINT)
         after_combos = _read_combinations(s)
         kept = 0 if replace_existing else len(manual_before)
         generated_items = [c for c in after_combos if c["number"] not in before_nums or c["kind"] == "code_combination"]

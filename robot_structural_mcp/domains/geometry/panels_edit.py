@@ -77,7 +77,7 @@ def _work_add_panel_opening(
             raise ToolError(f"Robot no creó el contorno de hueco {chosen}.")
         created.append(chosen)
         obj = om.IRobotObjObject(srv.Get(chosen))
-        unverified("IRobotObjObject.Main.Attribs.Meshed", lambda: setattr(obj.Main.Attribs, "Meshed", 0), _PANEL_HINT)  # API: unverified
+        unverified("IRobotObjObject.Main.Attribs.Meshed", lambda: setattr(obj.Main.Attribs, "Meshed", 0), _PANEL_HINT)
         obj.Initialize()
         obj.Update()
         holes = panel_openings_map(s).get(panel_number, [])
@@ -154,7 +154,7 @@ def _work_create_walls_from_storeys(
         for (x1, y1), (x2, y2) in segs
     ]
     created: list[int] = []
-    wall_type = unverified("IRobotObjectStructuralType.I_OST_WALL", lambda: om.IRobotObjectStructuralType.I_OST_WALL, _PANEL_HINT)  # API: unverified
+    wall_type = unverified("IRobotObjectStructuralType.I_OST_WALL", lambda: om.IRobotObjectStructuralType.I_OST_WALL, _PANEL_HINT)
 
     def apply() -> dict[str, Any]:
         if chosen_thk != thickness and not labels.Exist(lt_thk, chosen_thk):

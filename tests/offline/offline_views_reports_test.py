@@ -21,6 +21,7 @@ sys.path.insert(0, str(ROOT))
 
 from mcp.server.mcpserver import MCPServer  # noqa: E402
 
+from robot_structural_mcp.domains.views import capture as _cap_mod  # noqa: E402
 from robot_structural_mcp.domains.views.capture import _png_dimensions  # noqa: E402
 from robot_structural_mcp.registry import register_all  # noqa: E402
 from tests._harness import FakeEnumVal  # noqa: E402
@@ -62,7 +63,7 @@ class FakeOM:
             "I_VDRT_REACTION_FX": 8, "I_VDRT_REACTION_FY": 9, "I_VDRT_REACTION_FZ": 10,
         }
     )
-    IRobotViewDiagramSignDifferType = FakeEnumType({"I_VDSDT_DIFFERENTIATED": 1, "I_VDSDT_UNIFORM": 0})
+    IRobotViewDiagramSignDifferType = FakeEnumType({"I_VDSDT_DIFFERENTIATED": 1, "I_VDSDT_UNDIFFERENTIATED": 0})
     IRobotViewDisplayAttributes = FakeEnumType(
         {
             "I_VDA_STRUCTURE_NODE_NUMBERS": 101,
@@ -377,12 +378,16 @@ def _build_mock(
         Window=FakeObj(Handle=100),
         Project=project,
         CmpntFactory=FakeObj(Create=lambda _ct: sc_obj),
-        _clipboard_seq=lambda: clip_state["seq"],
-        _get_clipboard_text=lambda: clip_state["text"],
-        _set_clipboard_text=lambda t: clip_state.update({"text": t}),
-        _grab_clipboard_png=lambda: png_bytes or _make_png(2400, 1200),
     )
+    def _bind_hooks() -> None:
+        _cap_mod._HOOK_CLIPBOARD_SEQ = lambda: clip_state["seq"]
+        _cap_mod._HOOK_GET_CLIPBOARD_TEXT = lambda: clip_state["text"]
+        _cap_mod._HOOK_SET_CLIPBOARD_TEXT = lambda t: clip_state.update({"text": t})
+        _cap_mod._HOOK_GRAB_CLIPBOARD_PNG = lambda: png_bytes or _make_png(2400, 1200)
+
+    _bind_hooks()
     app._clip_state = clip_state
+    app._bind_hooks = _bind_hooks
     return om, app, view, tables, pe
 
 
@@ -465,6 +470,7 @@ def run() -> int:
         ok(any(np["step"] == "standard_layout" and "manual_hint_fr" in np for np in rv2["not_possible"]), "not_possible informa manual_hint_fr si falta IRobotLayoutId")
 
         print("== 9.1 robot_capture_view (PNG <= 1600 px, secuencia portapapeles, PrintEngine HTML)")
+        app._bind_hooks()
         async def _cap() -> Any:
             return await srv.call_tool("robot_capture_view", {"filename": "portico_my", "projection": "xz", "diagrams": ["MY"]})
 
@@ -500,6 +506,7 @@ def run() -> int:
         ok(pe_meta["capture_method"] == "print_engine_html" and pe_meta["width"] == 800, f"ruta no portapapeles reporta capture_method={pe_meta['capture_method']}")
 
         try:
+            app._bind_hooks()
             _with_mock(om, app, lambda: _call_tool(srv, "robot_capture_view", {"filename": "portico_my", "overwrite": False}))
             raise AssertionError("Esperado error al sobrescribir PNG sin overwrite=True")
         except Exception as exc:
@@ -617,6 +624,10 @@ def run() -> int:
         rw_names = {t.name for t in srv._tool_manager.list_tools()}
         ok(len(ro_names) >= 42 and len(rw_names) >= 106, f"conteo herramientas: read_only={len(ro_names)} (>=42), normal={len(rw_names)} (>=106)")
 
+    _cap_mod._HOOK_CLIPBOARD_SEQ = None
+    _cap_mod._HOOK_GET_CLIPBOARD_TEXT = None
+    _cap_mod._HOOK_SET_CLIPBOARD_TEXT = None
+    _cap_mod._HOOK_GRAB_CLIPBOARD_PNG = None
     print(f"offline_views_reports_test: {passed}/{passed} correctas")
     return 0
 

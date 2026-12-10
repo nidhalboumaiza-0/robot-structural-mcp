@@ -30,7 +30,10 @@ def _read_nonlinear_params(om: Any, rcase: Any) -> dict[str, Any]:
     an_type = enum_name(rcase.AnalizeType)
     out: dict[str, Any] = {"analysis_type": an_type}
     if "NONLINEAR" in an_type:
-        nl = om.IRobotNonlinearAnalysisParams(rcase.GetAnalysisParams())
+        if enum_name(rcase.Type) == "COMBINATION":
+            nl = om.IRobotNonlinearAnalysisParams(om.IRobotCaseCombination(rcase).GetAnalysisParams())
+        else:
+            nl = om.IRobotNonlinearAnalysisParams(om.IRobotSimpleCase(rcase).GetAnalysisParams())
         out.update(
             {
                 "p_delta": bool(nl.PDelta),
@@ -97,15 +100,18 @@ def _work_set_case_analysis(
             if ckind == "SIMPLE":
                 rcase.AnalizeType = cat.I_CAT_STATIC_LINEAR
             else:
-                lin_cmb = unverified("IRobotCaseAnalizeType.I_CAT_COMB", lambda: cat.I_CAT_COMB, _NL_HINT)  # API: unverified
+                lin_cmb = unverified("IRobotCaseAnalizeType.I_CAT_COMB", lambda: cat.I_CAT_COMB, _NL_HINT)
                 rcase.AnalizeType = lin_cmb
         else:
             if ckind == "SIMPLE":
                 rcase.AnalizeType = cat.I_CAT_STATIC_NONLINEAR
+                tc = om.IRobotSimpleCase(rcase)
+                nl = om.IRobotNonlinearAnalysisParams(tc.GetAnalysisParams())
             else:
-                nl_cmb = unverified("IRobotCaseAnalizeType.I_CAT_COMB_NONLINEAR", lambda: cat.I_CAT_COMB_NONLINEAR, _NL_HINT)  # API: unverified
+                nl_cmb = unverified("IRobotCaseAnalizeType.I_CAT_COMB_NONLINEAR", lambda: cat.I_CAT_COMB_NONLINEAR, _NL_HINT)
                 rcase.AnalizeType = nl_cmb
-            nl = om.IRobotNonlinearAnalysisParams(rcase.GetAnalysisParams())
+                tc = om.IRobotCaseCombination(rcase)
+                nl = om.IRobotNonlinearAnalysisParams(tc.GetAnalysisParams())
             nl.PDelta = (analysis == "p_delta") or bool(large_displacements)
             nl.Stiff = bool(large_displacements)
             nl.Algorithm = getattr(om.IRobotNonlinearAnalysisAlgorithmType, _NL_ALGOS[algorithm])
@@ -114,18 +120,29 @@ def _work_set_case_analysis(
             nl.DisplacementsRelativeCodeTolerance = float(displacement_tolerance)
             nl.ResidualForcesRelativeCodeTolerance = float(force_tolerance)
             nl.MatrixUpdateAfterEachIteration = bool(matrix_update_each_iter)
-            rcase.SetAnalysisParams(nl)
+            if ckind == "SIMPLE":
+                om.IRobotSimpleCase(rcase).SetAnalysisParams(nl)
+            else:
+                om.IRobotCaseCombination(rcase).SetAnalysisParams(nl)
         return {"after": _read_nonlinear_params(om, cases_get(s, case))}
 
     def rollback() -> list[int]:
         rcase.AnalizeType = old_analize_val
         if "p_delta" in before_state:
-            nl = om.IRobotNonlinearAnalysisParams(rcase.GetAnalysisParams())
+            if ckind == "SIMPLE":
+                tc = om.IRobotSimpleCase(rcase)
+                nl = om.IRobotNonlinearAnalysisParams(tc.GetAnalysisParams())
+            else:
+                tc = om.IRobotCaseCombination(rcase)
+                nl = om.IRobotNonlinearAnalysisParams(tc.GetAnalysisParams())
             nl.PDelta = before_state["p_delta"]
             nl.Stiff = before_state["large_displacements"]
             nl.LoadIncrementNumber = before_state["load_steps"]
             nl.MaximumIterationNumberForOneIncrement = before_state["max_iterations"]
-            rcase.SetAnalysisParams(nl)
+            if ckind == "SIMPLE":
+                om.IRobotSimpleCase(rcase).SetAnalysisParams(nl)
+            else:
+                om.IRobotCaseCombination(rcase).SetAnalysisParams(nl)
         return [case]
 
     return _execute(

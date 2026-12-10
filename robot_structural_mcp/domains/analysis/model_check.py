@@ -30,7 +30,7 @@ def _linked_node_ids(s: Session) -> set[int]:
         ("CompatibleNodes", "Main", "Compatible", True),
     ):
         try:
-            srv = unverified(f"IRobotNodeServer.{srv_attr}", lambda attr=srv_attr: getattr(nodes_srv, attr), _LINK_HINT)  # API: unverified
+            srv = unverified(f"IRobotNodeServer.{srv_attr}", lambda attr=srv_attr: getattr(nodes_srv, attr), _LINK_HINT)
             for i in range(1, int(srv.Count) + 1):
                 item = srv.Get(i)
                 linked.add(int(getattr(item, a_attr)))
@@ -55,12 +55,12 @@ def _has_any_support(s: Session, nodes: dict[int, Any], bars: dict[int, Any], pa
         if panel.HasLabel(lt.I_LT_PANEL_THICKNESS):
             try:
                 tdata = s.om.IRobotThicknessData(panel.GetLabel(lt.I_LT_PANEL_THICKNESS).Data)
-                if float(unverified("IRobotThicknessData.ElasticFoundation", lambda td=tdata: td.ElasticFoundation, _LINK_HINT)) > 0:  # API: unverified
+                if float(unverified("IRobotThicknessData.ElasticFoundation", lambda td=tdata: td.ElasticFoundation, _LINK_HINT)) > 0:
                     return True
             except Exception:
                 pass
         try:
-            edges = unverified("IRobotObjPartMain.Edges", lambda p=panel: p.Main.Edges, _LINK_HINT)  # API: unverified
+            edges = unverified("IRobotObjPartMain.Edges", lambda p=panel: p.Main.Edges, _LINK_HINT)
             for e_idx in range(1, int(edges.Count) + 1):
                 if edges.Get(e_idx).HasLabel(lt.I_LT_EDGE_SUPPORT):
                     return True

@@ -43,7 +43,7 @@ def _ground_free_thickness(s: Session, src_name: str) -> str:
     dst_td.ThicknessType = src_td.ThicknessType
     dst_td.MaterialName = str(src_td.MaterialName)
     om.IRobotThicknessHomoData(dst_td.Data).ThickConst = om.IRobotThicknessHomoData(src_td.Data).ThickConst
-    unverified("IRobotThicknessData.ElasticFoundation", lambda: setattr(dst_td, "ElasticFoundation", 0.0), _REM_HINT)  # API: unverified
+    unverified("IRobotThicknessData.ElasticFoundation", lambda: setattr(dst_td, "ElasticFoundation", 0.0), _REM_HINT)
     labels.Store(lbl)
     return dst_name
 
@@ -178,7 +178,7 @@ def _work_remove_support(
                 for lname in sorted(names_set):
                     if s.structure.Labels.Exist(lt_kind, lname) and s.structure.Selections.CreateByLabel(ot_kind, lt_kind, lname).Count == 0:
                         snap = _snapshot_node_support(om, om.IRobotNodeSupportData(s.structure.Labels.Get(lt_kind, lname).Data)) if lt_kind == lt_sup else None
-                        s.structure.Labels.Delete(lt_kind, lname)  # API: unverified
+                        s.structure.Labels.Delete(lt_kind, lname)
                         deleted_labels.append((lt_kind, lname, snap))
                         del_names.append(lname)
             if lt_edge is not None and removed_edges:
@@ -186,7 +186,7 @@ def _work_remove_support(
                 for lname in sorted({lbl for _, _, lbl in removed_edges}):
                     if not live_edge_map.get(lname) and s.structure.Labels.Exist(lt_edge, lname):
                         snap = _snapshot_node_support(om, om.IRobotNodeSupportData(s.structure.Labels.Get(lt_edge, lname).Data))
-                        s.structure.Labels.Delete(lt_edge, lname)  # API: unverified
+                        s.structure.Labels.Delete(lt_edge, lname)
                         deleted_labels.append((lt_edge, lname, snap))
                         del_names.append(lname)
         return {

@@ -59,27 +59,27 @@ def _work_define_thickness(
             td.ThicknessType = om.IRobotThicknessType.I_TT_HOMOGENEOUS
             om.IRobotThicknessHomoData(td.Data).ThickConst = thickness_m
         else:
-            tt_o = unverified("IRobotThicknessType.I_TT_ORTHOTROPIC", lambda: om.IRobotThicknessType.I_TT_ORTHOTROPIC, _PANEL_HINT)  # API: unverified
-            tot_r = unverified("IRobotThicknessOrthoType.I_TOT_ONE_SIDED_UNIDIR_RIBS", lambda: om.IRobotThicknessOrthoType.I_TOT_ONE_SIDED_UNIDIR_RIBS, _PANEL_HINT)  # API: unverified
+            tt_o = unverified("IRobotThicknessType.I_TT_ORTHOTROPIC", lambda: om.IRobotThicknessType.I_TT_ORTHOTROPIC, _PANEL_HINT)
+            tot_r = unverified("IRobotThicknessOrthoType.I_TOT_ONE_SIDED_UNIDIR_RIBS", lambda: om.IRobotThicknessOrthoType.I_TOT_ONE_SIDED_UNIDIR_RIBS, _PANEL_HINT)
             todt = unverified(
                 f"IRobotThicknessOrthoDirType.I_TODT_DIR_{direction.upper()}",
-                lambda: getattr(om.IRobotThicknessOrthoDirType, f"I_TODT_DIR_{direction.upper()}"),  # API: unverified
+                lambda: getattr(om.IRobotThicknessOrthoDirType, f"I_TODT_DIR_{direction.upper()}"),
                 _PANEL_HINT,
             )
             td.ThicknessType = tt_o
             ortho = om.IRobotThicknessOrthoData(td.Data)
             ortho.Type = tot_r
             ortho.DirType = todt
-            unverified("IRobotThicknessOrthoData.H", lambda: setattr(ortho, "H", slab_thickness_m), _PANEL_HINT)  # API: unverified
-            unverified("IRobotThicknessOrthoData.HA", lambda: setattr(ortho, "HA", rib_depth_m), _PANEL_HINT)  # API: unverified
-            unverified("IRobotThicknessOrthoData.A", lambda: setattr(ortho, "A", rib_spacing_m), _PANEL_HINT)  # API: unverified
-            unverified("IRobotThicknessOrthoData.B", lambda: setattr(ortho, "B", rib_width_m), _PANEL_HINT)  # API: unverified
+            unverified("IRobotThicknessOrthoData.H", lambda: setattr(ortho, "H", slab_thickness_m), _PANEL_HINT)
+            unverified("IRobotThicknessOrthoData.HA", lambda: setattr(ortho, "HA", rib_depth_m), _PANEL_HINT)
+            unverified("IRobotThicknessOrthoData.A", lambda: setattr(ortho, "A", rib_spacing_m), _PANEL_HINT)
+            unverified("IRobotThicknessOrthoData.B", lambda: setattr(ortho, "B", rib_width_m), _PANEL_HINT)
         labels.Store(lbl)
         return {"thickness_after": _thickness_info(s, labels.Get(lt_thk, name))}
 
     def rollback() -> list[str]:
         if not exists and labels.Exist(lt_thk, name):
-            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_thk, name), _PANEL_HINT)  # API: unverified
+            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_thk, name), _PANEL_HINT)
             return [name]
         return []
 
@@ -113,7 +113,7 @@ async def robot_define_thickness(
 def _panel_model_enums(om: Any, kind: PanelModelKind, diaphragm: DiaphragmKind) -> tuple[Any, Any, Any]:
     fe, lt, dp = om.IRobotPanelCalcModelFinElemType, om.IRobotPanelCalcModelLoadTransfer, om.IRobotPanelCalcModelDiaphragm
     fe_map = {
-        "shell": ("IRobotPanelCalcModelFinElemType.I_PCMFET_SHELL", lambda: fe.I_PCMFET_SHELL),  # API: unverified
+        "shell": ("IRobotPanelCalcModelFinElemType.I_PCMFET_SHELL", lambda: fe.I_PCMFET_SHELL),
         "plate": ("IRobotPanelCalcModelFinElemType.I_PCMFET_PLATE", lambda: fe.I_PCMFET_PLATE),  # API: unverified
         "membrane": ("IRobotPanelCalcModelFinElemType.I_PCMFET_MEMBRANE", lambda: fe.I_PCMFET_MEMBRANE),  # API: unverified
         "load_transfer_one_way": ("IRobotPanelCalcModelFinElemType.I_PCMFET_NONE", lambda: fe.I_PCMFET_NONE),
@@ -123,32 +123,32 @@ def _panel_model_enums(om: Any, kind: PanelModelKind, diaphragm: DiaphragmKind) 
         "shell": ("IRobotPanelCalcModelLoadTransfer.I_PCMLT_FEM", lambda: lt.I_PCMLT_FEM),  # API: unverified
         "plate": ("IRobotPanelCalcModelLoadTransfer.I_PCMLT_FEM", lambda: lt.I_PCMLT_FEM),  # API: unverified
         "membrane": ("IRobotPanelCalcModelLoadTransfer.I_PCMLT_FEM", lambda: lt.I_PCMLT_FEM),  # API: unverified
-        "load_transfer_one_way": ("IRobotPanelCalcModelLoadTransfer.I_PCMLT_SIMPLIFIED_ONE_WAY", lambda: lt.I_PCMLT_SIMPLIFIED_ONE_WAY),  # API: unverified
+        "load_transfer_one_way": ("IRobotPanelCalcModelLoadTransfer.I_PCMLT_SIMPLIFIED_ONE_WAY", lambda: lt.I_PCMLT_SIMPLIFIED_ONE_WAY),
         "load_transfer_two_way": ("IRobotPanelCalcModelLoadTransfer.I_PCMLT_SIMPLIFIED_TWO_WAY", lambda: lt.I_PCMLT_SIMPLIFIED_TWO_WAY),
     }
     dp_map = {
         "none": ("IRobotPanelCalcModelDiaphragm.I_PCMD_NONE", lambda: dp.I_PCMD_NONE),
-        "rigid": ("IRobotPanelCalcModelDiaphragm.I_PCMD_RIGID", lambda: dp.I_PCMD_RIGID),  # API: unverified
-        "flexible": ("IRobotPanelCalcModelDiaphragm.I_PCMD_FLEXIBLE", lambda: dp.I_PCMD_FLEXIBLE),  # API: unverified
+        "rigid": ("IRobotPanelCalcModelDiaphragm.I_PCMD_RIGID", lambda: dp.I_PCMD_RIGID),
+        "flexible": ("IRobotPanelCalcModelDiaphragm.I_PCMD_FLEXIBLE", lambda: dp.I_PCMD_FLEXIBLE),
     }
     return unverified(*fe_map[kind], _PANEL_HINT), unverified(*lt_map[kind], _PANEL_HINT), unverified(*dp_map[diaphragm], _PANEL_HINT)
 
 
 def _apply_panel_mesh(om: Any, panel: Any, element_size_m: float | None, mesh_type: MeshTypeKind | None) -> None:
-    params = unverified("IRobotObjMesh.Params", lambda: panel.Mesh.Params, _PANEL_HINT)  # API: unverified
-    surf = unverified("IRobotMeshParams.SurfaceParams", lambda: params.SurfaceParams, _PANEL_HINT)  # API: unverified
+    params = unverified("IRobotObjMesh.Params", lambda: panel.Mesh.Params, _PANEL_HINT)
+    surf = unverified("IRobotMeshParams.SurfaceParams", lambda: params.SurfaceParams, _PANEL_HINT)
     if element_size_m is not None:
-        mgt = unverified("IRobotMeshGenerationType.I_MGT_ELEMENT_SIZE", lambda: om.IRobotMeshGenerationType.I_MGT_ELEMENT_SIZE, _PANEL_HINT)  # API: unverified
-        unverified("IRobotMeshGeneration.Type", lambda: setattr(surf.Generation, "Type", mgt), _PANEL_HINT)  # API: unverified
-        unverified("IRobotMeshGeneration.ElementSize", lambda: setattr(surf.Generation, "ElementSize", element_size_m), _PANEL_HINT)  # API: unverified
+        mgt = unverified("IRobotMeshGenerationType.I_MGT_ELEMENT_SIZE", lambda: om.IRobotMeshGenerationType.I_MGT_ELEMENT_SIZE, _PANEL_HINT)
+        unverified("IRobotMeshGeneration.Type", lambda: setattr(surf.Generation, "Type", mgt), _PANEL_HINT)
+        unverified("IRobotMeshGeneration.ElementSize", lambda: setattr(surf.Generation, "ElementSize", element_size_m), _PANEL_HINT)
     if mesh_type is not None:
         if mesh_type == "automatic":
-            auto = unverified("IRobotMeshGenerationType.I_MGT_AUTOMATIC", lambda: om.IRobotMeshGenerationType.I_MGT_AUTOMATIC, _PANEL_HINT)  # API: unverified
-            unverified("IRobotMeshGeneration.Type", lambda: setattr(surf.Generation, "Type", auto), _PANEL_HINT)  # API: unverified
+            auto = unverified("IRobotMeshGenerationType.I_MGT_AUTOMATIC", lambda: om.IRobotMeshGenerationType.I_MGT_AUTOMATIC, _PANEL_HINT)
+            unverified("IRobotMeshGeneration.Type", lambda: setattr(surf.Generation, "Type", auto), _PANEL_HINT)
         else:
             m_attr = "I_MMT_DELAUNAY" if mesh_type == "delaunay" else "I_MMT_COONS"
-            mmt = unverified(f"IRobotMeshMethodType.{m_attr}", lambda: getattr(om.IRobotMeshMethodType, m_attr), _PANEL_HINT)  # API: unverified
-            unverified("IRobotMeshMethod.Method", lambda: setattr(surf.Method, "Method", mmt), _PANEL_HINT)  # API: unverified
+            mmt = unverified(f"IRobotMeshMethodType.{m_attr}", lambda: getattr(om.IRobotMeshMethodType, m_attr), _PANEL_HINT)
+            unverified("IRobotMeshMethod.Method", lambda: setattr(surf.Method, "Method", mmt), _PANEL_HINT)
 
 
 def _work_set_panel_model(

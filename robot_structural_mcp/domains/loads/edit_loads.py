@@ -94,7 +94,7 @@ def _clone_record_to(s: Session, src: Any, dst_records: Any, factor: float, rema
     om = s.om
     kind = enum_name(src.Type)
     kind_attr = f"I_LRT_{kind}"
-    rec_type = unverified(f"IRobotLoadRecordType.{kind_attr}", lambda: getattr(om.IRobotLoadRecordType, kind_attr), _EDIT_HINT)  # API: unverified
+    rec_type = unverified(f"IRobotLoadRecordType.{kind_attr}", lambda: getattr(om.IRobotLoadRecordType, kind_attr), _EDIT_HINT)
     dst = dst_records.Get(dst_records.New(rec_type))
     scalable = _scalable_ids(om, kind)
     for _, vid in _enum_id_map(om, kind).items():
@@ -209,7 +209,7 @@ def _work_copy_loads(
         "copied_count": len(to_copy),
     }
     created_case_nums: list[int] = []
-    dst_before = 0 if create_case else int(s.structure.Cases.Get(target_case).Records.Count)
+    dst_before = 0 if create_case else int(om.IRobotSimpleCase(cases_srv.Get(target_case)).Records.Count)
 
     def apply() -> dict[str, Any]:
         if create_case:

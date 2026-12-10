@@ -39,9 +39,9 @@ _EXT = {"rtf": ".rtf", "html": ".html", "text": ".txt"}
 
 
 def _output_format(om: Any, fmt: str) -> Any:
-    off = unverified("IRobotOutputFileFormat", lambda: om.IRobotOutputFileFormat, _PRINT_HINT)  # API: unverified
+    off = unverified("IRobotOutputFileFormat", lambda: om.IRobotOutputFileFormat, _PRINT_HINT)
     for attr in _FMT_ATTRS[fmt]:
-        val = getattr(off, attr, None)  # API: unverified
+        val = getattr(off, attr, None)
         if val is not None:
             return val
     raise ToolError(f"Esta versión de Robot no expone {_FMT_ATTRS[fmt][0]} en IRobotOutputFileFormat. {_PRINT_HINT}")

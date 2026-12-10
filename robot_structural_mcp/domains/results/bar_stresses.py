@@ -22,7 +22,7 @@ _STRESS_HINT = "Consulta las tensiones de barra en Robot (Resultados > Diagramas
 
 
 def _opt_dv(data: Any, dv: Any, name: str) -> float | None:
-    member = getattr(dv, name, None)  # API: unverified
+    member = getattr(dv, name, None)
     if member is None:
         return None
     try:

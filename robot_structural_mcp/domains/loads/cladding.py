@@ -101,7 +101,7 @@ def resolve_surface_targets(
                 else:
                     wrong_claddings.append(obj_num)
             else:
-                meshed = int(unverified("IRobotObjObject.Main.Attribs.Meshed", lambda o=obj: o.Main.Attribs.Meshed, _CLADDING_HINT))  # API: unverified
+                meshed = int(unverified("IRobotObjObject.Main.Attribs.Meshed", lambda o=obj: o.Main.Attribs.Meshed, _CLADDING_HINT))
                 has_thick = bool(obj.HasLabel(om.IRobotLabelType.I_LT_PANEL_THICKNESS))
                 if not meshed and not has_thick:
                     openings.append(obj_num)
@@ -127,8 +127,8 @@ def cladding_direction(obj: Any, om: Any) -> tuple[str | None, str, str]:
         return None, "two_way", "trapezoidal"
     lbl = obj.GetLabel(lt.I_LT_CLADDING)
     data = om.IRobotCladdingData(lbl.Data)
-    raw_dir = enum_name(unverified("IRobotCladdingData.Type", lambda: data.Type, _CLADDING_HINT))  # API: unverified
-    raw_method = enum_name(unverified("IRobotCladdingData.Method", lambda: data.Method, _CLADDING_HINT))  # API: unverified
+    raw_dir = enum_name(unverified("IRobotCladdingData.Type", lambda: data.Type, _CLADDING_HINT))
+    raw_method = enum_name(unverified("IRobotCladdingData.Method", lambda: data.Method, _CLADDING_HINT))
     return str(lbl.Name), _DIR_MAP.get(raw_dir, raw_dir.lower()), _METHOD_MAP.get(raw_method, raw_method.lower())
 
 
@@ -198,8 +198,8 @@ def _ensure_cladding_label(
         data = om.IRobotCladdingData(lbl.Data)
         ct_name = _CLAD_TYPES[direction]
         cm_name = _CLAD_METHODS[method]
-        unverified(f"IRobotCladdingType.{ct_name}", lambda: setattr(data, "Type", getattr(om.IRobotCladdingType, ct_name)), _CLADDING_HINT)  # API: unverified
-        unverified(f"IRobotCladdingMethod.{cm_name}", lambda: setattr(data, "Method", getattr(om.IRobotCladdingMethod, cm_name)), _CLADDING_HINT)  # API: unverified
+        unverified(f"IRobotCladdingType.{ct_name}", lambda: setattr(data, "Type", getattr(om.IRobotCladdingType, ct_name)), _CLADDING_HINT)
+        unverified(f"IRobotCladdingMethod.{cm_name}", lambda: setattr(data, "Method", getattr(om.IRobotCladdingMethod, cm_name)), _CLADDING_HINT)
         s.structure.Labels.Store(lbl)
 
     return (not dry_run or not exists), create
@@ -271,7 +271,7 @@ def _work_create_cladding(
             raise ToolError(f"Robot no creó el contorno de revestimiento {chosen}.")
         created_objs.append(chosen)
         obj = om.IRobotObjObject(srv.Get(chosen))
-        unverified("IRobotObjObject.Main.Attribs.Meshed", lambda: setattr(obj.Main.Attribs, "Meshed", 0), _CLADDING_HINT)  # API: unverified
+        unverified("IRobotObjObject.Main.Attribs.Meshed", lambda: setattr(obj.Main.Attribs, "Meshed", 0), _CLADDING_HINT)
         obj.SetLabel(om.IRobotLabelType.I_LT_CLADDING, chosen_label)
         obj.Initialize()
         obj.Update()
@@ -282,7 +282,7 @@ def _work_create_cladding(
     def rollback() -> list[Any]:
         out: list[Any] = list(_delete_created(s, om.IRobotObjectType.I_OT_PANEL, created_objs))
         for lname in created_labels:
-            s.structure.Labels.Delete(om.IRobotLabelType.I_LT_CLADDING, lname)  # API: unverified
+            s.structure.Labels.Delete(om.IRobotLabelType.I_LT_CLADDING, lname)
             out.append(lname)
         return out
 

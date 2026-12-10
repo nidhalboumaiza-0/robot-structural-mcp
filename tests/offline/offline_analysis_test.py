@@ -108,6 +108,10 @@ class FakeOM:
         return o
 
     @staticmethod
+    def IRobotCaseCombination(o: Any) -> Any:
+        return o
+
+    @staticmethod
     def IRobotModalAnalysisParams(o: Any) -> Any:
         return o
 

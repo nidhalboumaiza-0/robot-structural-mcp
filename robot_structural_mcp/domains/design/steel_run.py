@@ -61,7 +61,7 @@ def _read_code_check_label(det: Any) -> str:
 
 
 def _parse_dim_result(obj_id: int, det: Any, *, is_size: bool) -> dict[str, Any]:
-    ratio = float(unverified("IRDimDetailedRes.Ratio", lambda: det.Ratio, _RUN_HINT))  # API: unverified
+    ratio = float(unverified("IRDimDetailedRes.Ratio", lambda: det.Ratio, _RUN_HINT))
     gov_case = str(getattr(det, "GovernCaseName", "") or getattr(det, "CaseName", "") or "-")  # API: unverified
     section = str(getattr(det, "ProfileName", "") or "-")  # API: unverified
     gov_check = _read_code_check_label(det)
@@ -92,32 +92,32 @@ def _run_rdim(
     rdm = rdim_steel_server(s)
     eng = rdm.CalculEngine
     cp = eng.GetCalcParam()
-    st_obj = om.IRDimStream(rdm.Connection.GetStream())  # API: unverified
+    st_obj = om.IRDimStream(rdm.Connection.GetStream())
     st_obj.Clear()
     st_obj.WriteText(" ".join(str(i) for i in target_ids))
 
     vt = om.IRDimCalcParamVerifType
     if targets == "groups":
-        vtype = unverified("IRDimCalcParamVerifType.I_DCPVT_GROUPS_VERIF", lambda: vt.I_DCPVT_GROUPS_VERIF, _RUN_HINT)  # API: unverified
+        vtype = unverified("IRDimCalcParamVerifType.I_DCPVT_GROUPS_VERIF", lambda: vt.I_DCPVT_GROUPS_VERIF, _RUN_HINT)
     else:
-        vtype = unverified("IRDimCalcParamVerifType.I_DCPVT_MEMBERS_VERIF", lambda: vt.I_DCPVT_MEMBERS_VERIF, _RUN_HINT)  # API: unverified
+        vtype = unverified("IRDimCalcParamVerifType.I_DCPVT_MEMBERS_VERIF", lambda: vt.I_DCPVT_MEMBERS_VERIF, _RUN_HINT)
     cp.SetObjsList(vtype, st_obj)
 
     ls_enum = om.IRDimCalcParamLimitStateType
     if limit_state in ("ULS", "BOTH") and uls_ids:
-        st_uls = om.IRDimStream(rdm.Connection.GetStream())  # API: unverified
+        st_uls = om.IRDimStream(rdm.Connection.GetStream())
         st_uls.Clear()
         st_uls.WriteText(" ".join(str(i) for i in uls_ids))
         cp.SetUlsLoadsList(st_uls)
         if hasattr(ls_enum, "I_DCPLST_ULTIMATE"):
-            cp.SetLimitState(ls_enum.I_DCPLST_ULTIMATE, 1)  # API: unverified
+            cp.SetLimitState(ls_enum.I_DCPLST_ULTIMATE, 1)
     if limit_state in ("SLS", "BOTH") and sls_ids:
-        st_sls = om.IRDimStream(rdm.Connection.GetStream())  # API: unverified
+        st_sls = om.IRDimStream(rdm.Connection.GetStream())
         st_sls.Clear()
         st_sls.WriteText(" ".join(str(i) for i in sls_ids))
         cp.SetSlsLoadsList(st_sls)
         if hasattr(ls_enum, "I_DCPLST_SERVICEABILITY"):
-            cp.SetLimitState(ls_enum.I_DCPLST_SERVICEABILITY, 1)  # API: unverified
+            cp.SetLimitState(ls_enum.I_DCPLST_SERVICEABILITY, 1)
 
     if mode == "size":
         opt = cp.GetOptimParam()
@@ -130,7 +130,7 @@ def _run_rdim(
     all_res = eng.Results()
     parsed: list[dict[str, Any]] = []
     for oid in target_ids:
-        det = unverified("IRDimAllRes.Get", lambda i=oid: all_res.Get(i), _RUN_HINT)  # API: unverified
+        det = unverified("IRDimAllRes.Get", lambda i=oid: all_res.Get(i), _RUN_HINT)
         parsed.append(_parse_dim_result(oid, det, is_size=mode == "size"))
     return parsed
 

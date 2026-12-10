@@ -28,14 +28,14 @@ def _try_robot_snow_wind_2d(s: Session, is_wind: bool, is_snow: bool, envelope: 
         raise ToolError(
             f"SnowWindEngine solo genera cargas climáticas en pórticos 2D (modelo actual: {proj_type}). Usa method='python_en1991'."
         )
-    engine = unverified("IRobotCaseServer.SnowWindEngine", lambda: s.structure.Cases.SnowWindEngine, _CLIMATIC_HINT)  # API: unverified
-    params = unverified("IRobotSnowWindEngine.Params", lambda: engine.Params, _CLIMATIC_HINT)  # API: unverified
-    unverified("IRobotSnowWindParams.Envelope", lambda: setattr(params, "Envelope", envelope), _CLIMATIC_HINT)  # API: unverified
-    unverified("IRobotSnowWindParams.BaySpacing", lambda: setattr(params, "BaySpacing", float(bay_spacing)), _CLIMATIC_HINT)  # API: unverified
-    unverified("IRobotSnowWindParams.TotalDepth", lambda: setattr(params, "TotalDepth", float(total_depth)), _CLIMATIC_HINT)  # API: unverified
-    unverified("IRobotSnowWindParams.IsWind", lambda: setattr(params, "IsWind", bool(is_wind)), _CLIMATIC_HINT)  # API: unverified
-    unverified("IRobotSnowWindParams.IsSnow", lambda: setattr(params, "IsSnow", bool(is_snow)), _CLIMATIC_HINT)  # API: unverified
-    gen = unverified("IRobotSnowWindEngine.Generate", lambda: engine.Generate(), _CLIMATIC_HINT)  # API: unverified
+    engine = unverified("IRobotCaseServer.SnowWindEngine", lambda: s.structure.Cases.SnowWindEngine, _CLIMATIC_HINT)
+    params = unverified("IRobotSnowWindEngine.Params", lambda: engine.Params, _CLIMATIC_HINT)
+    unverified("IRobotSnowWindParams.Envelope", lambda: setattr(params, "Envelope", envelope), _CLIMATIC_HINT)
+    unverified("IRobotSnowWindParams.BaySpacing", lambda: setattr(params, "BaySpacing", float(bay_spacing)), _CLIMATIC_HINT)
+    unverified("IRobotSnowWindParams.TotalDepth", lambda: setattr(params, "TotalDepth", float(total_depth)), _CLIMATIC_HINT)
+    unverified("IRobotSnowWindParams.IsWind", lambda: setattr(params, "IsWind", bool(is_wind)), _CLIMATIC_HINT)
+    unverified("IRobotSnowWindParams.IsSnow", lambda: setattr(params, "IsSnow", bool(is_snow)), _CLIMATIC_HINT)
+    gen = unverified("IRobotSnowWindEngine.Generate", lambda: engine.Generate(), _CLIMATIC_HINT)
     return [int(gen.Get(i)) for i in range(1, int(gen.Count) + 1)]
 
 

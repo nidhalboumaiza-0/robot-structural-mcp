@@ -155,7 +155,7 @@ def execute_section_definition(
 
     def rollback() -> list[str]:
         if not exists and labels.Exist(lt, name):
-            labels.Delete(lt, name)  # API: unverified
+            labels.Delete(lt, name)
             return [name] if not labels.Exist(lt, name) else []
         if exists and prev_snap is not None and labels.Exist(lt, name):
             lbl = labels.Get(lt, name)
@@ -233,9 +233,9 @@ def _write_steel_nonstd(om: Any, data: Any, shape: SteelShape, dims: dict[str, f
         "angle": ("I_BST_NS_L", "I_BSST_USER_L"),
     }
     t_name, s_name = type_map[shape]
-    data.Type = unverified_attr(bst, "IRobotBarSectionType", t_name)  # API: unverified
-    data.ShapeType = unverified_attr(bsst, "IRobotBarSectionShapeType", s_name)  # API: unverified
-    ns = unverified("IRobotBarSectionData.CreateNonstd", lambda: data.CreateNonstd(0), _SEC_HINT)  # API: unverified
+    data.Type = unverified_attr(bst, "IRobotBarSectionType", t_name)
+    data.ShapeType = unverified_attr(bsst, "IRobotBarSectionShapeType", s_name)
+    ns = unverified("IRobotBarSectionData.CreateNonstd", lambda: data.CreateNonstd(0), _SEC_HINT)
     val_map = {
         "i": (("I_BSNDV_I_H", "h"), ("I_BSNDV_I_B", "b"), ("I_BSNDV_I_TW", "tw"), ("I_BSNDV_I_TF", "tf")),
         "box": (("I_BSNDV_BOX_H", "h"), ("I_BSNDV_BOX_B", "b"), ("I_BSNDV_BOX_TW", "tw"), ("I_BSNDV_BOX_TF", "tf")),
@@ -244,7 +244,7 @@ def _write_steel_nonstd(om: Any, data: Any, shape: SteelShape, dims: dict[str, f
         "angle": (("I_BSNDV_L_H", "h"), ("I_BSNDV_L_B", "b"), ("I_BSNDV_L_TW", "tw"), ("I_BSNDV_L_TF", "tf")),
     }
     for enum_key, dkey in val_map[shape]:
-        ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", enum_key), dims[dkey])  # API: unverified
+        ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", enum_key), dims[dkey])
 
 
 def _work_define_steel_section(

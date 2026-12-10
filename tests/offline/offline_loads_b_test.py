@@ -76,7 +76,7 @@ class FakeOM:
     IRobotBarUniformRecordValues = FakeEnumType({"I_BURV_PX": 0, "I_BURV_PY": 1, "I_BURV_PZ": 2, "I_BURV_LOCAL": 7})
     IRobotUniformRecordValues = FakeEnumType({"I_URV_PX": 0, "I_URV_PY": 1, "I_URV_PZ": 2, "I_URV_LOCAL_SYSTEM": 3})
     IRobotBarForceConcentrateRecordValues = FakeEnumType(
-        {"I_BFCRV_FX": 0, "I_BFCRV_FY": 1, "I_BFCRV_FZ": 2, "I_BFCRV_CX": 3, "I_BFCRV_CY": 4, "I_BFCRV_CZ": 5, "I_BFCRV_X": 6, "I_BFCRV_LOCAL": 7, "I_BFCRV_REL": 11}
+        {"I_BFCRV_FX": 0, "I_BFCRV_FY": 1, "I_BFCRV_FZ": 2, "I_BFCRV_CX": 3, "I_BFCRV_CY": 4, "I_BFCRV_CZ": 5, "I_BFCRV_X": 6, "I_BFCRV_LOC": 11, "I_BFCRV_REL": 13}
     )
     IRobotMassActivationRecordValues = FakeEnumType(
         {

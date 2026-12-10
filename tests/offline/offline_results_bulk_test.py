@@ -33,7 +33,7 @@ class FakeOM:
     IRobotObjectType = FakeEnumType({"I_OT_NODE": "I_OT_NODE", "I_OT_BAR": "I_OT_BAR", "I_OT_PANEL": "I_OT_PANEL", "I_OT_CASE": "I_OT_CASE"})
     IRobotLabelType = FakeEnumType({"I_LT_SUPPORT": 1})
     IRobotResultQueryReturnType = FakeEnumType({"I_RQRT_DONE": 1, "I_RQRT_MORE_AVAILABLE": 2})
-    IRobotComponentType = FakeEnumType({"I_CT_RESULT_QUERY_PARAMS": 101, "I_CT_RESULT_ROW_SET": 102})
+    IRobotComponentType = FakeEnumType({"I_CT_RESULT_QUERY_PARAMS": 101})
     IRobotResultParamType = FakeEnumType(
         {"I_RPT_NODE": 1, "I_RPT_BAR": 2, "I_RPT_CASE": 3, "I_RPT_POSITION": 4, "I_RPT_BAR_ELEMENT_DIV_COUNT": 5}
     )
@@ -72,6 +72,10 @@ class FakeOM:
     @staticmethod
     def IRobotResultRowSet(obj: Any) -> Any:
         return obj
+
+    @staticmethod
+    def RobotResultRowSet() -> Any:
+        return FakeResultRowSet()
 
     @staticmethod
     def IRobotLabel(obj: Any) -> Any:

@@ -32,17 +32,17 @@ _LAYER_MAP = {
 
 def _fe_params(s: Session, panel_num: int, case_num: int, layer: str, dir_x: tuple[float, float, float] | None) -> Any:
     om = s.om
-    ct = unverified("IRobotComponentType.I_CT_FE_RESULT_PARAMS", lambda: om.IRobotComponentType.I_CT_FE_RESULT_PARAMS, _FE_HINT)  # API: unverified
+    ct = unverified("IRobotComponentType.I_CT_FE_RESULT_PARAMS", lambda: om.IRobotComponentType.I_CT_FE_RESULT_PARAMS, _FE_HINT)
     params = om.IRobotFeResultParams(s.app.CmpntFactory.Create(ct))
     params.Panel = int(panel_num)
     params.Case = int(case_num)
     flt_name = _LAYER_MAP[layer]
-    flt = unverified(f"IRobotFeLayerType.{flt_name}", lambda: getattr(om.IRobotFeLayerType, flt_name), _FE_HINT)  # API: unverified
+    flt = unverified(f"IRobotFeLayerType.{flt_name}", lambda: getattr(om.IRobotFeLayerType, flt_name), _FE_HINT)
     params.Layer = flt
     if dir_x is not None:
         vec_t = unverified(
-            "IRobotObjLocalXDirDefinitionType.I_OLXDDT_VECTOR",
-            lambda: om.IRobotObjLocalXDirDefinitionType.I_OLXDDT_VECTOR,  # API: unverified
+            "IRobotObjLocalXDirDefinitionType.I_OLXDDT_CARTESIAN",
+            lambda: om.IRobotObjLocalXDirDefinitionType.I_OLXDDT_CARTESIAN,
             _FE_HINT,
         )
         params.SetDirX(vec_t, float(dir_x[0]), float(dir_x[1]), float(dir_x[2]))
@@ -73,12 +73,12 @@ def _panel_mesh_nodes(s: Session, panel_obj: Any, verts: list[tuple[float, float
     seen_nodes: set[int] = set()
     # Intentar leer malla asignada al panel (IRobotObjPartMain.FiniteElems)
     try:
-        fe_text = str(unverified("IRobotObjPartMain.FiniteElems", lambda: panel_obj.Main.FiniteElems, _FE_HINT) or "")  # API: unverified
+        fe_text = str(unverified("IRobotObjPartMain.FiniteElems", lambda: panel_obj.Main.FiniteElems, _FE_HINT) or "")
     except Exception:
         fe_text = ""
     if fe_text.strip():
         try:
-            fe_sel = s.structure.Selections.Create(s.om.IRobotObjectType.I_OT_FINITE_ELEMENT)  # API: unverified
+            fe_sel = s.structure.Selections.Create(s.om.IRobotObjectType.I_OT_FINITE_ELEMENT)
             fe_sel.FromText(fe_text)
             fe_srv = s.structure.FiniteElems
             nodes_srv = s.structure.Nodes
@@ -155,7 +155,7 @@ def _read_fe_sample(
         orig_layer = params.Layer
         for tag, flt_name in (("TOP", "I_FLT_UPPER"), ("BOTTOM", "I_FLT_LOWER")):
             try:
-                params.Layer = unverified(f"IRobotFeLayerType.{flt_name}", lambda n=flt_name: getattr(om.IRobotFeLayerType, n), _FE_HINT)  # API: unverified
+                params.Layer = unverified(f"IRobotFeLayerType.{flt_name}", lambda n=flt_name: getattr(om.IRobotFeLayerType, n), _FE_HINT)
                 sd = fe_srv.Detailed(params)
                 out[f"SXX_{tag}"], out[f"SYY_{tag}"], out[f"SXY_{tag}"] = float(sd.SXX) / 1e6, float(sd.SYY) / 1e6, float(sd.SXY) / 1e6
             except Exception:

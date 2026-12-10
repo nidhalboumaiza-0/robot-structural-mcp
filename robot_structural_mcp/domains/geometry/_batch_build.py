@@ -174,7 +174,7 @@ def apply_nodes_and_bars(
             bar.Gamma = float(br["gamma"])
         if br.get("structural_role") in ("column", "beam"):
             member = "I_OST_COLUMN" if br["structural_role"] == "column" else "I_OST_BEAM"
-            stype = unverified(f"IRobotObjectStructuralType.{member}", lambda m=member: getattr(om.IRobotObjectStructuralType, m), _BATCH_HINT)  # API: unverified
+            stype = unverified(f"IRobotObjectStructuralType.{member}", lambda m=member: getattr(om.IRobotObjectStructuralType, m), _BATCH_HINT)
             bar.StructuralType = stype
         rel_name = (rel_labels or {}).get(br.get("role", ""))
         if rel_name:

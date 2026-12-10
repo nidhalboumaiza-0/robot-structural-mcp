@@ -167,7 +167,7 @@ def _work_buckling_results(s: Session, case: int | None, selection: Selection, m
         raise ToolError(f"El caso de pandeo {chosen} no tiene modos calculados.")
     modes: list[dict[str, Any]] = []
     for mode in range(1, min(count, max_modes) + 1):
-        cf = unverified("IRobotBarBucklingServer.CriticalCoef", lambda c=chosen, m=mode: _read_crit_factor(res, c, m), _BUCKLING_HINT)  # API: unverified
+        cf = unverified("IRobotBarBucklingServer.CriticalCoef", lambda c=chosen, m=mode: _read_crit_factor(res, c, m), _BUCKLING_HINT)
         modes.append({"mode": mode, "critical_factor": num(cf, 4) if cf is not None else None})
     bar_lengths: list[dict[str, Any]] = []
     try:
@@ -179,7 +179,7 @@ def _work_buckling_results(s: Session, case: int | None, selection: Selection, m
             fn_ev = getattr(buck_srv, "EigenValue", None) or getattr(buck_srv, "Value", None)
             if fn_ev is None:
                 break
-            bdata = fn_ev(bnum, chosen, 1)  # API: unverified
+            bdata = fn_ev(bnum, chosen, 1)
             bar_lengths.append(
                 {
                     "bar": bnum,

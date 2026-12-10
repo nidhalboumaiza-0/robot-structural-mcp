@@ -215,10 +215,10 @@ def prepare_panel_contour(
     desc = {**load.model_dump(exclude={"panels"}), "objects": canonical_selection(" ".join(all_ids)), "objects_count": len(surfaces), "not_found": missing}
 
     def write() -> int:
-        icrv = unverified("IRobotInContourRecordValues", lambda: om.IRobotInContourRecordValues, _SURF_HINT)  # API: unverified
+        icrv = unverified("IRobotInContourRecordValues", lambda: om.IRobotInContourRecordValues, _SURF_HINT)
         rec = records.Get(records.New(kinds.I_LRT_IN_CONTOUR))
         contour = om.IRobotLoadRecordInContour(rec)
-        n_id = unverified("IRobotInContourRecordValues.I_ICRV_NPOINTS", lambda: icrv.I_ICRV_NPOINTS, _SURF_HINT)  # API: unverified
+        n_id = unverified("IRobotInContourRecordValues.I_ICRV_NPOINTS", lambda: icrv.I_ICRV_NPOINTS, _SURF_HINT)
         contour.SetValue(int(n_id), float(len(pts)))
         for idx, (x, y, z) in enumerate(pts, start=1):
             contour.SetContourPoint(idx, x, y, z)
@@ -226,13 +226,13 @@ def prepare_panel_contour(
             for suffix, val in (("PX", load.px_kn_m2), ("PY", load.py_kn_m2), ("PZ", load.pz_kn_m2)):
                 if val:
                     attr = f"I_ICRV_{suffix}{p_idx}"
-                    vid = unverified(f"IRobotInContourRecordValues.{attr}", lambda a=attr: getattr(icrv, a), _SURF_HINT)  # API: unverified
+                    vid = unverified(f"IRobotInContourRecordValues.{attr}", lambda a=attr: getattr(icrv, a), _SURF_HINT)
                     contour.SetValue(int(vid), val * 1e3)
         if load.local:
-            loc_id = unverified("IRobotInContourRecordValues.I_ICRV_LOCAL", lambda: icrv.I_ICRV_LOCAL, _SURF_HINT)  # API: unverified
+            loc_id = unverified("IRobotInContourRecordValues.I_ICRV_LOCAL", lambda: icrv.I_ICRV_LOCAL, _SURF_HINT)
             contour.SetValue(int(loc_id), 1.0)
         if load.projected:
-            proj_id = unverified("IRobotInContourRecordValues.I_ICRV_PROJECTION", lambda: icrv.I_ICRV_PROJECTION, _SURF_HINT)  # API: unverified
+            proj_id = unverified("IRobotInContourRecordValues.I_ICRV_PROJECTION", lambda: icrv.I_ICRV_PROJECTION, _SURF_HINT)
             contour.SetValue(int(proj_id), 1.0)
         _add_surface_objects(s, contour, panel_ids, cladding_objs)
         return 1
@@ -267,7 +267,7 @@ def prepare_panel_linear(
 
     def write() -> int:
         if load.p1 is not None and load.p2 is not None:
-            lrv = unverified("IRobotLinear3DRecordValues", lambda: om.IRobotLinear3DRecordValues, _SURF_HINT)  # API: unverified
+            lrv = unverified("IRobotLinear3DRecordValues", lambda: om.IRobotLinear3DRecordValues, _SURF_HINT)
             rec = records.Get(records.New(kinds.I_LRT_LINEAR_3D))
             lin = om.IRobotLoadRecordLinear3D(rec)
             lin.SetPoint(1, load.p1.x, load.p1.y, load.p1.z)
@@ -275,7 +275,7 @@ def prepare_panel_linear(
             prefix = "I_L3DRV"
             enum_name_str = "IRobotLinear3DRecordValues"
         else:
-            lrv = unverified("IRobotLinearOnEdgesRecordValues", lambda: om.IRobotLinearOnEdgesRecordValues, _SURF_HINT)  # API: unverified
+            lrv = unverified("IRobotLinearOnEdgesRecordValues", lambda: om.IRobotLinearOnEdgesRecordValues, _SURF_HINT)
             rec = records.Get(records.New(kinds.I_LRT_LINEAR_ON_EDGES))
             lin = rec
             prefix = "I_LOERV"
@@ -317,14 +317,14 @@ def prepare_panel_point(
     }
 
     def write() -> int:
-        nfp = unverified("IRobotNodeForceInPointRecordValues", lambda: om.IRobotNodeForceInPointRecordValues, _SURF_HINT)  # API: unverified
+        nfp = unverified("IRobotNodeForceInPointRecordValues", lambda: om.IRobotNodeForceInPointRecordValues, _SURF_HINT)
         rec = records.Get(records.New(kinds.I_LRT_NODE_FORCE_IN_POINT))
         for attr, val in (
             ("I_NFIPRV_FX", load.fx_kn), ("I_NFIPRV_FY", load.fy_kn), ("I_NFIPRV_FZ", load.fz_kn),
             ("I_NFIPRV_MX", load.mx_knm), ("I_NFIPRV_MY", load.my_knm), ("I_NFIPRV_MZ", load.mz_knm),
         ):
             if val:
-                vid = unverified(f"IRobotNodeForceInPointRecordValues.{attr}", lambda a=attr: getattr(nfp, a), _SURF_HINT)  # API: unverified
+                vid = unverified(f"IRobotNodeForceInPointRecordValues.{attr}", lambda a=attr: getattr(nfp, a), _SURF_HINT)
                 rec.SetValue(int(vid), val * 1e3)
         unverified("IRobotLoadRecordPointAuxiliary.SetPoint", lambda: rec.SetPoint(1, pt[0], pt[1], pt[2]), _SURF_HINT)  # API: unverified
         _add_surface_objects(s, rec, panel_ids, cladding_objs)

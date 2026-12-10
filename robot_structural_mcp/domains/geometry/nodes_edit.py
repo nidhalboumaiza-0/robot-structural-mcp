@@ -43,20 +43,20 @@ def _panel_contour_nodes(s: Session, targets: dict[int, tuple[float, float, floa
     om = s.om
     panels = s.structure.Objects.GetMany(s.select(om.IRobotObjectType.I_OT_PANEL, None))
     hits: dict[int, list[int]] = {}
-    contour_type = unverified("IRobotGeoObjectType.I_GOT_CONTOUR", lambda: om.IRobotGeoObjectType.I_GOT_CONTOUR, _MOVE_HINT)  # API: unverified
+    contour_type = unverified("IRobotGeoObjectType.I_GOT_CONTOUR", lambda: om.IRobotGeoObjectType.I_GOT_CONTOUR, _MOVE_HINT)
     for i in range(1, panels.Count + 1):
         panel = om.IRobotObjObject(panels.Get(i))
         p_num = int(panel.Number)
-        geo = unverified("IRobotObjObject.Main.GetGeometry", lambda p=panel: p.Main.GetGeometry(), _MOVE_HINT)  # API: unverified
-        geo_type = unverified("IRobotGeoObject.Type", lambda g=geo: g.Type, _MOVE_HINT)  # API: unverified
+        geo = unverified("IRobotObjObject.Main.GetGeometry", lambda p=panel: p.Main.GetGeometry(), _MOVE_HINT)
+        geo_type = unverified("IRobotGeoObject.Type", lambda g=geo: g.Type, _MOVE_HINT)
         if geo is None or enum_name(geo_type) != enum_name(contour_type):
             continue
         contour = om.IRobotGeoContour(geo)
-        segs = unverified("IRobotGeoContour.Segments", lambda c=contour: c.Segments, _MOVE_HINT)  # API: unverified
+        segs = unverified("IRobotGeoContour.Segments", lambda c=contour: c.Segments, _MOVE_HINT)
         verts: list[tuple[float, float, float]] = []
         for s_idx in range(1, int(segs.Count) + 1):
             seg = segs.Get(s_idx)
-            p1 = unverified("IRobotGeoSegment.P1", lambda sg=seg: sg.P1, _MOVE_HINT)  # API: unverified
+            p1 = unverified("IRobotGeoSegment.P1", lambda sg=seg: sg.P1, _MOVE_HINT)
             verts.append((float(p1.X), float(p1.Y), float(p1.Z)))
         for n_num, n_xyz in targets.items():
             if any(math.dist(n_xyz, v) < GEO_TOL for v in verts):
@@ -124,9 +124,9 @@ def _write_node_xyz(node: Any, xyz: tuple[float, float, float]) -> None:
     nx, ny, nz = xyz
 
     def _assign() -> None:
-        node.X = nx  # API: unverified
-        node.Y = ny  # API: unverified
-        node.Z = nz  # API: unverified
+        node.X = nx
+        node.Y = ny
+        node.Z = nz
 
     unverified("IRobotNode.X", _assign, _MOVE_HINT)
 

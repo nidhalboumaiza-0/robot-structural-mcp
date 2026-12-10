@@ -30,8 +30,8 @@ _PANEL_METHOD_MAP = {
 
 def _active_rc_code(s: Session) -> str | None:
     try:
-        ct = unverified("IRobotCodeType.I_CT_RC_THEORETICAL_REINF", lambda: s.om.IRobotCodeType.I_CT_RC_THEORETICAL_REINF, _RC_HINT)  # API: unverified
-        val = unverified("IRobotProjectPreferences.GetActiveCode", lambda: s.project.Preferences.GetActiveCode(ct), _RC_HINT)  # API: unverified
+        ct = unverified("IRobotCodeType.I_CT_RC_THEORETICAL_REINF", lambda: s.om.IRobotCodeType.I_CT_RC_THEORETICAL_REINF, _RC_HINT)
+        val = unverified("IRobotProjectPreferences.GetActiveCode", lambda: s.project.Preferences.GetActiveCode(ct), _RC_HINT)
         return str(val) if val else None
     except Exception:
         return None
@@ -90,27 +90,12 @@ def _read_bar_reinf_robot(s: Session, bar_sel: Any, *, limit: int, offset: Offse
     if not bars:
         return {"total": 0, "count": 0, "items": []}, "No hay barras calculadas en MemberRequiredReinf (Dimensionnement > Ferraillage théorique - barres)."
 
-    # RobotOM no documenta valores escalares de armado teórico As_top/As_bot/Asw de barras en IRobotResultServer.
-    reinf_srv = getattr(s.structure.Results.Bars, "Reinforcement", None)  # API: unverified
-    if reinf_srv is None:
-        return (
-            {"calculated_bars": bars, "items": []},
-            "MemberRequiredReinf calculó las barras, pero RobotOM no expone la lectura escalar As_long/As_shear por barra en IRobotBarResultServer. Consulta en Robot (Dimensionnement > Ferraillage théorique - barres) o usa el respaldo ACI Python.",
-        )
-
-    sliced = bars[offset : offset + limit]
-    items = []
-    for bid in sliced:
-        val = unverified("IRobotBarResultServer.Reinforcement", lambda b=bid: reinf_srv.Value(b, 0, 0.5), _RC_HINT)  # API: unverified
-        items.append(
-            {
-                "bar": bid,
-                "as_top_cm2": num(float(getattr(val, "AsTop", 0.0)) * M2_TO_CM2, 3),  # API: unverified
-                "as_bottom_cm2": num(float(getattr(val, "AsBottom", 0.0)) * M2_TO_CM2, 3),  # API: unverified
-                "as_shear_cm2_m": num(float(getattr(val, "AsShear", 0.0)) * M2_TO_CM2, 3),  # API: unverified
-            }
-        )
-    return page(len(bars), offset, limit, items), None
+    # IRobotBarResultServer solo expone Forces, Deflections, Displacements, Stresses y Buckling (no Reinforcement).
+    return (
+        {"calculated_bars": bars, "items": []},
+        "MemberRequiredReinf calculó las barras, pero RobotOM no expone Reinforcement en IRobotBarResultServer. "
+        "Consulta el armado en Robot (Dimensionnement > Ferraillage théorique - barres) o usa el respaldo ACI/EC2 en Python.",
+    )
 
 
 def _fill_sel(target_sel: Any, case_ids: list[int]) -> None:
@@ -151,10 +136,10 @@ def _work_run_rc_design(
                 _fill_sel(sp.CasesULS, uls_ids)
             if sls_ids:
                 _fill_sel(sp.CasesSLS, sls_ids)
-            rcm = getattr(s.om, "IRobotReinforceCalcMethods", None)  # API: unverified
+            rcm = getattr(s.om, "IRobotReinforceCalcMethods", None)
             m_attr = _PANEL_METHOD_MAP[panel_method]
             if rcm is not None and hasattr(rcm, m_attr):
-                sp.Method = getattr(rcm, m_attr)  # API: unverified
+                sp.Method = getattr(rcm, m_attr)
             ok = bool(sre.Calculate())
             calc_panels = sre.GetCalculatedPanels()
             panel_res = _read_panel_reinf(s, calc_panels, limit=50, offset=0)

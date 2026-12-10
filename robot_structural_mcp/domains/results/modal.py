@@ -106,16 +106,15 @@ def _try_query_eigenvectors(
     om = s.om
     ot = om.IRobotObjectType
     try:
-        ct_qp = unverified("IRobotComponentType.I_CT_RESULT_QUERY_PARAMS", lambda: om.IRobotComponentType.I_CT_RESULT_QUERY_PARAMS, _MODAL_HINT)  # API: unverified
+        ct_qp = unverified("IRobotComponentType.I_CT_RESULT_QUERY_PARAMS", lambda: om.IRobotComponentType.I_CT_RESULT_QUERY_PARAMS, _MODAL_HINT)
         qp = om.IRobotResultQueryParams(s.app.CmpntFactory.Create(ct_qp))
-        ct_rs = getattr(om.IRobotComponentType, "I_CT_RESULT_ROW_SET", None)  # API: unverified
-        row_set = om.IRobotResultRowSet(s.app.CmpntFactory.Create(ct_rs)) if ct_rs is not None else om.RobotResultRowSet()  # API: unverified
+        row_set = om.IRobotResultRowSet(om.RobotResultRowSet())
         rpt = om.IRobotResultParamType
         evt = om.IRobotExtremeValueType
         rqrt = om.IRobotResultQueryReturnType
-        p_node = int(unverified("IRobotResultParamType.I_RPT_NODE", lambda: rpt.I_RPT_NODE, _MODAL_HINT))  # API: unverified
-        p_mode = int(unverified("IRobotResultParamType.I_RPT_MODE", lambda: rpt.I_RPT_MODE, _MODAL_HINT))  # API: unverified
-        evt_ids = {c: int(unverified(f"IRobotExtremeValueType.I_EVT_DISPLACEMENT_NODE_{c}", lambda c=c: getattr(evt, f"I_EVT_DISPLACEMENT_NODE_{c}"), _MODAL_HINT)) for c in ("UX", "UY", "UZ", "RX", "RY", "RZ")}  # API: unverified
+        p_node = int(unverified("IRobotResultParamType.I_RPT_NODE", lambda: rpt.I_RPT_NODE, _MODAL_HINT))
+        p_mode = int(unverified("IRobotResultParamType.I_RPT_MODE", lambda: rpt.I_RPT_MODE, _MODAL_HINT))
+        evt_ids = {c: int(unverified(f"IRobotExtremeValueType.I_EVT_DISPLACEMENT_NODE_{c}", lambda c=c: getattr(evt, f"I_EVT_DISPLACEMENT_NODE_{c}"), _MODAL_HINT)) for c in ("UX", "UY", "UZ", "RX", "RY", "RZ")}
 
         qp.Selection.Set(ot.I_OT_NODE, node_sel)
         csel = s.structure.Selections.Create(ot.I_OT_CASE)
@@ -131,7 +130,7 @@ def _try_query_eigenvectors(
         wanted = set(modes_req)
         while True:
             ret = int(s.structure.Results.Query(qp, row_set))
-            ok = bool(unverified("IRobotResultRowSet.MoveFirst", lambda: row_set.MoveFirst(), _MODAL_HINT))  # API: unverified
+            ok = bool(unverified("IRobotResultRowSet.MoveFirst", lambda: row_set.MoveFirst(), _MODAL_HINT))
             while ok:
                 cur = row_set.CurrentRow
                 nid = int(cur.GetParam(p_node))
@@ -148,13 +147,13 @@ def _try_query_eigenvectors(
 
 def _read_single_eigenvector(res: Any, nid: int, case_num: int, mode: int) -> dict[str, float]:
     try:
-        eig = unverified("IRobotAdvancedResultServer.Eigenvectors", lambda: res.Advanced.Eigenvectors, _MODAL_HINT)  # API: unverified
-        vec = unverified("IRobotEigenvectorsServer.Value", lambda: eig.Value(nid, case_num, mode), _MODAL_HINT)  # API: unverified
+        eig = unverified("IRobotAdvancedResultServer.Eigenvectors", lambda: res.Advanced.Eigenvectors, _MODAL_HINT)
+        vec = unverified("IRobotEigenvectorsServer.Value", lambda: eig.Value(nid, case_num, mode), _MODAL_HINT)
         return {c: float(getattr(vec, c)) for c in ("UX", "UY", "UZ", "RX", "RY", "RZ")}
     except ToolError:
         disp = unverified(
             "IRobotNodeDisplacementServer.DynValue",
-            lambda: res.Nodes.Displacements.DynValue(nid, case_num, mode),  # API: unverified
+            lambda: res.Nodes.Displacements.DynValue(nid, case_num, mode),
             _MODAL_HINT,
         )
         return {c: float(getattr(disp, c)) for c in ("UX", "UY", "UZ", "RX", "RY", "RZ")}

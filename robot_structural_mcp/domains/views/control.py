@@ -49,7 +49,7 @@ _DIAGRAM_ENUMS: dict[str, tuple[str, ...]] = {
 def _active_view(s: Session) -> Any:
     vm = s.project.ViewMngr
     if int(vm.ViewCount) == 0:
-        vt = unverified("IRobotViewType.I_VT_STANDARD", lambda: s.om.IRobotViewType.I_VT_STANDARD, _VIEW_HINT)  # API: unverified
+        vt = unverified("IRobotViewType.I_VT_STANDARD", lambda: s.om.IRobotViewType.I_VT_STANDARD, _VIEW_HINT)
         view = vm.CreateView(vt)
     else:
         view = vm.GetView(1)
@@ -60,22 +60,22 @@ def _active_view(s: Session) -> Any:
 
 
 def _set_display_attr(view: Any, om: Any, attr_name: str, value: bool) -> None:
-    vda = unverified("IRobotViewDisplayAttributes", lambda: om.IRobotViewDisplayAttributes, _VIEW_HINT)  # API: unverified
-    member = unverified(f"IRobotViewDisplayAttributes.{attr_name}", lambda: getattr(vda, attr_name), _VIEW_HINT)  # API: unverified
-    unverified("IRobotViewDisplayParams.Set", lambda: view.ParamsDisplay.Set(member, bool(value)), _VIEW_HINT)  # API: unverified
+    vda = unverified("IRobotViewDisplayAttributes", lambda: om.IRobotViewDisplayAttributes, _VIEW_HINT)
+    member = unverified(f"IRobotViewDisplayAttributes.{attr_name}", lambda: getattr(vda, attr_name), _VIEW_HINT)
+    unverified("IRobotViewDisplayParams.Set", lambda: view.ParamsDisplay.Set(member, bool(value)), _VIEW_HINT)
 
 
 def _apply_diagrams(view: Any, om: Any, diagrams: list[str], not_possible: list[dict[str, str]]) -> None:
     wanted = set(diagrams)
     try:
-        vdrt = unverified("IRobotViewDiagramResultType", lambda: om.IRobotViewDiagramResultType, _VIEW_HINT)  # API: unverified
+        vdrt = unverified("IRobotViewDiagramResultType", lambda: om.IRobotViewDiagramResultType, _VIEW_HINT)
         pdiag = view.ParamsDiagram
         for key, enum_names in _DIAGRAM_ENUMS.items():
             on = key in wanted
             for ename in enum_names:
-                val = getattr(vdrt, ename, None)  # API: unverified
+                val = getattr(vdrt, ename, None)
                 if val is not None:
-                    unverified("IRobotViewDiagramParams.Set", lambda v=val, b=on: pdiag.Set(v, b), _VIEW_HINT)  # API: unverified
+                    unverified("IRobotViewDiagramParams.Set", lambda v=val, b=on: pdiag.Set(v, b), _VIEW_HINT)
     except ToolError as exc:
         not_possible.append(
             {
@@ -146,7 +146,7 @@ def apply_view_settings(
             lambda: setattr(
                 view,
                 "Projection",
-                unverified(f"IRobotViewProjection.{attr}", lambda: getattr(om.IRobotViewProjection, attr), _VIEW_HINT),  # API: unverified
+                unverified(f"IRobotViewProjection.{attr}", lambda: getattr(om.IRobotViewProjection, attr), _VIEW_HINT),
             ),
             completed,
             not_possible,
@@ -198,9 +198,9 @@ def apply_view_settings(
                 unverified(
                     "IRobotViewDiagramSignDifferType",
                     lambda: (
-                        om.IRobotViewDiagramSignDifferType.I_VDSDT_DIFFERENTIATED  # API: unverified
+                        om.IRobotViewDiagramSignDifferType.I_VDSDT_DIFFERENTIATED
                         if normalize_diagrams
-                        else om.IRobotViewDiagramSignDifferType.I_VDSDT_UNIFORM  # API: unverified
+                        else om.IRobotViewDiagramSignDifferType.I_VDSDT_UNDIFFERENTIATED
                     ),
                     _VIEW_HINT,
                 ),
@@ -246,7 +246,7 @@ def _work_reset_view(s: Session) -> dict[str, Any]:
     not_possible: list[dict[str, str]] = []
 
     def _set_std_layout() -> None:
-        lid = unverified("IRobotLayoutId", lambda: om.IRobotLayoutId, _VIEW_HINT)  # API: unverified
+        lid = unverified("IRobotLayoutId", lambda: om.IRobotLayoutId, _VIEW_HINT)
         std = getattr(lid, "I_LI_START", None) or getattr(lid, "I_LI_GEOMETRY", None)  # API: unverified
         if std is None:
             raise ToolError("Esta versión de Robot no expone I_LI_START / I_LI_GEOMETRY en IRobotLayoutId.")

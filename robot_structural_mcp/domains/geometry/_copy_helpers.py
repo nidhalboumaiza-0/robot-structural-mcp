@@ -36,12 +36,12 @@ def find_coincident(coords_map: dict[int, tuple[float, float, float]], p: tuple[
 
 def panel_vertices(panel: Any, om: Any) -> list[tuple[float, float, float]]:
     """Lee los vértices de contorno de un panel IRobotObjObject."""
-    geo = unverified("IRobotObjObject.Main.GetGeometry", lambda: panel.Main.GetGeometry(), _COPY_HINT)  # API: unverified
+    geo = unverified("IRobotObjObject.Main.GetGeometry", lambda: panel.Main.GetGeometry(), _COPY_HINT)
     contour = om.IRobotGeoContour(geo)
-    segs = unverified("IRobotGeoContour.Segments", lambda: contour.Segments, _COPY_HINT)  # API: unverified
+    segs = unverified("IRobotGeoContour.Segments", lambda: contour.Segments, _COPY_HINT)
     out = []
     for i in range(1, int(segs.Count) + 1):
-        p1 = unverified("IRobotGeoSegment.P1", lambda idx=i: segs.Get(idx).P1, _COPY_HINT)  # API: unverified
+        p1 = unverified("IRobotGeoSegment.P1", lambda idx=i: segs.Get(idx).P1, _COPY_HINT)
         out.append((float(p1.X), float(p1.Y), float(p1.Z)))
     return out
 
@@ -124,7 +124,7 @@ def restore_load_record(om: Any, scase: Any, snap: dict[str, Any]) -> None:
 def trap_rel_id(om: Any) -> int:
     """Identificador I_BTRV_RELATIVE para coordenadas relativas en carga trapezoidal."""
     btrv = om.IRobotBarTrapezoidaleRecordValues
-    return int(unverified("IRobotBarTrapezoidaleRecordValues.I_BTRV_RELATIVE", lambda: btrv.I_BTRV_RELATIVE, _SPLIT_HINT))  # API: unverified
+    return int(unverified("IRobotBarTrapezoidaleRecordValues.I_BTRV_RELATIVE", lambda: btrv.I_BTRV_RELATIVE, _SPLIT_HINT))
 
 
 def extract_trapezoid_points(om: Any, rec: Any, length: float, rel_id: int) -> list[tuple[float, float, float, float]]:

@@ -42,19 +42,19 @@ def _write_clipped_hydro_contour(
         ),
     )
     comp_prefix = {"local_z": "PZ", "neg_local_z": "PZ", "global_x": "PX", "global_y": "PY", "global_z": "PZ"}[load.direction]
-    icrv = unverified("IRobotInContourRecordValues", lambda: om.IRobotInContourRecordValues, _HYDRO_HINT)  # API: unverified
+    icrv = unverified("IRobotInContourRecordValues", lambda: om.IRobotInContourRecordValues, _HYDRO_HINT)
     rec = records.Get(records.New(kinds.I_LRT_IN_CONTOUR))
     contour = om.IRobotLoadRecordInContour(rec)
-    contour.SetValue(int(unverified("IRobotInContourRecordValues.I_ICRV_NPOINTS", lambda: icrv.I_ICRV_NPOINTS, _HYDRO_HINT)), float(len(clipped)))  # API: unverified
+    contour.SetValue(int(unverified("IRobotInContourRecordValues.I_ICRV_NPOINTS", lambda: icrv.I_ICRV_NPOINTS, _HYDRO_HINT)), float(len(clipped)))
     for idx, (x, y, z) in enumerate(clipped, start=1):
         contour.SetContourPoint(idx, x, y, z)
     for idx, (x, y, z) in enumerate((p1, p2, p3), start=1):
         contour.SetPoint(idx, x, y, z)
         p_kpa = sign * load.gamma_kn_m3 * max(0.0, load.fluid_level_z_m - z)
         attr = f"I_ICRV_{comp_prefix}{idx}"
-        contour.SetValue(int(unverified(f"IRobotInContourRecordValues.{attr}", lambda a=attr: getattr(icrv, a), _HYDRO_HINT)), p_kpa * 1e3)  # API: unverified
+        contour.SetValue(int(unverified(f"IRobotInContourRecordValues.{attr}", lambda a=attr: getattr(icrv, a), _HYDRO_HINT)), p_kpa * 1e3)
     if load.direction in ("local_z", "neg_local_z"):
-        contour.SetValue(int(unverified("IRobotInContourRecordValues.I_ICRV_LOCAL", lambda: icrv.I_ICRV_LOCAL, _HYDRO_HINT)), 1.0)  # API: unverified
+        contour.SetValue(int(unverified("IRobotInContourRecordValues.I_ICRV_LOCAL", lambda: icrv.I_ICRV_LOCAL, _HYDRO_HINT)), 1.0)
     target_ot = getattr(ot, "I_OT_OBJECT", ot.I_OT_PANEL) if is_clad else ot.I_OT_PANEL
     contour.Objects.Add(_selection_for_ids(s, target_ot, [obj_num]))
 
@@ -91,10 +91,10 @@ def prepare_panel_hydrostatic(
         is_clad = {int(c.Number) for c in cladding_objs}
         has_partial = any(res["partial"] for _, res in per_panel)
         try:
-            prv = unverified("IRobotPressureRecordValues", lambda: om.IRobotPressureRecordValues, _HYDRO_HINT)  # API: unverified
-            ro_id = int(unverified("IRobotPressureRecordValues.I_PRV_RO", lambda: prv.I_PRV_RO, _HYDRO_HINT))  # API: unverified
-            h_id = int(unverified("IRobotPressureRecordValues.I_PRV_H", lambda: prv.I_PRV_H, _HYDRO_HINT))  # API: unverified
-            dir_id = int(unverified("IRobotPressureRecordValues.I_PRV_DIRECTION", lambda: prv.I_PRV_DIRECTION, _HYDRO_HINT))  # API: unverified
+            prv = unverified("IRobotPressureRecordValues", lambda: om.IRobotPressureRecordValues, _HYDRO_HINT)
+            ro_id = int(unverified("IRobotPressureRecordValues.I_PRV_RO", lambda: prv.I_PRV_RO, _HYDRO_HINT))
+            h_id = int(unverified("IRobotPressureRecordValues.I_PRV_H", lambda: prv.I_PRV_H, _HYDRO_HINT))
+            dir_id = int(unverified("IRobotPressureRecordValues.I_PRV_DIRECTION", lambda: prv.I_PRV_DIRECTION, _HYDRO_HINT))
             for obj_num, _ in per_panel:
                 rec = records.Get(records.New(kinds.I_LRT_PRESSURE))
                 rec.SetValue(ro_id, sign * load.gamma_kn_m3 * 1e3)
@@ -133,7 +133,7 @@ def prepare_node_displacement(
     desc = {**load.model_dump(exclude={"nodes"}), "objects": canonical_selection(str(targets.ToText())), "objects_count": count, "not_found": not_found}
 
     def write() -> int:
-        ndrv = unverified("IRobotNodeDisplacementRecordValues", lambda: om.IRobotNodeDisplacementRecordValues, _NODE_DISP_HINT)  # API: unverified
+        ndrv = unverified("IRobotNodeDisplacementRecordValues", lambda: om.IRobotNodeDisplacementRecordValues, _NODE_DISP_HINT)
         rec = records.Get(records.New(kinds.I_LRT_NODE_DISPLACEMENT))
         for attr, val in (
             ("I_NDRV_UX", load.ux_mm),
@@ -144,7 +144,7 @@ def prepare_node_displacement(
             ("I_NDRV_RZ", load.rz_mrad),
         ):
             if val:
-                vid = unverified(f"IRobotNodeDisplacementRecordValues.{attr}", lambda a=attr: getattr(ndrv, a), _NODE_DISP_HINT)  # API: unverified
+                vid = unverified(f"IRobotNodeDisplacementRecordValues.{attr}", lambda a=attr: getattr(ndrv, a), _NODE_DISP_HINT)
                 rec.SetValue(int(vid), val * 1e-3)
         rec.Objects.Add(targets)
         return 1

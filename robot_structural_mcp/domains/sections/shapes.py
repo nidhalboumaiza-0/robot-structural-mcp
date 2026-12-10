@@ -80,11 +80,11 @@ def _concrete_props_and_writer(
             concrete.SetValue(cv.I_BSCDV_BEAM_B, dims_ui["b_cm"] / M_TO_CM)
             concrete.SetValue(cv.I_BSCDV_BEAM_H, dims_ui["h_cm"] / M_TO_CM)
         elif shape == "circular":
-            data.ShapeType = unverified_attr(shapes, "IRobotBarSectionShapeType", "I_BSST_CONCR_COL_C", _CONCR_HINT)  # API: unverified
-            concrete.SetValue(unverified_attr(cv, "IRobotBarSectionConcreteDataValue", "I_BSCDV_COL_DE", _CONCR_HINT), dims_ui["d_cm"] / M_TO_CM)  # API: unverified
+            data.ShapeType = unverified_attr(shapes, "IRobotBarSectionShapeType", "I_BSST_CONCR_COL_C", _CONCR_HINT)
+            concrete.SetValue(unverified_attr(cv, "IRobotBarSectionConcreteDataValue", "I_BSCDV_COL_DE", _CONCR_HINT), dims_ui["d_cm"] / M_TO_CM)
         else:
             st_name = "I_BSST_CONCR_BEAM_T" if shape == "t" else "I_BSST_CONCR_BEAM_L"
-            data.ShapeType = unverified_attr(shapes, "IRobotBarSectionShapeType", st_name, _CONCR_HINT)  # API: unverified
+            data.ShapeType = unverified_attr(shapes, "IRobotBarSectionShapeType", st_name, _CONCR_HINT)
             concrete.SetValue(cv.I_BSCDV_BEAM_B, dims_ui["bw_cm"] / M_TO_CM)
             concrete.SetValue(cv.I_BSCDV_BEAM_H, dims_ui["h_cm"] / M_TO_CM)
             concrete.SetValue(unverified_attr(cv, "IRobotBarSectionConcreteDataValue", "I_BSCDV_BEAM_BF", _CONCR_HINT), dims_ui["bf_cm"] / M_TO_CM)  # API: unverified
@@ -152,11 +152,11 @@ def _work_define_timber_section(
 
     def write(data: Any) -> None:
         bst, bsst, ndv = om.IRobotBarSectionType, om.IRobotBarSectionShapeType, om.IRobotBarSectionNonstdDataValue
-        data.Type = unverified_attr(bst, "IRobotBarSectionType", "I_BST_NS_RECT")  # API: unverified
-        data.ShapeType = unverified_attr(bsst, "IRobotBarSectionShapeType", "I_BSST_WOOD_RECT")  # API: unverified
-        ns = unverified("IRobotBarSectionData.CreateNonstd", lambda: data.CreateNonstd(0), _CONCR_HINT)  # API: unverified
-        ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", "I_BSNDV_RECT_B"), b_cm / M_TO_CM)  # API: unverified
-        ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", "I_BSNDV_RECT_H"), h_cm / M_TO_CM)  # API: unverified
+        data.Type = unverified_attr(bst, "IRobotBarSectionType", "I_BST_NS_RECT")
+        data.ShapeType = unverified_attr(bsst, "IRobotBarSectionShapeType", "I_BSST_WOOD_RECT")
+        ns = unverified("IRobotBarSectionData.CreateNonstd", lambda: data.CreateNonstd(0), _CONCR_HINT)
+        ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", "I_BSNDV_RECT_B"), b_cm / M_TO_CM)
+        ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", "I_BSNDV_RECT_H"), h_cm / M_TO_CM)
 
     return execute_section_definition(
         s, tool="robot_define_timber_section", name=name, plan=plan, material=material,
@@ -200,19 +200,19 @@ def _work_define_tapered_section(
 
     def write(data: Any) -> None:
         bst, bsst, ndv = om.IRobotBarSectionType, om.IRobotBarSectionShapeType, om.IRobotBarSectionNonstdDataValue
-        data.Type = unverified_attr(bst, "IRobotBarSectionType", "I_BST_NS_I" if shape == "i" else "I_BST_NS_RECT", _TAPER_HINT)  # API: unverified
-        data.ShapeType = unverified_attr(bsst, "IRobotBarSectionShapeType", "I_BSST_USER_I_BISYM" if shape == "i" else "I_BSST_RECT_FILLED", _TAPER_HINT)  # API: unverified
-        ns0 = unverified("IRobotBarSectionData.CreateNonstd(0)", lambda: data.CreateNonstd(0), _TAPER_HINT)  # API: unverified
-        ns1 = unverified("IRobotBarSectionData.CreateNonstd(1)", lambda: data.CreateNonstd(1), _TAPER_HINT)  # API: unverified
+        data.Type = unverified_attr(bst, "IRobotBarSectionType", "I_BST_NS_I" if shape == "i" else "I_BST_NS_RECT", _TAPER_HINT)
+        data.ShapeType = unverified_attr(bsst, "IRobotBarSectionShapeType", "I_BSST_USER_I_BISYM" if shape == "i" else "I_BSST_RECT_FILLED", _TAPER_HINT)
+        ns0 = unverified("IRobotBarSectionData.CreateNonstd(0)", lambda: data.CreateNonstd(0), _TAPER_HINT)
+        ns1 = unverified("IRobotBarSectionData.CreateNonstd(1)", lambda: data.CreateNonstd(1), _TAPER_HINT)
         if shape == "i":
             assert tw_start_mm is not None and tf_start_mm is not None and tw_end_mm is not None and tf_end_mm is not None
             for ns, (hm, bm, twm, tfm) in ((ns0, (h_start_mm, b_start_mm, tw_start_mm, tf_start_mm)), (ns1, (h_end_mm, b_end_mm, tw_end_mm, tf_end_mm))):
                 for ek, val_mm in (("I_BSNDV_I_H", hm), ("I_BSNDV_I_B", bm), ("I_BSNDV_I_TW", twm), ("I_BSNDV_I_TF", tfm)):
-                    ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", ek, _TAPER_HINT), val_mm / M_TO_MM)  # API: unverified
+                    ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", ek, _TAPER_HINT), val_mm / M_TO_MM)
         else:
             for ns, (bm, hm) in ((ns0, (b_start_mm, h_start_mm)), (ns1, (b_end_mm, h_end_mm))):
-                ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", "I_BSNDV_RECT_B", _TAPER_HINT), bm / M_TO_MM)  # API: unverified
-                ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", "I_BSNDV_RECT_H", _TAPER_HINT), hm / M_TO_MM)  # API: unverified
+                ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", "I_BSNDV_RECT_B", _TAPER_HINT), bm / M_TO_MM)
+                ns.SetValue(unverified_attr(ndv, "IRobotBarSectionNonstdDataValue", "I_BSNDV_RECT_H", _TAPER_HINT), hm / M_TO_MM)
 
     return execute_section_definition(
         s, tool="robot_define_tapered_section", name=name, plan=plan, material=material,

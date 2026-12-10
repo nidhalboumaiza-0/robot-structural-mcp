@@ -7,6 +7,7 @@ import json
 import struct
 import tempfile
 import zlib
+from collections.abc import Callable
 from datetime import datetime
 from io import BytesIO
 from pathlib import Path
@@ -26,6 +27,11 @@ from .control import _active_view, apply_view_settings
 CAPTURE_ANNOTATIONS = ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False)
 _CAP_HINT = "Captura la vista manualmente en Robot (Archivo > Captura de pantalla)."
 _RES_ENUM = {"normal": "I_VSCR_1024", "high": "I_VSCR_2048", "ultra": "I_VSCR_4096"}
+
+_HOOK_CLIPBOARD_SEQ: Callable[[], int] | None = None
+_HOOK_GET_CLIPBOARD_TEXT: Callable[[], str | None] | None = None
+_HOOK_SET_CLIPBOARD_TEXT: Callable[[str], None] | None = None
+_HOOK_GRAB_CLIPBOARD_PNG: Callable[[], bytes] | None = None
 
 
 def _png_dimensions(png_bytes: bytes) -> tuple[int, int]:
@@ -123,20 +129,18 @@ def resize_png_max_width(png_bytes: bytes, max_width: int = 1600) -> tuple[bytes
         raise ToolError("La captura supera 1600 px y requiere Pillow para convertir este formato PNG.")
 
 
-def _clipboard_seq(s: Session) -> int | None:
-    hook = getattr(s.app, "_clipboard_seq", None)
-    if callable(hook):
-        return int(hook())
+def _clipboard_seq(_s: Session) -> int | None:
+    if callable(_HOOK_CLIPBOARD_SEQ):
+        return int(_HOOK_CLIPBOARD_SEQ())
     try:
         return int(ctypes.windll.user32.GetClipboardSequenceNumber())  # type: ignore[attr-defined]
     except Exception:
         return None
 
 
-def _get_clipboard_text(s: Session) -> str | None:
-    hook = getattr(s.app, "_get_clipboard_text", None)
-    if callable(hook):
-        return hook()
+def _get_clipboard_text(_s: Session) -> str | None:
+    if callable(_HOOK_GET_CLIPBOARD_TEXT):
+        return _HOOK_GET_CLIPBOARD_TEXT()
     try:
         import clr  # type: ignore[import-not-found]
 
@@ -148,13 +152,12 @@ def _get_clipboard_text(s: Session) -> str | None:
         return None
 
 
-def _restore_clipboard_text(s: Session, prev_text: str | None) -> tuple[bool | None, str | None]:
+def _restore_clipboard_text(_s: Session, prev_text: str | None) -> tuple[bool | None, str | None]:
     if prev_text is None:
         return None, None
-    hook = getattr(s.app, "_set_clipboard_text", None)
     try:
-        if callable(hook):
-            hook(prev_text)
+        if callable(_HOOK_SET_CLIPBOARD_TEXT):
+            _HOOK_SET_CLIPBOARD_TEXT(prev_text)
             return True, None
         import clr  # type: ignore[import-not-found]
 
@@ -175,19 +178,19 @@ def _try_print_engine_html_png(s: Session, sc_name: str, view: Any) -> bytes | N
     try:
         ct_sc = unverified(
             "IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS",
-            lambda: om.IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS,  # API: unverified
+            lambda: om.IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS,
             _CAP_HINT,
         )
         sc_par = om.IRobotViewScreenCaptureParams(s.app.CmpntFactory.Create(ct_sc))
         sc_par.Name = sc_name
         sc_par.UpdateType = unverified(
             "IRobotViewScreenCaptureUpdateType.I_SCUT_CURRENT_VIEW",
-            lambda: om.IRobotViewScreenCaptureUpdateType.I_SCUT_CURRENT_VIEW,  # API: unverified
+            lambda: om.IRobotViewScreenCaptureUpdateType.I_SCUT_CURRENT_VIEW,
             _CAP_HINT,
         )
         view.MakeScreenCapture(sc_par)
-        off = unverified("IRobotOutputFileFormat", lambda: om.IRobotOutputFileFormat, _CAP_HINT)  # API: unverified
-        html_fmt = getattr(off, "I_OFF_HTML", None)  # API: unverified
+        off = unverified("IRobotOutputFileFormat", lambda: om.IRobotOutputFileFormat, _CAP_HINT)
+        html_fmt = getattr(off, "I_OFF_HTML", None)
         if html_fmt is None:
             return None
         with tempfile.TemporaryDirectory() as td:
@@ -217,10 +220,9 @@ def _try_print_engine_html_png(s: Session, sc_name: str, view: Any) -> bytes | N
         return None
 
 
-def _grab_clipboard_png(s: Session) -> bytes:
-    hook = getattr(s.app, "_grab_clipboard_png", None)
-    if callable(hook):
-        data = hook()
+def _grab_clipboard_png(_s: Session) -> bytes:
+    if callable(_HOOK_GRAB_CLIPBOARD_PNG):
+        data = _HOOK_GRAB_CLIPBOARD_PNG()
         if isinstance(data, (bytes, bytearray)) and bytes(data):
             return bytes(data)
     try:
@@ -304,20 +306,20 @@ def capture_view_to_file(
         try:
             ct_sc = unverified(
                 "IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS",
-                lambda: om.IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS,  # API: unverified
+                lambda: om.IRobotComponentType.I_CT_VIEW_SCREEN_CAPTURE_PARAMS,
                 _CAP_HINT,
             )
             sc_par = om.IRobotViewScreenCaptureParams(s.app.CmpntFactory.Create(ct_sc))
             sc_par.Name = sc_name
             sc_par.UpdateType = unverified(
                 "IRobotViewScreenCaptureUpdateType.I_SCUT_COPY_TO_CLIPBOARD",
-                lambda: om.IRobotViewScreenCaptureUpdateType.I_SCUT_COPY_TO_CLIPBOARD,  # API: unverified
+                lambda: om.IRobotViewScreenCaptureUpdateType.I_SCUT_COPY_TO_CLIPBOARD,
                 _CAP_HINT,
             )
             res_attr = _RES_ENUM[resolution]
             sc_par.Resolution = unverified(
                 f"IRobotViewScreenCaptureResolution.{res_attr}",
-                lambda: getattr(om.IRobotViewScreenCaptureResolution, res_attr),  # API: unverified
+                lambda: getattr(om.IRobotViewScreenCaptureResolution, res_attr),
                 _CAP_HINT,
             )
             view.MakeScreenCapture(sc_par)

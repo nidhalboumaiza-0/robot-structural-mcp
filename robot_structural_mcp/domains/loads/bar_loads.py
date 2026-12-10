@@ -56,7 +56,7 @@ def prepare_bar_point(
     scaled[fcv.I_BFCRV_X] = float(load.x)
     scaled[fcv.I_BFCRV_REL] = 1.0 if load.relative else 0.0
     if load.local:
-        scaled[fcv.I_BFCRV_LOCAL] = 1.0
+        scaled[fcv.I_BFCRV_LOC] = 1.0
     desc = {**load.model_dump(exclude={"bars"}), "objects": canonical_selection(str(targets.ToText())), "objects_count": count, "not_found": not_found}
     write_rec = record_writer(records, kinds.I_LRT_BAR_FORCE_CONCENTRATED, scaled, targets)
 
@@ -87,15 +87,15 @@ def prepare_bar_trapezoid(
         trap = om.IRobotLoadRecordBarTrapezoidal(rec)
         trap.SetPoint(1, load.px1_kn_m * 1e3, load.py1_kn_m * 1e3, load.pz1_kn_m * 1e3, float(load.x1))
         trap.SetPoint(2, load.px2_kn_m * 1e3, load.py2_kn_m * 1e3, load.pz2_kn_m * 1e3, float(load.x2))
-        btrv = unverified("IRobotBarTrapezoidaleRecordValues", lambda: om.IRobotBarTrapezoidaleRecordValues, _BAR_HINT)  # API: unverified
+        btrv = unverified("IRobotBarTrapezoidaleRecordValues", lambda: om.IRobotBarTrapezoidaleRecordValues, _BAR_HINT)
         if load.relative:
-            rel_id = unverified("IRobotBarTrapezoidaleRecordValues.I_BTRV_RELATIVE", lambda: btrv.I_BTRV_RELATIVE, _BAR_HINT)  # API: unverified
+            rel_id = unverified("IRobotBarTrapezoidaleRecordValues.I_BTRV_RELATIVE", lambda: btrv.I_BTRV_RELATIVE, _BAR_HINT)
             rec.SetValue(int(rel_id), 1.0)
         if load.local:
-            loc_id = unverified("IRobotBarTrapezoidaleRecordValues.I_BTRV_LOCAL", lambda: btrv.I_BTRV_LOCAL, _BAR_HINT)  # API: unverified
+            loc_id = unverified("IRobotBarTrapezoidaleRecordValues.I_BTRV_LOCAL", lambda: btrv.I_BTRV_LOCAL, _BAR_HINT)
             rec.SetValue(int(loc_id), 1.0)
         if load.projected:
-            proj_id = unverified("IRobotBarTrapezoidaleRecordValues.I_BTRV_PROJECTION", lambda: btrv.I_BTRV_PROJECTION, _BAR_HINT)  # API: unverified
+            proj_id = unverified("IRobotBarTrapezoidaleRecordValues.I_BTRV_PROJECTION", lambda: btrv.I_BTRV_PROJECTION, _BAR_HINT)
             rec.SetValue(int(proj_id), 1.0)
         rec.Objects.Add(targets)
         return 1
@@ -115,11 +115,11 @@ def prepare_bar_moment(
     desc = {**load.model_dump(exclude={"bars"}), "objects": canonical_selection(str(targets.ToText())), "objects_count": count, "not_found": not_found}
 
     def write() -> int:
-        bmd = unverified("IRobotBarMomentDistributedRecordValues", lambda: om.IRobotBarMomentDistributedRecordValues, _BAR_HINT)  # API: unverified
+        bmd = unverified("IRobotBarMomentDistributedRecordValues", lambda: om.IRobotBarMomentDistributedRecordValues, _BAR_HINT)
         vals: dict[Any, float] = {}
         for attr, val in (("I_BMDRV_MX", load.mx_knm_m), ("I_BMDRV_MY", load.my_knm_m), ("I_BMDRV_MZ", load.mz_knm_m)):
             if val:
-                vid = unverified(f"IRobotBarMomentDistributedRecordValues.{attr}", lambda a=attr: getattr(bmd, a), _BAR_HINT)  # API: unverified
+                vid = unverified(f"IRobotBarMomentDistributedRecordValues.{attr}", lambda a=attr: getattr(bmd, a), _BAR_HINT)
                 vals[vid] = val * 1e3
         if load.local:
             loc_id = unverified("IRobotBarMomentDistributedRecordValues.I_BMDRV_LOCAL", lambda: bmd.I_BMDRV_LOCAL, _BAR_HINT)  # API: unverified
@@ -145,11 +145,11 @@ def prepare_bar_thermal(
     desc = {**load.model_dump(exclude={"bars"}), "objects": canonical_selection(str(targets.ToText())), "objects_count": count, "not_found": not_found}
 
     def write() -> int:
-        btr = unverified("IRobotBarThermalRecordValues", lambda: om.IRobotBarThermalRecordValues, _BAR_HINT)  # API: unverified
+        btr = unverified("IRobotBarThermalRecordValues", lambda: om.IRobotBarThermalRecordValues, _BAR_HINT)
         vals: dict[Any, float] = {}
         for attr, val in (("I_BTRV_TX", load.dt_c), ("I_BTRV_TY", load.dty_c), ("I_BTRV_TZ", load.dtz_c)):
             if val:
-                vid = unverified(f"IRobotBarThermalRecordValues.{attr}", lambda a=attr: getattr(btr, a), _BAR_HINT)  # API: unverified
+                vid = unverified(f"IRobotBarThermalRecordValues.{attr}", lambda a=attr: getattr(btr, a), _BAR_HINT)
                 vals[vid] = float(val)
         rec = records.Get(records.New(kinds.I_LRT_BAR_THERMAL))
         for k, v in vals.items():

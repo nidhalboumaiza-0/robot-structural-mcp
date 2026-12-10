@@ -38,8 +38,9 @@ _ACT_AXIS = {"X": 0.0, "Y": 1.0, "Z": 2.0}
 
 
 def _read_modal_params(om: Any, rcase: Any) -> dict[str, Any]:
-    params = om.IRobotModalAnalysisParams(rcase.GetAnalysisParams())
-    mm_raw = enum_name(unverified("IRobotModalAnalysisParams.MassMatrix", lambda: params.MassMatrix, _MODAL_HINT))  # API: unverified
+    sc = om.IRobotSimpleCase(rcase)
+    params = om.IRobotModalAnalysisParams(sc.GetAnalysisParams())
+    mm_raw = enum_name(unverified("IRobotModalAnalysisParams.MassMatrix", lambda: params.MassMatrix, _MODAL_HINT))
     return {
         "modes": int(params.ModesCount),
         "mass_participation_pct": num(float(params.MassParticipation), 2),
@@ -123,16 +124,17 @@ def _work_create_modal_case(
     mass_before = int(_mass_case_records(s, -1).Count) if mass_conversions else 0
 
     def _apply_params(rcase: Any) -> None:
-        params = om.IRobotModalAnalysisParams(rcase.GetAnalysisParams())
+        sc = om.IRobotSimpleCase(rcase)
+        params = om.IRobotModalAnalysisParams(sc.GetAnalysisParams())
         params.ModesCount = int(modes)
         if target_mass_participation_pct is not None:
             params.MassParticipation = float(target_mass_participation_pct)
         params.Method = getattr(om.IRobotModalAnalysisAlgorithm, _MODAL_METHODS[method])
         mm_attr = _MASS_MATRICES[mass_matrix]
-        mm_val = unverified(f"IRobotModalAnalysisMassMatrixType.{mm_attr}", lambda: getattr(om.IRobotModalAnalysisMassMatrixType, mm_attr), _MODAL_HINT)  # API: unverified
-        unverified("IRobotModalAnalysisParams.MassMatrix", lambda: setattr(params, "MassMatrix", mm_val), _MODAL_HINT)  # API: unverified
+        mm_val = unverified(f"IRobotModalAnalysisMassMatrixType.{mm_attr}", lambda: getattr(om.IRobotModalAnalysisMassMatrixType, mm_attr), _MODAL_HINT)
+        unverified("IRobotModalAnalysisParams.MassMatrix", lambda: setattr(params, "MassMatrix", mm_val), _MODAL_HINT)
         try:
-            mode_enum = unverified("IRobotModalAnalysisMode.I_MAM_MODAL", lambda: om.IRobotModalAnalysisMode.I_MAM_MODAL, _MODAL_HINT)  # API: unverified
+            mode_enum = unverified("IRobotModalAnalysisMode.I_MAM_MODAL", lambda: om.IRobotModalAnalysisMode.I_MAM_MODAL, _MODAL_HINT)
             params.Mode = mode_enum
         except ToolError:
             pass
@@ -143,7 +145,7 @@ def _work_create_modal_case(
         if damping_ratio is not None:
             params.IncludeDampingInCalculations = True
             params.Damping = float(damping_ratio)
-        rcase.SetAnalysisParams(params)
+        sc.SetAnalysisParams(params)
 
     def apply() -> dict[str, Any]:
         if editing:
@@ -179,7 +181,7 @@ def _work_create_modal_case(
         if created_cases:
             out.extend(_delete_created(s, om.IRobotObjectType.I_OT_CASE, created_cases))
         elif editing and old_snap is not None:
-            rc = cases_srv.Get(chosen)
+            rc = om.IRobotSimpleCase(cases_srv.Get(chosen))
             p = om.IRobotModalAnalysisParams(rc.GetAnalysisParams())
             p.ModesCount = old_snap["params"]["modes"]
             p.Tolerance = old_snap["params"]["tolerance"]

@@ -15,16 +15,16 @@ _OPENING_HINT = "Crea o consulta huecos manualmente en Robot (Geometría > Hueco
 
 def panel_contour_vertices(panel: Any, om: Any) -> list[tuple[float, float, float]]:
     """Vértices del contorno exterior de un objeto IRobotObjObject."""
-    geo = unverified("IRobotObjObject.Main.GetGeometry", lambda: panel.Main.GetGeometry(), _OPENING_HINT)  # API: unverified
-    ctype = unverified("IRobotGeoObjectType.I_GOT_CONTOUR", lambda: om.IRobotGeoObjectType.I_GOT_CONTOUR, _OPENING_HINT)  # API: unverified
-    gtype = unverified("IRobotGeoObject.Type", lambda: geo.Type, _OPENING_HINT)  # API: unverified
+    geo = unverified("IRobotObjObject.Main.GetGeometry", lambda: panel.Main.GetGeometry(), _OPENING_HINT)
+    ctype = unverified("IRobotGeoObjectType.I_GOT_CONTOUR", lambda: om.IRobotGeoObjectType.I_GOT_CONTOUR, _OPENING_HINT)
+    gtype = unverified("IRobotGeoObject.Type", lambda: geo.Type, _OPENING_HINT)
     if geo is None or enum_name(gtype) != enum_name(ctype):
         return []
     contour = om.IRobotGeoContour(geo)
-    segs = unverified("IRobotGeoContour.Segments", lambda: contour.Segments, _OPENING_HINT)  # API: unverified
+    segs = unverified("IRobotGeoContour.Segments", lambda: contour.Segments, _OPENING_HINT)
     out = []
     for i in range(1, int(segs.Count) + 1):
-        p1 = unverified("IRobotGeoSegment.P1", lambda idx=i: segs.Get(idx).P1, _OPENING_HINT)  # API: unverified
+        p1 = unverified("IRobotGeoSegment.P1", lambda idx=i: segs.Get(idx).P1, _OPENING_HINT)
         out.append((float(p1.X), float(p1.Y), float(p1.Z)))
     return out
 
@@ -156,7 +156,7 @@ def panel_openings_map(s: Session) -> dict[int, list[dict[str, Any]]]:
         verts = panel_contour_vertices(obj, om)
         if len(verts) < 3:
             continue
-        is_meshed = int(unverified("IRobotObjObject.Main.Attribs.Meshed", lambda o=obj: o.Main.Attribs.Meshed, _OPENING_HINT))  # API: unverified
+        is_meshed = int(unverified("IRobotObjObject.Main.Attribs.Meshed", lambda o=obj: o.Main.Attribs.Meshed, _OPENING_HINT))
         if is_meshed:
             meshed_panels.append((int(obj.Number), verts))
         else:

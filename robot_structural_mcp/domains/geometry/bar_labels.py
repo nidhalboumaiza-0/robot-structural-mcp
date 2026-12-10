@@ -181,7 +181,7 @@ def _work_define_bar_release(
                 bar.RemoveLabel(lt_rel)
             reverted.append(f"bar:{bn}")
         if not exists and labels.Exist(lt_rel, name):
-            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_rel, name), _PROP_HINT)  # API: unverified
+            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_rel, name), _PROP_HINT)
             reverted.append(f"label:{name}")
         return reverted
 
@@ -236,9 +236,9 @@ def _work_define_bar_offset(
     if exists and not overwrite:
         raise ToolError(f"La excentricidad '{name}' ya existe (barras: {used_bars[:20]}). Usa otro nombre u overwrite=true.")
     gcs = (
-        unverified("IRobotGeoCoordinateSystem.I_GCS_LOCAL", lambda: om.IRobotGeoCoordinateSystem.I_GCS_LOCAL, _PROP_HINT)  # API: unverified
+        unverified("IRobotGeoCoordinateSystem.I_GCS_LOCAL", lambda: om.IRobotGeoCoordinateSystem.I_GCS_LOCAL, _PROP_HINT)
         if coordinate_system == "local"
-        else unverified("IRobotGeoCoordinateSystem.I_GCS_GLOBAL", lambda: om.IRobotGeoCoordinateSystem.I_GCS_GLOBAL, _PROP_HINT)  # API: unverified
+        else unverified("IRobotGeoCoordinateSystem.I_GCS_GLOBAL", lambda: om.IRobotGeoCoordinateSystem.I_GCS_GLOBAL, _PROP_HINT)
     )
     bar_nums = _resolve_bar_selection(s, selection)
     plan: dict[str, Any] = {
@@ -280,7 +280,7 @@ def _work_define_bar_offset(
                 bar.RemoveLabel(lt_off)
             reverted.append(f"bar:{bn}")
         if not exists and labels.Exist(lt_off, name):
-            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_off, name), _PROP_HINT)  # API: unverified
+            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_off, name), _PROP_HINT)
             reverted.append(f"label:{name}")
         return reverted
 

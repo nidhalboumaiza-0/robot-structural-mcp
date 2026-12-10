@@ -50,57 +50,57 @@ class UnitSetting(BaseModel):
 def _code_type_map(om: Any) -> dict[str, Any]:
     ct = om.IRobotCodeType
     return {
-        "steel": unverified("IRobotCodeType.I_CT_STEEL_STRUCTURES", lambda: ct.I_CT_STEEL_STRUCTURES, _PREFS_HINT),  # API: unverified
-        "steel_connections": unverified("IRobotCodeType.I_CT_STEEL_CONNECTIONS", lambda: ct.I_CT_STEEL_CONNECTIONS, _PREFS_HINT),  # API: unverified
-        "timber": unverified("IRobotCodeType.I_CT_TIMBER_STRUCTURES", lambda: ct.I_CT_TIMBER_STRUCTURES, _PREFS_HINT),  # API: unverified
-        "rc_real": unverified("IRobotCodeType.I_CT_RC_REAL_REINF", lambda: ct.I_CT_RC_REAL_REINF, _PREFS_HINT),  # API: unverified
-        "rc_theoretical": unverified("IRobotCodeType.I_CT_RC_THEORETICAL_REINF", lambda: ct.I_CT_RC_THEORETICAL_REINF, _PREFS_HINT),  # API: unverified
-        "foundations": unverified("IRobotCodeType.I_CT_FOUNDATIONS_DESIGN", lambda: ct.I_CT_FOUNDATIONS_DESIGN, _PREFS_HINT),  # API: unverified
-        "snow_wind": unverified("IRobotCodeType.I_CT_SNOW_WIND_LOADS", lambda: ct.I_CT_SNOW_WIND_LOADS, _PREFS_HINT),  # API: unverified
-        "seismic": unverified("IRobotCodeType.I_CT_SEISMIC_LOADS", lambda: ct.I_CT_SEISMIC_LOADS, _PREFS_HINT),  # API: unverified
-        "moving_loads": unverified("IRobotCodeType.I_CT_MOVING_LOADS", lambda: ct.I_CT_MOVING_LOADS, _PREFS_HINT),  # API: unverified
-        "combinations": unverified("IRobotCodeType.I_CT_CODE_COMBINATIONS", lambda: ct.I_CT_CODE_COMBINATIONS, _PREFS_HINT),  # API: unverified
+        "steel": unverified("IRobotCodeType.I_CT_STEEL_STRUCTURES", lambda: ct.I_CT_STEEL_STRUCTURES, _PREFS_HINT),
+        "steel_connections": unverified("IRobotCodeType.I_CT_STEEL_CONNECTIONS", lambda: ct.I_CT_STEEL_CONNECTIONS, _PREFS_HINT),
+        "timber": unverified("IRobotCodeType.I_CT_TIMBER_STRUCTURES", lambda: ct.I_CT_TIMBER_STRUCTURES, _PREFS_HINT),
+        "rc_real": unverified("IRobotCodeType.I_CT_RC_REAL_REINF", lambda: ct.I_CT_RC_REAL_REINF, _PREFS_HINT),
+        "rc_theoretical": unverified("IRobotCodeType.I_CT_RC_THEORETICAL_REINF", lambda: ct.I_CT_RC_THEORETICAL_REINF, _PREFS_HINT),
+        "foundations": unverified("IRobotCodeType.I_CT_FOUNDATIONS_DESIGN", lambda: ct.I_CT_FOUNDATIONS_DESIGN, _PREFS_HINT),
+        "snow_wind": unverified("IRobotCodeType.I_CT_SNOW_WIND_LOADS", lambda: ct.I_CT_SNOW_WIND_LOADS, _PREFS_HINT),
+        "seismic": unverified("IRobotCodeType.I_CT_SEISMIC_LOADS", lambda: ct.I_CT_SEISMIC_LOADS, _PREFS_HINT),
+        "moving_loads": unverified("IRobotCodeType.I_CT_MOVING_LOADS", lambda: ct.I_CT_MOVING_LOADS, _PREFS_HINT),
+        "combinations": unverified("IRobotCodeType.I_CT_CODE_COMBINATIONS", lambda: ct.I_CT_CODE_COMBINATIONS, _PREFS_HINT),
     }
 
 
 def _unit_type_map(om: Any) -> dict[str, Any]:
     ut = om.IRobotUnitType
     return {
-        "structure_dimension": unverified("IRobotUnitType.I_UT_STRUCTURE_DIMENSION", lambda: ut.I_UT_STRUCTURE_DIMENSION, _UNITS_HINT),  # API: unverified
-        "section_dimension": unverified("IRobotUnitType.I_UT_SECTION_DIMENSION", lambda: ut.I_UT_SECTION_DIMENSION, _UNITS_HINT),  # API: unverified
-        "displacement": unverified("IRobotUnitType.I_UT_DISPLACEMENT", lambda: ut.I_UT_DISPLACEMENT, _UNITS_HINT),  # API: unverified
-        "force": unverified("IRobotUnitType.I_UT_FORCE", lambda: ut.I_UT_FORCE, _UNITS_HINT),  # API: unverified
-        "moment": unverified("IRobotUnitType.I_UT_MOMENT", lambda: ut.I_UT_MOMENT, _UNITS_HINT),  # API: unverified
-        "stress": unverified("IRobotUnitType.I_UT_STRESS", lambda: ut.I_UT_STRESS, _UNITS_HINT),  # API: unverified
-        "mass": unverified("IRobotUnitType.I_UT_MASS", lambda: ut.I_UT_MASS, _UNITS_HINT),  # API: unverified
-        "temperature": unverified("IRobotUnitType.I_UT_TEMPERATURE", lambda: ut.I_UT_TEMPERATURE, _UNITS_HINT),  # API: unverified
+        "structure_dimension": unverified("IRobotUnitType.I_UT_STRUCTURE_DIMENSION", lambda: ut.I_UT_STRUCTURE_DIMENSION, _UNITS_HINT),
+        "section_dimension": unverified("IRobotUnitType.I_UT_SECTION_DIMENSION", lambda: ut.I_UT_SECTION_DIMENSION, _UNITS_HINT),
+        "displacement": unverified("IRobotUnitType.I_UT_DISPLACEMENT", lambda: ut.I_UT_DISPLACEMENT, _UNITS_HINT),
+        "force": unverified("IRobotUnitType.I_UT_FORCE", lambda: ut.I_UT_FORCE, _UNITS_HINT),
+        "moment": unverified("IRobotUnitType.I_UT_MOMENT", lambda: ut.I_UT_MOMENT, _UNITS_HINT),
+        "stress": unverified("IRobotUnitType.I_UT_STRESS", lambda: ut.I_UT_STRESS, _UNITS_HINT),
+        "mass": unverified("IRobotUnitType.I_UT_MASS", lambda: ut.I_UT_MASS, _UNITS_HINT),
+        "temperature": unverified("IRobotUnitType.I_UT_TEMPERATURE", lambda: ut.I_UT_TEMPERATURE, _UNITS_HINT),
     }
 
 
 def _read_unit(units_mngr: Any, unit_enum: Any, *, complex_unit: bool) -> dict[str, Any]:
-    data = unverified("IRobotUnitMngr.Get", lambda: units_mngr.Get(unit_enum), _UNITS_HINT)  # API: unverified
+    data = unverified("IRobotUnitMngr.Get", lambda: units_mngr.Get(unit_enum), _UNITS_HINT)
     info: dict[str, Any] = {
-        "unit": str(unverified("IRobotUnitData.Name", lambda: data.Name, _UNITS_HINT)),  # API: unverified
-        "precision": int(unverified("IRobotUnitData.Precision", lambda: data.Precision, _UNITS_HINT)),  # API: unverified
-        "exponential": bool(unverified("IRobotUnitData.E", lambda: data.E, _UNITS_HINT)),  # API: unverified
+        "unit": str(unverified("IRobotUnitData.Name", lambda: data.Name, _UNITS_HINT)),
+        "precision": int(unverified("IRobotUnitData.Precision", lambda: data.Precision, _UNITS_HINT)),
+        "exponential": bool(unverified("IRobotUnitData.E", lambda: data.E, _UNITS_HINT)),
     }
     if complex_unit:
-        name2 = unverified("IRobotUnitComplexData.Name2", lambda: data.Name2, _UNITS_HINT)  # API: unverified
+        name2 = unverified("IRobotUnitComplexData.Name2", lambda: data.Name2, _UNITS_HINT)
         if name2:
             info["unit2"] = str(name2)
     return info
 
 
 def _read_materials_database(prefs: Any) -> str | None:
-    mat_db = unverified("IRobotProjectPreferences.Materials", lambda: prefs.Materials, _PREFS_HINT)  # API: unverified
+    mat_db = unverified("IRobotProjectPreferences.Materials", lambda: prefs.Materials, _PREFS_HINT)
     if mat_db is None:
         return None
-    name = unverified("IRobotMaterialDatabase.Name", lambda: mat_db.Name, _PREFS_HINT)  # API: unverified
+    name = unverified("IRobotMaterialDatabase.Name", lambda: mat_db.Name, _PREFS_HINT)
     return str(name) if name else None
 
 
 def _read_sections_found(prefs: Any) -> list[str]:
-    found = unverified("IRobotProjectPreferences.SectionsFound", lambda: prefs.SectionsFound, _PREFS_HINT)  # API: unverified
+    found = unverified("IRobotProjectPreferences.SectionsFound", lambda: prefs.SectionsFound, _PREFS_HINT)
     return [str(found.GetDatabase(i).Name) for i in range(1, int(found.Count) + 1)]
 
 
@@ -108,10 +108,10 @@ def _work_get_preferences(s: Session) -> dict[str, Any]:
     prefs = s.project.Preferences
     codes: dict[str, str | None] = {}
     for key, code_enum in _code_type_map(s.om).items():
-        val = unverified("IRobotProjectPreferences.GetActiveCode", lambda ce=code_enum: prefs.GetActiveCode(ce), _PREFS_HINT)  # API: unverified
+        val = unverified("IRobotProjectPreferences.GetActiveCode", lambda ce=code_enum: prefs.GetActiveCode(ce), _PREFS_HINT)
         codes[key] = str(val) if val else None
     units: dict[str, dict[str, Any]] = {}
-    units_mngr = unverified("IRobotProjectPreferences.Units", lambda: prefs.Units, _UNITS_HINT)  # API: unverified
+    units_mngr = unverified("IRobotProjectPreferences.Units", lambda: prefs.Units, _UNITS_HINT)
     for key, unit_enum in _unit_type_map(s.om).items():
         units[key] = _read_unit(units_mngr, unit_enum, complex_unit=key in _COMPLEX_UNIT_KEYS)
     return {
@@ -174,19 +174,19 @@ def _validate_requests(
 
 
 def _apply_unit(units_mngr: Any, unit_enum: Any, key: str, cfg: UnitSetting) -> None:
-    data = unverified("IRobotUnitMngr.Get", lambda: units_mngr.Get(unit_enum), _UNITS_HINT)  # API: unverified
+    data = unverified("IRobotUnitMngr.Get", lambda: units_mngr.Get(unit_enum), _UNITS_HINT)
 
     def _write_fields() -> None:
-        data.Name = cfg.unit  # API: unverified
+        data.Name = cfg.unit
         if cfg.unit2 is not None and key in _COMPLEX_UNIT_KEYS:
-            data.Name2 = cfg.unit2  # API: unverified
+            data.Name2 = cfg.unit2
         if cfg.precision is not None:
-            data.Precision = cfg.precision  # API: unverified
+            data.Precision = cfg.precision
         if cfg.exponential is not None:
-            data.E = cfg.exponential  # API: unverified
+            data.E = cfg.exponential
 
     unverified("IRobotUnitData", _write_fields, _UNITS_HINT)
-    unverified("IRobotUnitMngr.Set", lambda: units_mngr.Set(unit_enum, data), _UNITS_HINT)  # API: unverified
+    unverified("IRobotUnitMngr.Set", lambda: units_mngr.Set(unit_enum, data), _UNITS_HINT)
 
 
 def _snapshot_unit_data(
@@ -205,11 +205,11 @@ def _apply_codes(
     for key, code_name in wanted_codes.items():
         code_enum = code_map[key]
         saved_codes[key] = str(
-            unverified("IRobotProjectPreferences.GetActiveCode", lambda ce=code_enum: prefs.GetActiveCode(ce), _PREFS_HINT) or ""  # API: unverified
+            unverified("IRobotProjectPreferences.GetActiveCode", lambda ce=code_enum: prefs.GetActiveCode(ce), _PREFS_HINT) or ""
         )
-        ok = unverified("IRobotProjectPreferences.SetActiveCode", lambda ce=code_enum, cn=code_name: prefs.SetActiveCode(ce, cn), _PREFS_HINT)  # API: unverified
+        ok = unverified("IRobotProjectPreferences.SetActiveCode", lambda ce=code_enum, cn=code_name: prefs.SetActiveCode(ce, cn), _PREFS_HINT)
         after_code = str(
-            unverified("IRobotProjectPreferences.GetActiveCode", lambda ce=code_enum: prefs.GetActiveCode(ce), _PREFS_HINT) or ""  # API: unverified
+            unverified("IRobotProjectPreferences.GetActiveCode", lambda ce=code_enum: prefs.GetActiveCode(ce), _PREFS_HINT) or ""
         )
         if ok is False or after_code != code_name:
             raise ToolError(
@@ -222,10 +222,10 @@ def _apply_databases(
     s: Session, prefs: Any, materials_database: str | None, sections_database: str | None, saved_sec_active: list[str]
 ) -> None:
     if materials_database is not None:
-        dt_mat = unverified("IRobotDatabaseType.I_DT_MATERIALS", lambda: s.om.IRobotDatabaseType.I_DT_MATERIALS, _PREFS_HINT)  # API: unverified
-        prefs.SetCurrentDatabase(dt_mat, materials_database)
+        mat_db = s.om.IRobotMaterialDatabase(prefs.Materials)
+        loaded = mat_db.Load(materials_database)
         after_mat = _read_materials_database(prefs)
-        if after_mat is not None and after_mat.upper() != materials_database.upper():
+        if loaded == 0 or (after_mat is not None and after_mat.upper() != materials_database.upper()):
             raise ToolError(f"Robot no activó la base de materiales '{materials_database}' (quedó '{after_mat}').")
     if sections_database is not None:
         if sections_database.upper() not in {n.upper() for n in saved_sec_active}:
@@ -239,11 +239,11 @@ def _apply_databases(
 def _apply_units_cfg(
     prefs: Any, units: dict[str, UnitSetting], unit_map: dict[str, Any], saved_units: dict[str, tuple[str, str | None, int, bool]]
 ) -> None:
-    units_mngr = unverified("IRobotProjectPreferences.Units", lambda: prefs.Units, _UNITS_HINT)  # API: unverified
+    units_mngr = unverified("IRobotProjectPreferences.Units", lambda: prefs.Units, _UNITS_HINT)
     saved_units.update(_snapshot_unit_data(units_mngr, list(units), unit_map))
     for key, cfg in units.items():
         _apply_unit(units_mngr, unit_map[key], key, cfg)
-    unverified("IRobotUnitMngr.Refresh", lambda: units_mngr.Refresh(), _UNITS_HINT)  # API: unverified
+    unverified("IRobotUnitMngr.Refresh", lambda: units_mngr.Refresh(), _UNITS_HINT)
     for key, cfg in units.items():
         after_u = _read_unit(units_mngr, unit_map[key], complex_unit=key in _COMPLEX_UNIT_KEYS)
         if after_u["unit"] != cfg.unit:
@@ -297,21 +297,20 @@ def _work_set_preferences(
     def rollback() -> list[str]:
         reverted: list[str] = []
         for key, prev in saved_codes.items():
-            if prev and unverified("IRobotProjectPreferences.SetActiveCode", lambda k=key, p=prev: prefs.SetActiveCode(code_map[k], p), _PREFS_HINT):  # API: unverified
+            if prev and unverified("IRobotProjectPreferences.SetActiveCode", lambda k=key, p=prev: prefs.SetActiveCode(code_map[k], p), _PREFS_HINT):
                 reverted.append(f"code:{key}")
         if materials_database is not None and saved_mat_db:
-            dt_mat = unverified("IRobotDatabaseType.I_DT_MATERIALS", lambda: s.om.IRobotDatabaseType.I_DT_MATERIALS, _PREFS_HINT)  # API: unverified
-            prefs.SetCurrentDatabase(dt_mat, saved_mat_db)
+            s.om.IRobotMaterialDatabase(prefs.Materials).Load(saved_mat_db)
             reverted.append("materials_database")
         if sections_database is not None and saved_sec_active:
             prefs.SetCurrentDatabase(s.om.IRobotDatabaseType.I_DT_SECTIONS, saved_sec_active[0])
             reverted.append("sections_database")
         if saved_units:
-            units_mngr = unverified("IRobotProjectPreferences.Units", lambda: prefs.Units, _UNITS_HINT)  # API: unverified
+            units_mngr = unverified("IRobotProjectPreferences.Units", lambda: prefs.Units, _UNITS_HINT)
             for key, (u1, u2, prec, exp) in saved_units.items():
                 _apply_unit(units_mngr, unit_map[key], key, UnitSetting(unit=u1, unit2=u2, precision=prec, exponential=exp))
                 reverted.append(f"unit:{key}")
-            unverified("IRobotUnitMngr.Refresh", lambda: units_mngr.Refresh(), _UNITS_HINT)  # API: unverified
+            unverified("IRobotUnitMngr.Refresh", lambda: units_mngr.Refresh(), _UNITS_HINT)
         return reverted
 
     return _execute(

@@ -49,13 +49,13 @@ def _write_node_support_data(
         val = springs.get(dof, 0.0)
         if val > 0.0 or hasattr(data, attr):
             if val > 0.0:
-                unverified(f"IRobotNodeSupportData.{attr}", lambda a=attr, v=val / scale: setattr(data, a, v), _SUP_HINT)  # API: unverified
+                unverified(f"IRobotNodeSupportData.{attr}", lambda a=attr, v=val / scale: setattr(data, a, v), _SUP_HINT)
             elif getattr(data, attr, 0.0):
                 setattr(data, attr, 0.0)
     if any(abs(v) > 1e-9 for v in angles_deg.values()):
         for key in ("alpha", "beta", "gamma"):
             rad = math.radians(angles_deg.get(key, 0.0))
-            unverified(f"IRobotNodeSupportData.{key.capitalize()}", lambda k=key.capitalize(), r=rad: setattr(data, k, r), _SUP_HINT)  # API: unverified
+            unverified(f"IRobotNodeSupportData.{key.capitalize()}", lambda k=key.capitalize(), r=rad: setattr(data, k, r), _SUP_HINT)
     else:
         for key in ("Alpha", "Beta", "Gamma"):
             if abs(float(getattr(data, key, 0.0) or 0.0)) > 1e-9:
@@ -68,16 +68,16 @@ def _write_node_support_data(
             raise ToolError(f"Esta versión de Robot no expone IRobotNodeSupportFixingDirection/OneDirectionFixingType. {_SUP_HINT}")
         if fd_enum is not None and od_enum is not None and (one_way or hasattr(data, "SetOneDir")):
             none_sense = unverified(
-                "IRobotNodeSupportOneDirectionFixingType.I_NSODFT_NONE", lambda: od_enum.I_NSODFT_NONE, _SUP_HINT  # API: unverified
+                "IRobotNodeSupportOneDirectionFixingType.I_NSODFT_NONE", lambda: od_enum.I_NSODFT_NONE, _SUP_HINT
             )
             for dof in DOFS:
                 if dof not in one_way and not hasattr(data, "SetOneDir"):
                     continue
                 if dof in one_way:
-                    fd = unverified(f"IRobotNodeSupportFixingDirection.I_NSFD_{dof}", lambda d=dof: getattr(fd_enum, f"I_NSFD_{d}"), _SUP_HINT)  # API: unverified
+                    fd = unverified(f"IRobotNodeSupportFixingDirection.I_NSFD_{dof}", lambda d=dof: getattr(fd_enum, f"I_NSFD_{d}"), _SUP_HINT)
                     s_mem = "I_NSODFT_PLUS" if one_way[dof] == "plus" else "I_NSODFT_MINUS"
-                    sense = unverified(f"IRobotNodeSupportOneDirectionFixingType.{s_mem}", lambda m=s_mem: getattr(od_enum, m), _SUP_HINT)  # API: unverified
-                    unverified("IRobotNodeSupportData.SetOneDir", lambda f=fd, se=sense: data.SetOneDir(f, se), _SUP_HINT)  # API: unverified
+                    sense = unverified(f"IRobotNodeSupportOneDirectionFixingType.{s_mem}", lambda m=s_mem: getattr(od_enum, m), _SUP_HINT)
+                    unverified("IRobotNodeSupportData.SetOneDir", lambda f=fd, se=sense: data.SetOneDir(f, se), _SUP_HINT)
                 elif hasattr(data, "SetOneDir"):
                     fd = getattr(fd_enum, f"I_NSFD_{dof}", None)
                     if fd is not None:
@@ -154,7 +154,7 @@ def _work_define_support(
 
     def rollback() -> list[str]:
         if not exists and labels.Exist(lt, name):
-            labels.Delete(lt, name)  # API: unverified
+            labels.Delete(lt, name)
             return [name] if not labels.Exist(lt, name) else []
         if exists and prev_snap is not None and labels.Exist(lt, name):
             lbl = labels.Get(lt, name)

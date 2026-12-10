@@ -29,7 +29,7 @@ def _panel_edges_summary(s: Session, panel_num: int) -> tuple[Any, Any, list[dic
     if not s.structure.Objects.Exist(panel_num):
         raise ToolError(f"No existe el panel {panel_num}.")
     panel = om.IRobotObjObject(s.structure.Objects.Get(panel_num))
-    edges = unverified("IRobotObjPartMain.Edges", lambda: panel.Main.Edges, _LINE_HINT)  # API: unverified
+    edges = unverified("IRobotObjPartMain.Edges", lambda: panel.Main.Edges, _LINE_HINT)
     verts = panel_contour_vertices(panel, om)
     lt_edge = om.IRobotLabelType.I_LT_EDGE_SUPPORT
     cnt = int(edges.Count)
@@ -192,7 +192,7 @@ def _work_assign_line_support(
             reverted.append(f"bar:{bn}")
         for ltype, lname in reversed(created_labels):
             if labels.Exist(ltype, lname):
-                labels.Delete(ltype, lname)  # API: unverified
+                labels.Delete(ltype, lname)
                 reverted.append(f"label:{lname}")
         return reverted
 
@@ -277,12 +277,12 @@ def _work_define_elastic_ground(
                 td.MaterialName = material
         elif material:
             td.MaterialName = material
-        unverified("IRobotThicknessData.ElasticFoundation", lambda: setattr(td, "ElasticFoundation", kz_kn_m3 / N_TO_KN), _LINE_HINT)  # API: unverified
+        unverified("IRobotThicknessData.ElasticFoundation", lambda: setattr(td, "ElasticFoundation", kz_kn_m3 / N_TO_KN), _LINE_HINT)
         if uplift != "none":
             tut = getattr(om, "IRobotThicknessUpliftType", None)
             u_mem = "I_TUT_PLUS" if uplift == "plus" else "I_TUT_MINUS"
-            u_val = unverified(f"IRobotThicknessUpliftType.{u_mem}", lambda: getattr(tut, u_mem), _LINE_HINT)  # API: unverified
-            unverified("IRobotThicknessData.Uplift", lambda: setattr(td, "Uplift", u_val), _LINE_HINT)  # API: unverified
+            u_val = unverified(f"IRobotThicknessUpliftType.{u_mem}", lambda: getattr(tut, u_mem), _LINE_HINT)
+            unverified("IRobotThicknessData.Uplift", lambda: setattr(td, "Uplift", u_val), _LINE_HINT)
         labels.Store(lbl)
         stored_td = om.IRobotThicknessData(labels.Get(lt_thk, name).Data)
         stored_kz = num(float(stored_td.ElasticFoundation) * N_TO_KN, 2)
@@ -292,7 +292,7 @@ def _work_define_elastic_ground(
 
     def rollback() -> list[str]:
         if not exists and labels.Exist(lt_thk, name):
-            labels.Delete(lt_thk, name)  # API: unverified
+            labels.Delete(lt_thk, name)
             return [name] if not labels.Exist(lt_thk, name) else []
         if exists and labels.Exist(lt_thk, name):
             lbl = labels.Get(lt_thk, name)

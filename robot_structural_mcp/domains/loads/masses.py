@@ -63,7 +63,7 @@ def _mass_case_records(s: Session, case_num: int = -1) -> Any:
         "IRobotCaseServer.Get(-1)",
         lambda: om.IRobotSimpleCase(cases.Get(-1)).Records,
         _MASS_HINT,
-    )  # API: unverified
+    )
 
 
 def read_mass_case_summary(s: Session) -> dict[str, Any]:
@@ -224,7 +224,7 @@ def _work_add_masses(
         for _, kind_tag, targets, item in prepared:
             if kind_tag == "node":
                 assert isinstance(item, NodeMassItem)
-                nfrv = unverified("IRobotNodeForceRecordValues", lambda: om.IRobotNodeForceRecordValues, _MASS_HINT)  # API: unverified
+                nfrv = unverified("IRobotNodeForceRecordValues", lambda: om.IRobotNodeForceRecordValues, _MASS_HINT)
                 rec = rec_mngr.Get(rec_mngr.New(kinds.I_LRT_NODE_FORCE_MASS))
                 for attr, val in (("I_NFRV_FX", item.mx_t), ("I_NFRV_FY", item.my_t), ("I_NFRV_FZ", item.mz_t)):
                     if val:
@@ -232,7 +232,7 @@ def _work_add_masses(
                 rec.Objects.Add(targets)
             else:
                 assert isinstance(item, BarMassItem)
-                burv = unverified("IRobotBarUniformRecordValues", lambda: om.IRobotBarUniformRecordValues, _MASS_HINT)  # API: unverified
+                burv = unverified("IRobotBarUniformRecordValues", lambda: om.IRobotBarUniformRecordValues, _MASS_HINT)
                 rec = rec_mngr.Get(rec_mngr.New(kinds.I_LRT_BAR_UNIFORM_MASS))
                 for attr, val in (("I_BURV_PX", item.px_t_m), ("I_BURV_PY", item.py_t_m), ("I_BURV_PZ", item.pz_t_m)):
                     if val:

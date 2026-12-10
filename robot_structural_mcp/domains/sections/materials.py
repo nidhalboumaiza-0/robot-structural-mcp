@@ -41,8 +41,8 @@ def material_item(s: Session, label: Any, used_by: dict[str, set[str]]) -> dict[
     """Serializa una etiqueta de material con sus propiedades mecánicas y térmicas."""
     name = str(label.Name)
     data = s.om.IRobotMaterialData(label.Data)
-    lx = unverified("IRobotMaterialData.LX", lambda: data.LX, _MAT_HINT)  # API: unverified
-    rt = unverified("IRobotMaterialData.RT", lambda: data.RT, _MAT_HINT)  # API: unverified
+    lx = unverified("IRobotMaterialData.LX", lambda: data.LX, _MAT_HINT)
+    rt = unverified("IRobotMaterialData.RT", lambda: data.RT, _MAT_HINT)
     item: dict[str, Any] = {
         "name": name,
         "used_by": sorted(used_by.get(name, ())),
@@ -62,11 +62,11 @@ def material_item(s: Session, label: Any, used_by: dict[str, set[str]]) -> dict[
 def _material_type_enum(om: Any, kind: MaterialKind) -> Any:
     mt = om.IRobotMaterialType
     specs = {
-        "concrete": ("IRobotMaterialType.I_MT_CONCRETE", lambda: mt.I_MT_CONCRETE),  # API: unverified
-        "steel": ("IRobotMaterialType.I_MT_STEEL", lambda: mt.I_MT_STEEL),  # API: unverified
-        "timber": ("IRobotMaterialType.I_MT_TIMBER", lambda: mt.I_MT_TIMBER),  # API: unverified
-        "aluminium": ("IRobotMaterialType.I_MT_ALUMINIUM", lambda: mt.I_MT_ALUMINIUM),  # API: unverified
-        "other": ("IRobotMaterialType.I_MT_OTHER", lambda: mt.I_MT_OTHER),  # API: unverified
+        "concrete": ("IRobotMaterialType.I_MT_CONCRETE", lambda: mt.I_MT_CONCRETE),
+        "steel": ("IRobotMaterialType.I_MT_STEEL", lambda: mt.I_MT_STEEL),
+        "timber": ("IRobotMaterialType.I_MT_TIMBER", lambda: mt.I_MT_TIMBER),
+        "aluminium": ("IRobotMaterialType.I_MT_ALUMINIUM", lambda: mt.I_MT_ALUMINIUM),
+        "other": ("IRobotMaterialType.I_MT_OTHER", lambda: mt.I_MT_OTHER),
     }
     member, getter = specs[kind]
     return unverified(member, getter, _MAT_HINT)
@@ -79,13 +79,13 @@ def _copy_material_fields(om: Any, src_label: Any, dst_data: Any) -> None:
     dst_data.NU = src.NU
     dst_data.RO = src.RO
     dst_data.RE = src.RE
-    dst_data.LX = unverified("IRobotMaterialData.LX", lambda: src.LX, _MAT_HINT)  # API: unverified
-    dst_data.RT = unverified("IRobotMaterialData.RT", lambda: src.RT, _MAT_HINT)  # API: unverified
-    dst_data.Kirchoff = unverified("IRobotMaterialData.Kirchoff", lambda: src.Kirchoff, _MAT_HINT)  # API: unverified
+    dst_data.LX = unverified("IRobotMaterialData.LX", lambda: src.LX, _MAT_HINT)
+    dst_data.RT = unverified("IRobotMaterialData.RT", lambda: src.RT, _MAT_HINT)
+    dst_data.Kirchoff = unverified("IRobotMaterialData.Kirchoff", lambda: src.Kirchoff, _MAT_HINT)
 
 
 def _load_from_catalog(s: Session, labels: Any, lt_mat: Any, data: Any, catalog_name: str) -> None:
-    loaded = bool(unverified("IRobotMaterialData.LoadFromDBase", lambda: data.LoadFromDBase(catalog_name), _MAT_HINT))  # API: unverified
+    loaded = bool(unverified("IRobotMaterialData.LoadFromDBase", lambda: data.LoadFromDBase(catalog_name), _MAT_HINT))
     if loaded:
         return
     if labels.Exist(lt_mat, catalog_name) or labels.IsAvailable(lt_mat, catalog_name):
@@ -132,19 +132,19 @@ def _populate_material_data(
         data.NU = nu
     if e_mpa is not None or nu is not None:
         def _set_g() -> None:
-            data.Kirchoff = data.E / (2.0 * (1.0 + data.NU))  # API: unverified
+            data.Kirchoff = data.E / (2.0 * (1.0 + data.NU))
         unverified("IRobotMaterialData.Kirchoff", _set_g, _MAT_HINT)
     if density is not None:
         data.RO = density / N_TO_KN
     if thermal_coeff is not None:
         def _set_lx() -> None:
-            data.LX = thermal_coeff  # API: unverified
+            data.LX = thermal_coeff
         unverified("IRobotMaterialData.LX", _set_lx, _MAT_HINT)
     if strength_mpa is not None:
         data.RE = strength_mpa / PA_TO_MPA
     if tensile_strength_mpa is not None:
         def _set_rt() -> None:
-            data.RT = tensile_strength_mpa / PA_TO_MPA  # API: unverified
+            data.RT = tensile_strength_mpa / PA_TO_MPA
         unverified("IRobotMaterialData.RT", _set_rt, _MAT_HINT)
 
 
@@ -210,7 +210,7 @@ def _work_define_material(
 
     def rollback() -> list[str]:
         if not exists and labels.Exist(lt_mat, name):
-            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_mat, name), _MAT_HINT)  # API: unverified
+            unverified("IRobotLabelServer.Delete", lambda: labels.Delete(lt_mat, name), _MAT_HINT)
             if not labels.Exist(lt_mat, name):
                 return [name]
         return []

@@ -155,7 +155,7 @@ class FakeMembDefData:
         self.defls[int(k)] = float(v)
 
 
-def _build_mock(tmpdir: Path, *, with_bar_reinf: bool = False) -> tuple[Any, Any, dict[int, Any], dict[int, Any]]:
+def _build_mock(tmpdir: Path) -> tuple[Any, Any, dict[int, Any], dict[int, Any]]:
     nodes = {
         1: FakeObj(Number=1, X=0.0, Y=0.0, Z=0.0),
         2: FakeObj(Number=2, X=6.0, Y=0.0, Z=0.0),
@@ -325,8 +325,6 @@ def _build_mock(tmpdir: Path, *, with_bar_reinf: bool = False) -> tuple[Any, Any
             return FakeObj(CalcError=False, AX_TOP=1.2e-4, AX_BOTTOM=(2.42e-4 if nid == 1 else 1.8e-4), AY_TOP=1.1e-4, AY_BOTTOM=2.1e-4, A_MIN=1.3e-4)
 
     bars_res = FakeObj(Forces=FakeObj(Value=lambda _b, _c, _x: FakeObj(FX=0.0, FY=0.0, FZ=30e3, MX=0.0, MY=45e3, MZ=0.0)))
-    if with_bar_reinf:
-        bars_res.Reinforcement = FakeObj(Value=lambda _b, _c, _x: FakeObj(AsTop=2.5e-4, AsBottom=4.8e-4, AsShear=3.1e-4))
     results_srv = FakeObj(Status=FakeEnumVal("AVAILABLE"), Available=True, FiniteElems=_FiniteElemsRes(), Bars=bars_res)
 
     cases = {
@@ -405,7 +403,7 @@ def run() -> int:
 
     with tempfile.TemporaryDirectory() as td:
         tmp = Path(td)
-        om, app, bars, groups = _build_mock(tmp, with_bar_reinf=False)
+        om, app, bars, groups = _build_mock(tmp)
 
         print("== 8.1 robot_define_steel_member_type (dry run, apply, read-back, overwrite guard)")
         mt_dry = _call(srv, om, app, "robot_define_steel_member_type", {"name": "VIGA_6M", "buckling_coef_y": 1.0, "buckling_coef_z": 0.7, "ltb_enabled": True, "deflection_limit_z_ratio": 300, "selection": "1 2"})
@@ -449,10 +447,9 @@ def run() -> int:
         get_rc = _call(srv, om, app, "robot_get_rc_reinforcement", {"targets": "panels"})
         ok(get_rc["panels"]["items"][0]["points_count"] == 4 and abs(get_rc["panels"]["items"][0]["maxima"]["ay_bottom_cm2_m"]["value"] - 2.1) < 1e-6, "robot_get_rc_reinforcement lee máximos y mapa del panel")
 
-        # Caso con lectura escalar directa de armadura en barras
-        om2, app2, _, _ = _build_mock(tmp, with_bar_reinf=True)
-        get_bar = _call(srv, om2, app2, "robot_get_rc_reinforcement", {"targets": "bars"})
-        ok(get_bar["bars"]["items"][0]["as_bottom_cm2"] == 4.8 and get_bar["bars"]["items"][0]["as_shear_cm2_m"] == 3.1, "lectura As longitudinal/cortante en barras")
+        # Barras calculadas por MemberRequiredReinf devuelven nota honesta (RobotOM no expone IRobotBarResultServer.Reinforcement)
+        get_bar = _call(srv, om, app, "robot_get_rc_reinforcement", {"targets": "bars"})
+        ok(get_bar["bars"]["calculated_bars"] == [1, 2] and "IRobotBarResultServer" in get_bar["bars"]["note"], "lectura en barras reporta límite honesto de RobotOM")
 
         ro_names = {t.name for t in srv_ro._tool_manager.list_tools()}
         rw_names = {t.name for t in srv._tool_manager.list_tools()}

@@ -44,7 +44,7 @@ class FakeOM:
     IRobotGeoObjectType = FakeEnumType({"I_GOT_CONTOUR": "I_GOT_CONTOUR"})
     IRobotComponentType = FakeEnumType({"I_CT_FE_RESULT_PARAMS": 201})
     IRobotFeLayerType = FakeEnumType({"I_FLT_MIDDLE": 1, "I_FLT_UPPER": 2, "I_FLT_LOWER": 3, "I_FLT_ABSOLUTE_MAXIMUM": 4})
-    IRobotObjLocalXDirDefinitionType = FakeEnumType({"I_OLXDDT_VECTOR": 1})
+    IRobotObjLocalXDirDefinitionType = FakeEnumType({"I_OLXDDT_CARTESIAN": 1})
     IRobotBarSectionDataValue = FakeEnumType(
         {"I_BSDV_AX": 1, "I_BSDV_IY": 2, "I_BSDV_IZ": 3, "I_BSDV_VZ": 4, "I_BSDV_VPZ": 5, "I_BSDV_VY": 6, "I_BSDV_VPY": 7, "I_BSDV_AVZ": 8}
     )

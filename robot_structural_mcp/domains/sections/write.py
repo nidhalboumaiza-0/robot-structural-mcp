@@ -306,7 +306,7 @@ def _work_add_steel_sections(
         deleted = []
         for sec_name in created_sections:
             if labels.Exist(lt, sec_name):
-                labels.Delete(lt, sec_name)  # API: unverified
+                labels.Delete(lt, sec_name)
                 if not labels.Exist(lt, sec_name):
                     deleted.append(sec_name)
         return deleted
