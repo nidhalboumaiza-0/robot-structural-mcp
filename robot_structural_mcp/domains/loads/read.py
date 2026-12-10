@@ -9,6 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from ...core.api import as_iface
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num, page
 from ...core.labels import generated_records as _generated_records
@@ -50,7 +51,7 @@ def _work_list_load_cases(s: Session, kind: str, limit: Limit, offset: Offset) -
     col = s.structure.Cases.GetAll()
     matched = []
     for i in range(1, col.Count + 1):
-        case = om.IRobotCase(col.Get(i))
+        case = as_iface(col.Get(i), "IRobotCase", om)
         case_kind = _CASE_KIND.get(enum_name(case.Type), "other")
         if kind == "all" or case_kind == kind or (kind == "combination" and case_kind == "code_combination"):
             matched.append((case, case_kind))
@@ -66,7 +67,7 @@ def _work_list_load_cases(s: Session, kind: str, limit: Limit, offset: Offset) -
         if item["nature"].lstrip("-").isdigit():  # p. ej. el caso modal no tiene naturaleza
             item["nature"] = "UNDEFINED"
         if case_kind == "simple":
-            records = om.IRobotSimpleCase(case).Records
+            records = as_iface(case, "IRobotSimpleCase", om).Records
             generated = _generated_records(om, records)
             item["load_records"] = records.Count - len(generated)
             item["generated_records"] = len(generated)
@@ -104,18 +105,18 @@ def _work_list_combinations(s: Session, limit: Limit, offset: Offset) -> dict[st
     names: dict[int, str] = {}
     combos = []
     for i in range(1, col.Count + 1):
-        case = om.IRobotCase(col.Get(i))
+        case = as_iface(col.Get(i), "IRobotCase", om)
         names[case.Number] = str(case.Name)
         if enum_name(case.Type) == "COMBINATION":
             combos.append(case)
     items = []
     for case in combos[offset : offset + limit]:
-        combo = om.IRobotCaseCombination(case)
+        combo = as_iface(case, "IRobotCaseCombination", om)
         mngr = combo.CaseFactors
         factors = [
             {"case": cf.CaseNumber, "case_name": names.get(cf.CaseNumber, ""), "factor": num(cf.Factor, 4)}
             for j in range(1, mngr.Count + 1)
-            for cf in (mngr.Get(j),)
+            for cf in (as_iface(mngr.Get(j), "IRobotCaseFactor", om),)
         ]
         items.append(
             {
@@ -225,13 +226,13 @@ def _work_list_loads(s: Session, case: int, include_generated: bool, limit: Limi
     cases = s.structure.Cases
     if not cases.Exist(case):
         raise ToolError(f"No existe el caso {case}. Consulta robot_list_load_cases.")
-    robot_case = cases.Get(case)
+    robot_case = as_iface(cases.Get(case), "IRobotCase", om)
     if enum_name(robot_case.Type) != "SIMPLE":
         raise ToolError(f"El caso {case} es una combinación; sus factores están en robot_list_combinations.")
-    records = om.IRobotSimpleCase(robot_case).Records
+    records = as_iface(robot_case, "IRobotSimpleCase", om).Records
     generated = _generated_records(om, records)
     chosen = [i for i in range(1, records.Count + 1) if include_generated or i not in generated]
-    items = [_describe_record(om, records.Get(idx), idx, generated) for idx in chosen[offset : offset + limit]]
+    items = [_describe_record(om, as_iface(records.Get(idx), "IRobotLoadRecord", om), idx, generated) for idx in chosen[offset : offset + limit]]
     out = page(len(chosen), offset, limit, items)
     head = {"number": case, "name": str(robot_case.Name), "nature": enum_name(robot_case.Nature)}
     out_res = {"case": head, "generated_count": len(generated), **out}

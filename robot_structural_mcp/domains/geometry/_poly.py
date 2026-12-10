@@ -5,7 +5,7 @@ from __future__ import annotations
 import math
 from typing import Any
 
-from ...core.api import unverified
+from ...core.api import as_iface, unverified
 from ...core.formatting import enum_name, num
 from ...core.geometry import GEO_TOL
 from ...core.session import Session
@@ -20,11 +20,12 @@ def panel_contour_vertices(panel: Any, om: Any) -> list[tuple[float, float, floa
     gtype = unverified("IRobotGeoObject.Type", lambda: geo.Type, _OPENING_HINT)
     if geo is None or enum_name(gtype) != enum_name(ctype):
         return []
-    contour = om.IRobotGeoContour(geo)
+    contour = as_iface(geo, "IRobotGeoContour", om)
     segs = unverified("IRobotGeoContour.Segments", lambda: contour.Segments, _OPENING_HINT)
     out = []
     for i in range(1, int(segs.Count) + 1):
-        p1 = unverified("IRobotGeoSegment.P1", lambda idx=i: segs.Get(idx).P1, _OPENING_HINT)
+        seg = as_iface(segs.Get(i), "IRobotGeoSegment", om)
+        p1 = unverified("IRobotGeoSegment.P1", lambda sg=seg: sg.P1, _OPENING_HINT)
         out.append((float(p1.X), float(p1.Y), float(p1.Z)))
     return out
 
@@ -152,7 +153,7 @@ def panel_openings_map(s: Session) -> dict[int, list[dict[str, Any]]]:
     meshed_panels: list[tuple[int, list[tuple[float, float, float]]]] = []
     unmeshed_holes: list[tuple[int, list[tuple[float, float, float]]]] = []
     for i in range(1, all_objs.Count + 1):
-        obj = om.IRobotObjObject(all_objs.Get(i))
+        obj = as_iface(all_objs.Get(i), "IRobotObjObject", om)
         verts = panel_contour_vertices(obj, om)
         if len(verts) < 3:
             continue

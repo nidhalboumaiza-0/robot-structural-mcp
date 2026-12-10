@@ -215,9 +215,11 @@ class CombinationIn(_Strict):
 
 def case_table(s: Session) -> dict[int, tuple[str, str]]:
     """Mapa {número_caso: (nombre, tipo)} de todos los casos del modelo."""
+    from ...core.api import as_iface
+
     col = s.structure.Cases.GetAll()
     table = {}
     for i in range(1, col.Count + 1):
-        case = s.om.IRobotCase(col.Get(i))
+        case = as_iface(col.Get(i), "IRobotCase", s.om)
         table[int(case.Number)] = (str(case.Name), enum_name(case.Type))
     return table

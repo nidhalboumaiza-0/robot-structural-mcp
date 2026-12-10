@@ -8,6 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from ...core.api import as_iface
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num
 from ...core.geometry import GEO_TOL, bar_ends, is_column
@@ -70,11 +71,11 @@ def _work_create_storeys(
         for name, bottom, top, group in zip(names_in, bottoms, tops, groups):
             text = objects(group)
             manager.CreateEx(name, bottom, top - bottom, text, 0)
-            storey = manager.Get(manager.Find(name))
+            storey = as_iface(manager.Get(manager.Find(name)), "IRobotStorey", s.om)
             storey.AutomaticSelection = False
             storey.Objects = text
         for i, (name, top, group) in enumerate(zip(names_in, tops, groups), 1):
-            storey = manager.Get(i)
+            storey = as_iface(manager.Get(i), "IRobotStorey", s.om)
             back = s.structure.Selections.Create(bar_type)
             back.FromText(str(storey.Objects))
             ok = str(storey.Name) == name and abs(float(storey.TopLevel) - top) < GEO_TOL

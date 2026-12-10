@@ -9,6 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from ...core.api import as_iface
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num
 from ...core.labels import generated_records
@@ -179,7 +180,7 @@ def _audit_one_case(s: Session, rcase: Any, cache: dict[str, Any], expected: dic
         if idx in gen:
             continue
         user_count += 1
-        rec = records.Get(idx)
+        rec = as_iface(records.Get(idx), "IRobotLoadRecord", om)
         kind = enum_name(rec.Type)
         fp = record_fingerprint(om, rec)
         if fp in seen_fps:

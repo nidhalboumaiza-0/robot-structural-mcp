@@ -8,7 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from ...core.api import unverified
+from ...core.api import as_iface, unverified
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num
 from ...core.guard import _delete_created, _execute, _free_numbers
@@ -55,10 +55,10 @@ def _work_create_buckling_case(
     src_name, src_kind = table[source_case]
     if src_kind != "SIMPLE":
         raise ToolError(f"El caso {source_case} ('{src_name}') es {src_kind}; solo se crean casos de pandeo desde un caso SIMPLE.")
-    src_case = cases_srv.Get(source_case)
-    src_recs = om.IRobotSimpleCase(src_case).Records
+    src_case = as_iface(cases_srv.Get(source_case), "IRobotCase", om)
+    src_recs = as_iface(src_case, "IRobotSimpleCase", om).Records
     gen = generated_records(om, src_recs)
-    user_recs = [src_recs.Get(i) for i in range(1, int(src_recs.Count) + 1) if i not in gen]
+    user_recs = [as_iface(src_recs.Get(i), "IRobotLoadRecord", om) for i in range(1, int(src_recs.Count) + 1) if i not in gen]
     if not user_recs:
         raise ToolError(f"El caso origen {source_case} ('{src_name}') no tiene cargas para estudiar pandeo.")
     if number is not None and number in table:
@@ -125,7 +125,7 @@ async def robot_create_buckling_case(
 def _first_buckling_case(s: Session) -> int | None:
     col = s.structure.Cases.GetAll()
     for i in range(1, int(col.Count) + 1):
-        c = s.om.IRobotCase(col.Get(i))
+        c = as_iface(col.Get(i), "IRobotCase", s.om)
         if enum_name(c.Type) == "SIMPLE" and enum_name(c.AnalizeType) == "STATIC_BUCKLING":
             return int(c.Number)
     return None
@@ -159,10 +159,10 @@ def _work_buckling_results(s: Session, case: int | None, selection: Selection, m
         raise ToolError("El modelo no tiene ningún caso de análisis de pandeo.")
     if not srv.Exist(chosen):
         raise ToolError(f"No existe el caso {chosen}.")
-    rc = srv.Get(chosen)
+    rc = as_iface(srv.Get(chosen), "IRobotCase", om)
     if enum_name(rc.AnalizeType) != "STATIC_BUCKLING":
         raise ToolError(f"El caso {chosen} ('{rc.Name}') es de tipo {enum_name(rc.AnalizeType)}, no STATIC_BUCKLING.")
-    count = int(om.IRobotSimpleCase(rc).ModesCount)
+    count = int(as_iface(rc, "IRobotSimpleCase", om).ModesCount)
     if count <= 0:
         raise ToolError(f"El caso de pandeo {chosen} no tiene modos calculados.")
     modes: list[dict[str, Any]] = []

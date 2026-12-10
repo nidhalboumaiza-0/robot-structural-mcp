@@ -8,7 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from ...core.api import unverified
+from ...core.api import as_iface, unverified
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num
 from ...core.guard import _delete_created, _execute
@@ -35,7 +35,7 @@ def _read_combinations(s: Session) -> list[dict[str, Any]]:
     names: dict[int, str] = {}
     all_cases: list[Any] = []
     for i in range(1, col.Count + 1):
-        c = om.IRobotCase(col.Get(i))
+        c = as_iface(col.Get(i), "IRobotCase", om)
         names[int(c.Number)] = str(c.Name)
         all_cases.append(c)
     out: list[dict[str, Any]] = []
@@ -43,11 +43,11 @@ def _read_combinations(s: Session) -> list[dict[str, Any]]:
         kind = enum_name(c.Type)
         if kind not in ("COMBINATION", "CODE_COMBINATION"):
             continue
-        cmb = om.IRobotCaseCombination(c)
+        cmb = as_iface(c, "IRobotCaseCombination", om)
         factors = [
             {"case": int(cf.CaseNumber), "case_name": names.get(int(cf.CaseNumber), ""), "factor": num(float(cf.Factor), 4)}
             for j in range(1, cmb.CaseFactors.Count + 1)
-            for cf in (cmb.CaseFactors.Get(j),)
+            for cf in (as_iface(cmb.CaseFactors.Get(j), "IRobotCaseFactor", om),)
         ]
         out.append(
             {
@@ -75,7 +75,7 @@ def _check_case_natures(s: Session) -> tuple[list[dict[str, Any]], list[dict[str
     missing_nature: list[dict[str, Any]] = []
     valid_simple: list[dict[str, Any]] = []
     for i in range(1, col.Count + 1):
-        c = om.IRobotCase(col.Get(i))
+        c = as_iface(col.Get(i), "IRobotCase", om)
         if enum_name(c.Type) != "SIMPLE":
             continue
         an = enum_name(c.AnalizeType)

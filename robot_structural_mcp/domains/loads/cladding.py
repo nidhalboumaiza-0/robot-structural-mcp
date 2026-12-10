@@ -9,7 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from ...core.api import unverified
+from ...core.api import as_iface, unverified
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num, page, window
 from ...core.guard import _delete_created, _execute, _free_numbers
@@ -37,9 +37,9 @@ def model_bars_3d(s: Session) -> list[BarGeom]:
     col = bars_srv.GetMany(s.select(om.IRobotObjectType.I_OT_BAR, None))
     out: list[BarGeom] = []
     for i in range(1, col.Count + 1):
-        bar = om.IRobotBar(col.Get(i))
-        n1 = om.IRobotNode(nodes_srv.Get(int(bar.StartNode)))
-        n2 = om.IRobotNode(nodes_srv.Get(int(bar.EndNode)))
+        bar = as_iface(col.Get(i), "IRobotBar", om)
+        n1 = as_iface(nodes_srv.Get(int(bar.StartNode)), "IRobotNode", om)
+        n2 = as_iface(nodes_srv.Get(int(bar.EndNode)), "IRobotNode", om)
         out.append((int(bar.Number), (float(n1.X), float(n1.Y), float(n1.Z)), (float(n2.X), float(n2.Y), float(n2.Z))))
     return out
 
@@ -47,7 +47,7 @@ def model_bars_3d(s: Session) -> list[BarGeom]:
 def _model_nodes_coords(s: Session) -> list[tuple[int, float, float, float]]:
     om = s.om
     col = s.structure.Nodes.GetMany(s.select(om.IRobotObjectType.I_OT_NODE, None))
-    return [(int(n.Number), float(n.X), float(n.Y), float(n.Z)) for i in range(1, col.Count + 1) for n in (om.IRobotNode(col.Get(i)),)]
+    return [(int(n.Number), float(n.X), float(n.Y), float(n.Z)) for i in range(1, col.Count + 1) for n in (as_iface(col.Get(i), "IRobotNode", om),)]
 
 
 def _all_objects_map(s: Session) -> dict[int, Any]:
@@ -62,7 +62,7 @@ def _all_objects_map(s: Session) -> dict[int, Any]:
             continue
         col = srv.GetMany(s.select(obj_type, None))
         for i in range(1, col.Count + 1):
-            obj = om.IRobotObjObject(col.Get(i))
+            obj = as_iface(col.Get(i), "IRobotObjObject", om)
             found[int(obj.Number)] = obj
     return found
 
@@ -125,8 +125,8 @@ def cladding_direction(obj: Any, om: Any) -> tuple[str | None, str, str]:
     lt = om.IRobotLabelType
     if not obj.HasLabel(lt.I_LT_CLADDING):
         return None, "two_way", "trapezoidal"
-    lbl = obj.GetLabel(lt.I_LT_CLADDING)
-    data = om.IRobotCladdingData(lbl.Data)
+    lbl = as_iface(obj.GetLabel(lt.I_LT_CLADDING), "IRobotLabel", om)
+    data = as_iface(lbl.Data, "IRobotCladdingData", om)
     raw_dir = enum_name(unverified("IRobotCladdingData.Type", lambda: data.Type, _CLADDING_HINT))
     raw_method = enum_name(unverified("IRobotCladdingData.Method", lambda: data.Method, _CLADDING_HINT))
     return str(lbl.Name), _DIR_MAP.get(raw_dir, raw_dir.lower()), _METHOD_MAP.get(raw_method, raw_method.lower())

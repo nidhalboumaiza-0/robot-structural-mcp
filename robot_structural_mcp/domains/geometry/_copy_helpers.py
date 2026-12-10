@@ -7,7 +7,7 @@ from typing import Any, Callable
 
 from mcp.server.mcpserver.exceptions import ToolError
 
-from ...core.api import unverified
+from ...core.api import as_iface, unverified
 from ...core.formatting import enum_name, num
 from ...core.geometry import GEO_TOL
 from ...core.guard import _delete_created, _free_numbers
@@ -25,7 +25,7 @@ def all_node_coords(s: Session) -> dict[int, tuple[float, float, float]]:
     return {
         int(nd.Number): (float(nd.X), float(nd.Y), float(nd.Z))
         for i in range(1, col.Count + 1)
-        for nd in (s.om.IRobotNode(col.Get(i)),)
+        for nd in (as_iface(col.Get(i), "IRobotNode", s.om),)
     }
 
 
@@ -37,11 +37,12 @@ def find_coincident(coords_map: dict[int, tuple[float, float, float]], p: tuple[
 def panel_vertices(panel: Any, om: Any) -> list[tuple[float, float, float]]:
     """Lee los vértices de contorno de un panel IRobotObjObject."""
     geo = unverified("IRobotObjObject.Main.GetGeometry", lambda: panel.Main.GetGeometry(), _COPY_HINT)
-    contour = om.IRobotGeoContour(geo)
+    contour = as_iface(geo, "IRobotGeoContour", om)
     segs = unverified("IRobotGeoContour.Segments", lambda: contour.Segments, _COPY_HINT)
     out = []
     for i in range(1, int(segs.Count) + 1):
-        p1 = unverified("IRobotGeoSegment.P1", lambda idx=i: segs.Get(idx).P1, _COPY_HINT)
+        seg = as_iface(segs.Get(i), "IRobotGeoSegment", om)
+        p1 = unverified("IRobotGeoSegment.P1", lambda sg=seg: sg.P1, _COPY_HINT)
         out.append((float(p1.X), float(p1.Y), float(p1.Z)))
     return out
 
@@ -65,7 +66,7 @@ def copy_bar_props(om: Any, src: Any, dst: Any) -> None:
 
 def duplicate_record(om: Any, scase: Any, src_rec: Any, new_objs: list[int], skip_values: tuple[int, ...] = ()) -> None:
     """Clona un registro de carga simple cambiando los objetos destino."""
-    new_rec = scase.Records.Get(scase.Records.New(src_rec.Type))
+    new_rec = as_iface(scase.Records.Get(scase.Records.New(src_rec.Type)), "IRobotLoadRecord", om)
     new_rec.Objects.FromText(" ".join(str(x) for x in new_objs))
     for i in range(64):
         if i in skip_values:
@@ -107,7 +108,7 @@ def snapshot_load_record(om: Any, rec: Any) -> dict[str, Any]:
 
 def restore_load_record(om: Any, scase: Any, snap: dict[str, Any]) -> None:
     """Recrea un registro de carga borrado a partir de su instantánea."""
-    new_rec = scase.Records.Get(scase.Records.New(snap["type"]))
+    new_rec = as_iface(scase.Records.Get(scase.Records.New(snap["type"])), "IRobotLoadRecord", om)
     if snap["objects"]:
         new_rec.Objects.FromText(snap["objects"])
     for i, val in snap["values"].items():
@@ -176,15 +177,15 @@ def _collect_copy_loads(s: Session, node_map: dict[int, int], bar_map: dict[int,
     cases = s.structure.Cases.GetAll()
     copies: list[tuple[Any, Any, list[int]]] = []
     for c_idx in range(1, cases.Count + 1):
-        case = om.IRobotCase(cases.Get(c_idx))
+        case = as_iface(cases.Get(c_idx), "IRobotCase", om)
         if enum_name(case.Type) != "SIMPLE":
             continue
-        scase = om.IRobotSimpleCase(case)
+        scase = as_iface(case, "IRobotSimpleCase", om)
         gen = generated_records(om, scase.Records)
         for r_idx in range(1, scase.Records.Count + 1):
             if r_idx in gen:
                 continue
-            rec = scase.Records.Get(r_idx)
+            rec = as_iface(scase.Records.Get(r_idx), "IRobotLoadRecord", om)
             kind = enum_name(rec.Type)
             if kind not in _COPYABLE_LOADS:
                 continue

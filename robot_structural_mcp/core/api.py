@@ -3,11 +3,26 @@
 from __future__ import annotations
 
 from collections.abc import Callable
-from typing import TypeVar
+from typing import Any, TypeVar
 
 from mcp.server.mcpserver.exceptions import ToolError
 
 T = TypeVar("T")
+
+
+def as_iface(obj: Any, iface_name: str, om: Any = None) -> Any:
+    """Convierte un elemento de colección RobotOM a su interfaz explícita (pythonnet)."""
+    if obj is None:
+        return None
+    mod = om
+    if mod is None:
+        from . import connection
+
+        mod = connection._om
+    caster = getattr(mod, iface_name, None) if mod is not None else None
+    if callable(caster):
+        return caster(obj)
+    return obj
 
 _MISSING_TYPES = {"AttributeError", "MissingMethodException", "MissingMemberException", "MissingFieldException"}
 _MISSING_TEXT = (

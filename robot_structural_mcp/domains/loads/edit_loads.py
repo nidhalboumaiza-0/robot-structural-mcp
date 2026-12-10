@@ -9,7 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from ...core.api import unverified
+from ...core.api import as_iface, unverified
 from ...core.connection import on_robot
 from ...core.formatting import enum_name
 from ...core.guard import _delete_created, _execute, _resolve
@@ -32,10 +32,10 @@ def _simple_records(s: Session, case: int) -> tuple[Any, str]:
         raise ToolError(f"No existe el caso {case}. Consulta robot_list_load_cases.")
     if table[case][1] != "SIMPLE":
         raise ToolError(f"El caso {case} ('{table[case][0]}') no es un caso simple.")
-    rcase = s.structure.Cases.Get(case)
+    rcase = as_iface(s.structure.Cases.Get(case), "IRobotCase", om)
     if enum_name(rcase.AnalizeType) != "STATIC_LINEAR":
         raise ToolError(f"El caso {case} ('{table[case][0]}') no es estático lineal; no admite estas operaciones.")
-    return om.IRobotSimpleCase(rcase).Records, table[case][0]
+    return as_iface(rcase, "IRobotSimpleCase", om).Records, table[case][0]
 
 
 def _enum_id_map(om: Any, kind: str) -> dict[str, int]:

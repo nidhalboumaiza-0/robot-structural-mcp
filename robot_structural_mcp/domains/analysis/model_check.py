@@ -7,7 +7,7 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from ...core.api import unverified
+from ...core.api import as_iface, unverified
 from ...core.connection import on_robot
 from ...core.formatting import enum_name
 from ...core.labels import generated_records
@@ -202,7 +202,7 @@ def _work_check_model(s: Session) -> dict[str, Any]:
     empty_cases, modal_cases, loaded_claddings = [], [], set()
     col_c = s.structure.Cases.GetAll()
     for i in range(1, int(col_c.Count) + 1):
-        rc = om.IRobotCase(col_c.Get(i))
+        rc = as_iface(col_c.Get(i), "IRobotCase", om)
         cnum = int(rc.Number)
         if enum_name(rc.Type) != "SIMPLE":
             continue
@@ -211,14 +211,14 @@ def _work_check_model(s: Session) -> dict[str, Any]:
             modal_cases.append(cnum)
             continue
         if an in ("STATIC_LINEAR", "STATIC_NONLINEAR"):
-            recs = om.IRobotSimpleCase(rc).Records
+            recs = as_iface(rc, "IRobotSimpleCase", om).Records
             gen = generated_records(om, recs)
             if int(recs.Count) - len(gen) == 0:
                 empty_cases.append(cnum)
             for idx in range(1, int(recs.Count) + 1):
                 if idx in gen:
                     continue
-                rec = recs.Get(idx)
+                rec = as_iface(recs.Get(idx), "IRobotLoadRecord", om)
                 try:
                     for j in range(1, int(rec.Objects.Count) + 1):
                         oid = int(rec.Objects.Get(j))

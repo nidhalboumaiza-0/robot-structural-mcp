@@ -7,6 +7,7 @@ from typing import Annotated, Any
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
+from ...core.api import as_iface
 from ...core.session import Session
 from ...engineering.nec import LEVEL_TOLERANCE_M, NODES_PER_LINE
 from ..results.common import MAX_READS
@@ -44,7 +45,7 @@ def storey_raw(s: Session, res: Any, case_numbers: list[int], mass_case: int | N
         raise ToolError("Demasiados pisos × casos para una sola llamada; verifica menos casos cada vez.")
     rows = []
     for index in range(1, manager.Count + 1):
-        storey = manager.Get(index)
+        storey = as_iface(manager.Get(index), "IRobotStorey", s.om)
         height = float(storey.Height)
         by_case = {}
         for number in case_numbers:

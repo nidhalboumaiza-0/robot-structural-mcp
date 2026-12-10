@@ -8,6 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from ...core.api import as_iface
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, page
 from ...core.results_query import normalize_quantities, quantity_units, query_results
@@ -36,7 +37,7 @@ def resolve_bulk_cases(
     by_num: dict[int, Any] = {}
     names: dict[int, str] = {}
     for i in range(1, int(col.Count) + 1):
-        c = om.IRobotCase(col.Get(i))
+        c = as_iface(col.Get(i), "IRobotCase", om)
         n = int(c.Number)
         by_num[n] = c
         names[n] = str(c.Name)
@@ -52,7 +53,7 @@ def resolve_bulk_cases(
             continue
         cmb_type = None
         if ctype == "COMBINATION":
-            cmb = om.IRobotCaseCombination(c)
+            cmb = as_iface(c, "IRobotCaseCombination", om)
             cmb_type = enum_name(cmb.CombinationType)
             if case_filter in ("ULS", "SLS", "ALS") and cmb_type != case_filter:
                 continue
@@ -60,7 +61,7 @@ def resolve_bulk_cases(
             factors = [
                 {"case": int(cf.CaseNumber), "name": names.get(int(cf.CaseNumber), ""), "factor": float(cf.Factor)}
                 for j in range(1, int(mngr.Count) + 1)
-                for cf in (mngr.Get(j),)
+                for cf in (as_iface(mngr.Get(j), "IRobotCaseFactor", om),)
             ]
             combo_meta[num_c] = {"name": names[num_c], "type": cmb_type, "factors": factors}
         selected.append({"number": num_c, "name": names[num_c], "type": ctype, "analysis": enum_name(c.AnalizeType)})

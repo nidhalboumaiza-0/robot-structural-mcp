@@ -770,6 +770,7 @@ def test_panels_openings_thickness_model_walls() -> None:
             listed = call_tool("robot_list_panels", {"selection": "100"})
             p100 = listed["items"][0]
             assert len(p100["openings"]) == 1 and p100["model"] == "MCP_SHELL_RIGID" and p100["mesh_size_m"] == 0.5
+            assert "warnings" not in p100
 
             # 4. Muros por pisos (2 pisos x 2 segmentos = 4 muros)
             walls = call_tool(
@@ -783,8 +784,57 @@ def test_panels_openings_thickness_model_walls() -> None:
         shutil.rmtree(tmp, ignore_errors=True)
 
 
+def test_as_iface_and_panel_warnings() -> None:
+    from robot_structural_mcp.core.api import as_iface
+    from robot_structural_mcp.domains.geometry._poly import panel_contour_vertices
+
+    class RawSeg:
+        def __init__(self, pt: tuple[float, float, float]) -> None:
+            self._pt = pt
+
+    class CastSeg:
+        def __init__(self, raw: RawSeg) -> None:
+            self.P1 = type("Pt", (), {"X": raw._pt[0], "Y": raw._pt[1], "Z": raw._pt[2]})()
+
+    class SegOM(FakeOM):
+        @staticmethod
+        def IRobotGeoSegment(o: Any) -> Any:
+            return CastSeg(o) if isinstance(o, RawSeg) else o
+
+    raw_segs = FakeCol([RawSeg((0, 0, 0)), RawSeg((4, 0, 0)), RawSeg((4, 3, 0))])
+    casted = as_iface(raw_segs.Get(2), "IRobotGeoSegment", SegOM)
+    assert (casted.P1.X, casted.P1.Y, casted.P1.Z) == (4.0, 0.0, 0.0)
+    panel_mock = type(
+        "P",
+        (),
+        {"Main": type("M", (), {"GetGeometry": staticmethod(lambda: type("C", (), {"Type": FakeEnumVal("I_GOT_CONTOUR"), "Segments": raw_segs})())})()},
+    )()
+    assert panel_contour_vertices(panel_mock, SegOM) == [(0.0, 0.0, 0.0), (4.0, 0.0, 0.0), (4.0, 3.0, 0.0)]
+
+    # robot_list_panels con fallos parciales en openings, model y mesh -> no falla, emite warnings por campo
+    tmp = Path(tempfile.mkdtemp(prefix="robot_mcp_panel_warn_"))
+    try:
+        env = make_env(tmp)
+        p100 = env["panels"][100]
+        p100.Main.GetGeometry = lambda: (_ for _ in ()).throw(RuntimeError("geo ilegible"))
+        p100.Mesh = type("BadMesh", (), {"Params": property(lambda _s: (_ for _ in ()).throw(RuntimeError("mesh ilegible")))})()
+        orig_get_lbl = p100.GetLabel
+        p100.GetLabel = lambda lt: (_ for _ in ()).throw(RuntimeError("modelo ilegible")) if str(lt) == "I_LT_PANEL_CALC_MODEL" else orig_get_lbl(lt)
+        p100._labels["I_LT_PANEL_CALC_MODEL"] = "BROKEN_MODEL"
+
+        def run_warn() -> None:
+            res = call_tool("robot_list_panels", {"selection": "100"})
+            item = res["items"][0]
+            assert item["number"] == 100 and item["openings"] == [] and item["model"] is None
+            assert {"openings", "model", "mesh"} <= set(item["warnings"])
+
+        _with_mock(FakeOM, env["app"], run_warn, local_app_data=tmp)
+    finally:
+        shutil.rmtree(tmp, ignore_errors=True)
+
+
 def main() -> int:
-    tests = (test_copy_and_transform, test_divide_and_intersect_bars, test_panels_openings_thickness_model_walls)
+    tests = (test_copy_and_transform, test_divide_and_intersect_bars, test_panels_openings_thickness_model_walls, test_as_iface_and_panel_warnings)
     for fn in tests:
         fn()
     print(f"offline_geometry_ops_test: {len(tests)}/{len(tests)} correctas")

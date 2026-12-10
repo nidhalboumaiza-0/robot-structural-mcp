@@ -8,6 +8,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from ...core.api import as_iface
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num
 from ...core.schema import READ_ONLY, Cases, SectionFilter, Selection, StoreyFilter, StructuralTypeFilter
@@ -204,10 +205,10 @@ def _work_modal_results(s: Session, case: int | None, max_modes: int) -> dict[st
         number = case
         if not server.Exist(number):
             raise ToolError(f"No existe el caso {number}. Consulta robot_list_load_cases.")
-    robot_case = server.Get(number)
+    robot_case = as_iface(server.Get(number), "IRobotCase", om)
     if enum_name(robot_case.Type) != "SIMPLE":
         raise ToolError(f"El caso {number} es una combinación; indica el caso modal.")
-    count = om.IRobotSimpleCase(robot_case).ModesCount
+    count = as_iface(robot_case, "IRobotSimpleCase", om).ModesCount
     if count <= 0:
         raise ToolError(f"El caso {number} ('{robot_case.Name}') no tiene modos calculados.")
     eigen, mass = res.Advanced.Eigenvalues, res.Advanced.MassSum
@@ -281,7 +282,7 @@ def _work_storey_results(s: Session, cases: str) -> dict[str, Any]:
     mass_case = _modal_case(s) or case_list[0]["number"]
     storeys = []
     for index in range(1, manager.Count + 1):
-        storey = manager.Get(index)
+        storey = as_iface(manager.Get(index), "IRobotStorey", s.om)
         height = float(storey.Height)
         general = res.Storeys.Values(index, mass_case)
         by_case = []

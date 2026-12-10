@@ -8,6 +8,7 @@ from typing import Annotated, Any, Callable
 from mcp.server.mcpserver import MCPServer
 from pydantic import Field
 
+from ...core.api import as_iface
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num, page, window
 from ...core.geometry import is_column
@@ -27,14 +28,14 @@ def _build_case_plans(
     source_cases: set[int] = set()
     for c in case_list:
         num_c = c["number"]
-        robot_case = cases_server.Get(num_c)
+        robot_case = as_iface(cases_server.Get(num_c), "IRobotCase", om)
         if enum_name(robot_case.Type) == "COMBINATION":
-            mngr = om.IRobotCaseCombination(robot_case).CaseFactors
+            mngr = as_iface(robot_case, "IRobotCaseCombination", om).CaseFactors
             non_spec, spec = [], []
             for j in range(1, mngr.Count + 1):
-                cf = mngr.Get(j)
+                cf = as_iface(mngr.Get(j), "IRobotCaseFactor", om)
                 sub_num, factor = int(cf.CaseNumber), float(cf.Factor)
-                sub_type = enum_name(cases_server.Get(sub_num).AnalizeType) if cases_server.Exist(sub_num) else ""
+                sub_type = enum_name(as_iface(cases_server.Get(sub_num), "IRobotCase", om).AnalizeType) if cases_server.Exist(sub_num) else ""
                 (spec if sub_type == "DYNAMIC_SPECTRAL" else non_spec).append((sub_num, factor))
             if spec:
                 case_plans.append((num_c, non_spec, spec))

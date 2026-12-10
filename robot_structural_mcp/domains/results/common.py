@@ -6,6 +6,7 @@ from typing import Any
 
 from mcp.server.mcpserver.exceptions import ToolError
 
+from ...core.api import as_iface
 from ...core.connection import READ_ONLY as READ_ONLY_MODE
 from ...core.formatting import enum_name, num
 from ...core.labels import project_labels
@@ -66,7 +67,7 @@ def _cases(s: Session, text: str, strict: bool = False) -> list[dict[str, Any]]:
     out = []
     for number in numbers:
         if server.Exist(number):
-            case = server.Get(number)
+            case = as_iface(server.Get(number), "IRobotCase", getattr(s, "om", None))
             out.append({"number": number, "name": str(case.Name), "analysis": enum_name(case.AnalizeType)})
     if not out:
         raise ToolError(f"Ninguno de los casos '{text}' existe. Consulta los números con robot_list_load_cases.")
@@ -82,7 +83,7 @@ def _modal_case(s: Session) -> int | None:
     """Número del primer caso de análisis modal, o None si el modelo no tiene."""
     col = s.structure.Cases.GetAll()
     for i in range(1, col.Count + 1):
-        case = s.om.IRobotCase(col.Get(i))
+        case = as_iface(col.Get(i), "IRobotCase", getattr(s, "om", None))
         if enum_name(case.AnalizeType) == "DYNAMIC_MODAL":
             return int(case.Number)
     return None

@@ -209,6 +209,12 @@ class Checker(ast.NodeVisitor):
                     return ("instance", ret)
                 return None
         if isinstance(node, ast.Call):
+            if isinstance(node.func, ast.Name) and node.func.id == "as_iface" and len(node.args) >= 2:
+                arg1 = node.args[1]
+                if isinstance(arg1, ast.Constant) and isinstance(arg1.value, str):
+                    if self._check_type(arg1.value, node.lineno):
+                        return ("instance", arg1.value)
+                    return None
             # Cast tipo om.IRobotBar(x)
             if isinstance(node.func, ast.Attribute):
                 base = self._resolve_expr(node.func.value)

@@ -6,7 +6,7 @@ from typing import Any
 
 from mcp.server.mcpserver import MCPServer
 
-from ...core.api import unverified
+from ...core.api import as_iface, unverified
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num, page, window
 from ...core.schema import READ_ONLY, Limit, Offset, SectionFilter, Selection, StoreyFilter, StructuralTypeFilter
@@ -123,39 +123,61 @@ def _work_list_panels(s: Session, selection: Selection, limit: Limit, offset: Of
     om = s.om
     lt = om.IRobotLabelType
     col = s.structure.Objects.GetMany(s.select(om.IRobotObjectType.I_OT_PANEL, selection))
-    openings = panel_openings_map(s)
+    openings_err: str | None = None
+    try:
+        openings = panel_openings_map(s)
+    except Exception as exc:
+        openings = {}
+        openings_err = str(exc)
     total = col.Count
     items = []
     for i in window(total, offset, limit):
-        panel = om.IRobotObjObject(col.Get(i))
+        panel = as_iface(col.Get(i), "IRobotObjObject", om)
         p_num = int(panel.Number)
         item: dict[str, Any] = {"number": p_num, "structural_type": enum_name(panel.StructuralType)}
+        warnings: dict[str, str] = {}
         if str(panel.Name):
             item["name"] = str(panel.Name)
         if panel.HasLabel(lt.I_LT_PANEL_THICKNESS):
-            thickness = panel.GetLabel(lt.I_LT_PANEL_THICKNESS)
-            data = om.IRobotThicknessData(thickness.Data)
-            item["thickness"] = str(thickness.Name)
-            if enum_name(data.ThicknessType) == "HOMOGENEOUS":
-                item["thickness_cm"] = num(om.IRobotThicknessHomoData(data.Data).ThickConst * 100, 2)
-            if str(data.MaterialName):
-                item["material"] = str(data.MaterialName)
-        if panel.HasLabel(lt.I_LT_PANEL_CALC_MODEL):
-            model = panel.GetLabel(lt.I_LT_PANEL_CALC_MODEL)
-            calc = om.IRobotPanelCalcModelData(model.Data)
-            item["calc_model"] = {
-                "name": str(model.Name),
-                "finite_elements": enum_name(calc.FinElemType) == "SHELL",
-                "load_transfer": enum_name(calc.LoadTransfer),
-                "diaphragm": enum_name(calc.Diaphragm),
-            }
-            item["model"] = str(model.Name)
-        else:
+            try:
+                thickness = as_iface(panel.GetLabel(lt.I_LT_PANEL_THICKNESS), "IRobotLabel", om)
+                data = as_iface(thickness.Data, "IRobotThicknessData", om)
+                item["thickness"] = str(thickness.Name)
+                if enum_name(data.ThicknessType) == "HOMOGENEOUS":
+                    item["thickness_cm"] = num(om.IRobotThicknessHomoData(data.Data).ThickConst * 100, 2)
+                if str(data.MaterialName):
+                    item["material"] = str(data.MaterialName)
+            except Exception as exc:
+                warnings["thickness"] = str(exc)
+        try:
+            if panel.HasLabel(lt.I_LT_PANEL_CALC_MODEL):
+                model = as_iface(panel.GetLabel(lt.I_LT_PANEL_CALC_MODEL), "IRobotLabel", om)
+                calc = as_iface(model.Data, "IRobotPanelCalcModelData", om)
+                item["calc_model"] = {
+                    "name": str(model.Name),
+                    "finite_elements": enum_name(calc.FinElemType) == "SHELL",
+                    "load_transfer": enum_name(calc.LoadTransfer),
+                    "diaphragm": enum_name(calc.Diaphragm),
+                }
+                item["model"] = str(model.Name)
+            else:
+                item["model"] = None
+        except Exception as exc:
             item["model"] = None
-        item["openings"] = openings.get(p_num, [])
-        msize = _panel_mesh_size(panel)
-        if msize is not None:
-            item["mesh_size_m"] = msize
+            warnings["model"] = str(exc)
+        if openings_err is not None:
+            item["openings"] = []
+            warnings["openings"] = openings_err
+        else:
+            item["openings"] = openings.get(p_num, [])
+        try:
+            msize = _panel_mesh_size(panel)
+            if msize is not None:
+                item["mesh_size_m"] = msize
+        except Exception as exc:
+            warnings["mesh"] = str(exc)
+        if warnings:
+            item["warnings"] = warnings
         items.append(item)
     return page(total, offset, limit, items)
 
@@ -179,7 +201,7 @@ def _work_list_storeys(s: Session) -> dict[str, Any]:
     mngr = s.structure.Storeys
     items = []
     for i in range(1, mngr.Count + 1):
-        st = mngr.Get(i)
+        st = as_iface(mngr.Get(i), "IRobotStorey", s.om)
         items.append(
             {
                 "name": str(st.Name),

@@ -9,7 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
-from ...core.api import unverified
+from ...core.api import as_iface, unverified
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num
 from ...core.geometry import GEO_TOL
@@ -25,12 +25,12 @@ def _nodal_load_nodes(s: Session) -> set[int]:
     cases = s.structure.Cases.GetAll()
     loaded: set[int] = set()
     for i in range(1, cases.Count + 1):
-        case = om.IRobotCase(cases.Get(i))
+        case = as_iface(cases.Get(i), "IRobotCase", om)
         if enum_name(case.Type) != "SIMPLE":
             continue
-        records = om.IRobotSimpleCase(case).Records
+        records = as_iface(case, "IRobotSimpleCase", om).Records
         for r_idx in range(1, records.Count + 1):
-            rec = records.Get(r_idx)
+            rec = as_iface(records.Get(r_idx), "IRobotLoadRecord", om)
             if enum_name(rec.ObjectType) != "NODE":
                 continue
             objs = rec.Objects
@@ -45,17 +45,17 @@ def _panel_contour_nodes(s: Session, targets: dict[int, tuple[float, float, floa
     hits: dict[int, list[int]] = {}
     contour_type = unverified("IRobotGeoObjectType.I_GOT_CONTOUR", lambda: om.IRobotGeoObjectType.I_GOT_CONTOUR, _MOVE_HINT)
     for i in range(1, panels.Count + 1):
-        panel = om.IRobotObjObject(panels.Get(i))
+        panel = as_iface(panels.Get(i), "IRobotObjObject", om)
         p_num = int(panel.Number)
         geo = unverified("IRobotObjObject.Main.GetGeometry", lambda p=panel: p.Main.GetGeometry(), _MOVE_HINT)
         geo_type = unverified("IRobotGeoObject.Type", lambda g=geo: g.Type, _MOVE_HINT)
         if geo is None or enum_name(geo_type) != enum_name(contour_type):
             continue
-        contour = om.IRobotGeoContour(geo)
+        contour = as_iface(geo, "IRobotGeoContour", om)
         segs = unverified("IRobotGeoContour.Segments", lambda c=contour: c.Segments, _MOVE_HINT)
         verts: list[tuple[float, float, float]] = []
         for s_idx in range(1, int(segs.Count) + 1):
-            seg = segs.Get(s_idx)
+            seg = as_iface(segs.Get(s_idx), "IRobotGeoSegment", om)
             p1 = unverified("IRobotGeoSegment.P1", lambda sg=seg: sg.P1, _MOVE_HINT)
             verts.append((float(p1.X), float(p1.Y), float(p1.Z)))
         for n_num, n_xyz in targets.items():

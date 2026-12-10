@@ -9,6 +9,7 @@ from mcp.server.mcpserver import MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from ...core.api import as_iface
 from ...core.connection import on_robot
 from ...core.formatting import enum_name, num
 from ...core.geometry import GEO_TOL
@@ -105,15 +106,15 @@ def _inspect_bar_loads(s: Session, bar_cuts: dict[int, list[float]], bar_lengths
     plans: list[dict[str, Any]] = []
     trap_rel_id: int | None = None
     for c_idx in range(1, cases.Count + 1):
-        case = om.IRobotCase(cases.Get(c_idx))
+        case = as_iface(cases.Get(c_idx), "IRobotCase", om)
         if enum_name(case.Type) != "SIMPLE":
             continue
-        scase = om.IRobotSimpleCase(case)
+        scase = as_iface(case, "IRobotSimpleCase", om)
         gen = generated_records(om, scase.Records)
         for r_idx in range(1, scase.Records.Count + 1):
             if r_idx in gen:
                 continue
-            rec = scase.Records.Get(r_idx)
+            rec = as_iface(scase.Records.Get(r_idx), "IRobotLoadRecord", om)
             if enum_name(rec.ObjectType) != "BAR":
                 continue
             objs = [int(rec.Objects.Get(j)) for j in range(1, rec.Objects.Count + 1)]
